@@ -13,8 +13,7 @@ to do with a battery.
 5. How it behaves: the rules every battery shares
 6. Traps
 7. The trials
-8. How the two we have fight
-9. Decisions taken and ideas dropped, so they aren't proposed again without new reason
+8. Decisions taken and ideas dropped, so they aren't proposed again without new reason
 
 The numbers live in `FORT`, `BASTION` and `FURNACE` (`js/config.js`), each with its meaning; they're given here only where the
 reasoning needs them.
@@ -98,10 +97,9 @@ Fill in the brief yourself and let the owner correct it, as in section 2 of `GUI
 7. **The panel, the shipyard page and the arcs**: its guns laid out left to right with a bar over each for its wall (`deckView.js`), a line of
    what it is (`notes` in `picker.js`), its firing arcs, and any blind ground marked with them (`plan.blind`, `#blind` in `overlay.js`). By `GUIDES/interface-design.md`, at 390×664 and 360×640.
 8. **The computer**: check it fights from it, on every side of it that has guns, and that ships come at its weak side.
-9. **Weigh it** (section 8) and write down what you find there.
-10. **README** (its row in **Ships**, and **Batteries** if a player needs to know something new), this guide (sections 8 and 9), and `CLAUDE.md` only if a rule outside
+9. **README** (its row in **Ships**, and **Batteries** if a player needs to know something new), this guide (section 8), and `CLAUDE.md` only if a rule outside
     batteries must now know of it.
-11. **Compare the fingerprints**, run the trials again after every fix, and report to the owner as in step 14 of `GUIDES/ship-types.md`: pictures,
+10. **Compare the fingerprints**, run the trials again after every fix, and report to the owner as in step 14 of `GUIDES/ship-types.md`: pictures,
     how it fights, what you chose yourself, and only the checks that failed.
 
 ---
@@ -113,6 +111,7 @@ Fill in the brief yourself and let the owner correct it, as in section 2 of `GUI
 * `length`, `beam`, `lines`, `top`, and `outline`: the corners the hull tests use, which must be **convex**.
 * The guns. All facing one way, `bowGuns`, along +x: then its one battery is `BOW` and the ship is `bowOnly`. Facing two ways, `faceGuns` (each with its `side` and the way it
   faces, `a`) and `splay`, how far off the bow each wall faces: then its batteries are the ordinary `port` and `starboard`. Place anything about a gun by `behind(g, back, across)`.
+  A gun stands `FORT.gunAt` forward, 3 units in from the outer face, so that its muzzle (`RUN_OUT` ahead of it) lies in the neck of its embrasure: its shot sets out from there, and it's trained about it. Keep guns at least 5 units apart, or their embrasures run into one another.
 * `sections`: the lengths of wall that wear down and fall, one before each gun, and any others, each with its `face` (`'bow'` for a full wall, `'side'` for a thinner one)
   and the box round it. `stout` makes a longer one stand more.
 * `deck`: the platform, with a stair (`ladders`) behind every two or three guns.
@@ -126,7 +125,7 @@ Fill in the brief yourself and let the owner correct it, as in section 2 of `GUI
 | Shot | `entry` | Where a ball from outside comes in over its edge, or that it passes by |
 | | `wallAt`, `embrasureAt` | Whether wall stands at a point, and whether a gap is cut in it there |
 | | `sectionBy`, `bySection` | Which section that is, and how far into it |
-| | `wallMet` | Which wall stops it. Shared: it marches along the shot's path, asking the above |
+| | `wallMet` | Which wall stops it, coming in or going out. Shared: it marches along the shot's path, asking the above |
 | | `letsIn` | The share of a volley from a bearing that would get in. For the computer |
 | Men | `levelOf`, `floor`, `spot` | Platform or yard; how far to either side they may stand; the nearest place they can |
 | | `ladderOf`, `onStair`, `byLadder` | Where the stairs are |
@@ -148,12 +147,19 @@ True of every battery. A new type should need no change to these.
 
 **Fixed.** `Ship.step` runs `#stand`, which holds it to its `moor`. Its mass is past giving, so a ship that runs into it comes off the worse.
 
-**Walls.** No dice decide whether a wall is in the way: the shot's own path does, through the gaps as they're painted (`FORT.embrasure` is read by the rules and the painter
-alike, so *what looks open is open*). Stone stops every ball that meets it; a ball may smash through timber (`FORT.through`). Each ball stopped wears its section (`#wear`; `FORT.strength`,
+**Walls.** No dice decide whether a wall is in the way: the shot's own path does, through the gaps as they're painted (`openAt`, from `FORT.embrasure`, is read by the rules and the painter
+alike, so *what looks open is open*), and that goes for the battery's own shot as for the enemy's.
+
+* **An embrasure is cut to its gun's arc.** It's narrowest at its neck (`neck`, `at`), within the wall, and opens from there both outward and inward as fast as the gun trains (`FORT.arcHalf`). So a gun fires clear of its wall right across its arc, and
+  *any line it can fire out along can be fired in along*. About as much gets in from 45° off the front as from straight ahead. A wider arc opens the walls wider by itself, but at 5 units from gun to gun there's no room for much more than 45°.
+* **Its own shot is stopped by its own wall** (`Combat.#intoOwnWall`, `Shipboard.ownWall`): the same `hit` event as any ball a wall stops, with `by` the battery itself. It leaves its mark and hurts nobody, and by our choice doesn't wear the wall. Round shot
+  laid within the arc hardly ever does it. A fan of grape is as wide as the arc, so with the gun trained right round about half of it is lost; straight ahead, none. Musket balls aren't stopped going out: the men fire over the parapet.
+
+Stone stops every ball that meets it; a ball may smash through timber (`FORT.through`). Each ball stopped wears its section (`#wear`; `FORT.strength`,
 `sideStrength`, `wears`) until it comes down and stops nothing. Events: `walled`, `breached`. `board.walls` holds what's `left` of each and which are `down`. `paintWorn` paints them on its damage
 layer, never in the shared look. Its card, tab and panel show the walls in place of the water (`wallFrac`, `#walls`).
 
-**Guns.** Heavy, `FORT.gunCrew` hands each whatever their weight, training `FORT.arcHalf` either way, as wide as the embrasures let them. `arcOf`, `facingOf` and `nearestOf` take
+**Guns.** Heavy, `FORT.gunCrew` hands each whatever their weight, training `FORT.arcHalf` either way, which the embrasures are cut to. In the picture each is slewed about its muzzle (`#gun` in `shipArt.js`), so its barrel stays in its gap. `arcOf`, `facingOf` and `nearestOf` take
 the plan: always pass it. For the way a side faces use `sideNormal`, never ±90°.
 
 **Heated shot** (`AMMO.hot`, with `fire` its chance to set alight). Carriers (`stokers`, a duty only with a furnace) each belong to a furnace (their task's `target`, one of `board.furnaces`, whose `at` is its place in the plan). They take
@@ -198,7 +204,8 @@ the shape: **keep it so**. `ship.ruin` still parts hulls, with no blow to it (`s
 **Things that go wrong without an error**
 
 * **The arcs hide blind ground.** They're struck from the middle of the battery, but the guns stand off to the side. The bastion's seem to overlap from the point outward, yet each gun trains only 5° past dead ahead and
-  their fire doesn't meet for some 75 units. So don't argue from the arcs: put a still ship at 25, 40, 60 and 90 units on every bearing, end on and side on, and count the shots fired. More guns don't cure it. Tell the owner, and mark it with the arcs.
+  their fire doesn't meet for some 60 units. So don't argue from the arcs: put a still ship at 25, 40, 60 and 90 units on every bearing, end on and side on, and count the shots fired. More guns don't cure it. Tell the owner, and mark it with the arcs.
+* **Where shot sets out from matters.** It once set out from just outside the wall, so guns fired at 45° through solid stone, along lines nothing could come back by. Start it at the gun's muzzle, inside, and let the wall stop what it stops.
 * **Men walk in straight lines.** They go through a furnace, or across the yard from platform to platform, unless `viaLadder` gives them a corner to go by. Watch the carriers at every number of guns: nobody may stand
   in a wall or a furnace, and one about to step round a corner mustn't dither there.
 * **The far guns starve.** Enough heat isn't enough: a ball must be carried there in time. Two carriers a gun, one waiting, and a second furnace for a long battery are what keep the end guns hot. Count the shots fired hot and cold for each gun.
@@ -222,7 +229,7 @@ the shape: **keep it so**. `ship.ruin` still parts hulls, with no blow to it (`s
 
 ## 7. The trials
 
-Put right what fails, and tell the owner only of what you can't. Commands are run from the repository, and most take under half a minute; the duels take longer (section 8).
+Put right what fails, and tell the owner only of what you can't. Commands are run from the repository, and most take under half a minute.
 
 **By script.** `node lab/ship-check.mjs <hull>`, at every number of guns where it matters. Of the ships' checks (`GUIDES/ship-types.md`, section 5) it makes those that mean anything here: V2, V6, V9, B2, B8, B14 (no hull inside another), B15 and B17. In place of those about a ship's
 way, helm, hold, masts and bottom it makes these:
@@ -230,14 +237,15 @@ way, helm, hold, masts and bottom it makes these:
 | | Check |
 | --- | --- |
 | F1 | It never stirs, whatever runs into it, and takes in no water |
-| F2 | Its walls stop shot: through every embrasure as drawn and nowhere else in stone; less gets in slantwise; nearly all by the open side; a section hammered long enough comes down, timber far sooner than stone, and then stops nothing |
+| F2 | Its walls stop shot: through every embrasure as drawn, on any slant, and nowhere else in stone; nearly all by the open side; a section hammered long enough comes down, timber far sooner than stone, and then stops nothing |
 | F3 | It fires hot shot with a furnace, and cold when the furnace is down |
 | F4 | Its last gun gone, its people walk to another battery on the same shore, never to one across water nor to a ship, and it strikes; emptied to the last man, it doesn't strike, and fires nothing |
 | F5 | Ordered blown up, it goes in the third turn, with nine in ten of its people clear |
+| F6 | Its own shot: at every number of guns, each gun fires clear of its walls right across its arc, and can be fired on along the same lines; further round the wall stops it, unless it's down. In a battle, laid as far round as it goes, hardly any round shot hits its own wall, and some of its grape does |
 
 F2 aims by the shape, so a new shape needs its own version, as `bastionWalls` is the bastion's, and so may V6's and B8's boxes. Teach a check the shape; never loosen it to pass.
 
-**By eye.** `node lab/snap.cjs "battery.html?hull=<hull>&only=<part>" <file.png>`, where the part is `close`, `heat`, `sizes`, `round`, `walls`, `hurt` or `blast`, and `&guns=2,10`, `&wall=stone,wood`, `&at=0.6,60` and `&night=1` narrow it. Look for:
+**By eye.** `node lab/snap.cjs "battery.html?hull=<hull>&only=<part>" <file.png>`, where the part is `close`, `trained`, `heat`, `sizes`, `round`, `walls`, `hurt` or `blast`, and `&guns=2,10`, `&wall=stone,wood`, `&at=0.6,60` and `&night=1` narrow it. Look for:
 
 | | Check | Part |
 | --- | --- | --- |
@@ -249,6 +257,7 @@ F2 aims by the shape, so a new shape needs its own version, as `bastionWalls` is
 | E6 | Flames keep to timber; blood and marks lie on its floor and walls | `hurt` |
 | E7 | The explosion covers its shape and no more, at its shortest and longest, and leaves a ruin of the same shape | `blast` |
 | E8 | All of it by night | `&night=1` |
+| E9 | Its guns trained as far round as they go: every barrel lies in its embrasure, and no carriage in a wall | `trained` |
 
 **In the game**, at 390×664 and 360×640, watching for page errors:
 
@@ -264,31 +273,7 @@ F2 aims by the shape, so a new shape needs its own version, as `bastionWalls` is
 
 ---
 
-## 8. How they fight
-
-> **Take these figures with caution.** They're the computer's captains, or ships that lie still, over a few tries each, and a player does otherwise. They serve to tell one battery from another and to see whether a change has moved anything, not to say how hard a battery is to take. **There are none for storming**: those there were came of
-> parties simply sent off with nothing done first, and the owner doubted them. How hard that should be is to be judged by playing it.
-
-`node lab/ship-duels.mjs <hull>` has the computer fight it against every armed hull, 20 duels each: about a minute for all of them, so name a few (`--against=brig,frigate,galley`) while you tune. It takes the design it's
-offered as; for other builds write a short harness on the same lines. Against another battery every duel is undecided, as neither can move: pass over that. Twenty duels tell a rout from a fair fight, no more. A battery alone *should* lose to a frigate, which comes round behind it: it's meant to have ships by it.
-
-* **Straight, 4 guns in stone, no furnace** (20 duels each): beats a brig about half the time, a sloop 2 in 5 (as many undecided after 60 turns, both too short of men and guns to finish it), a frigate about
-  1 in 10 and a galley hardly ever.
-* **Bastion, 4 guns in stone, 16 hands** (36 each): beats a brig about half the time (19 to 12) and a frigate 1 in 12, which storms it from behind. In timber it beat a brig 14 to 8. With 8 guns and 32 hands it beat a frigate 11 times in 14.
-  In `ship-duels` (20 each) it beat a sloop 11 to 5 and a gunboat 13 to 4, and lost to a galley 19 to 1, a ship of the line 20 to 0 and a bomb ship 16 to 0.
-* **Heated shot**, firing as fast as it can with nobody shooting back: two carriers a gun (four hands a gun in all) keep about 9 shots in 10 hot, at 4 guns or 10; one a gun, 6 or 7 in 10. It made little odds to duels (4 guns against
-  a brig: 33 in 72 with two, 29 with one).
-* **Walls.** A frigate lying 45 units before a timber one brings down its first section in about 8 turns, a ship of the line in 3; a stone front silences either long before it falls. From 45° off the front, where the
-  side takes it too, timber goes in 3 turns or 1 and stone in about 36 or 20. In those trials stone stopped 73–82% of what struck it and timber 32–50%.
-* **On high ground** (4 guns, one frigate, AI against AI on an open desert shore, 30 battles each): she's lost 20 times on low ground, 17 elevated and 19 high, so height alone, with no rocks about, tells little: she's across
-  the extra reach in a turn or two. What it's for is a shore with rocks: of the lines of fire a rock hides from low guns, three in four are open from elevated ground and five in six from high.
-* **What its guns do** to a frigate of 40 hands lying 70 units off, in four turns: a straight one kills 5 with four guns and 11 with eight; a bastion, whose two faces don't both bear, 3 with four and 5 with six.
-* **Blown up by order**, it goes in the third turn, with 99% of its people alive on open ground (fewer where a port's way out is long: 20 of 24 at the worst of Tripoli's).
-* **The bastion's blind ground** (a still sloop dead ahead of 4 guns): end on, no shots at 60 units or nearer; side on, her two ends are fired at, and 0–13% hit at 25 to 40 units, about half at 60. By 10° off the point one side nearly always has her.
-
----
-
-## 9. Decisions
+## 8. Decisions
 
 **Standing**
 
@@ -298,7 +283,7 @@ offered as; for other builds write a short harness on the same lines. Against an
 * Heavy guns, bearing 45° either way, two hands each.
 * Stone or timber, as the player chooses. A stone one's floor is stone too, and nothing on it burns.
 * No foundations round it, but a strong shadow.
-* A solid wall stops everything (a ball may smash through timber); a shot gets in only by the gaps as drawn. Walls wear down in sections, timber soon and stone hardly ever.
+* A solid wall stops everything (a ball may smash through timber), the battery's own shot too; a shot gets in or out only by the gaps as drawn, and they're as wide as the guns' arc needs, so whatever a gun can fire on can fire back in at it. **That they're easier to hit for it is meant**: don't make it up to them elsewhere. Walls wear down in sections, timber soon and stone hardly ever.
 * No walls inside it. Several stairs up to its platform.
 * The magazine is underground: steps down, stone or wooden as it is.
 * The furnace shows each ball heating as it rolls through. The shot is a pyramid, a layer higher than a gun's pile. Up to two carriers a gun, and one stands by it with the next red-hot ball, never waiting for it to fire before he sets off.
@@ -327,6 +312,7 @@ offered as; for other builds write a short harness on the same lines. Against an
 | A chance for a wall to stop a shot | A solid wall stops everything; what gets in comes by the real gaps |
 | Breaking in two as it blows up, like a ship | The halves drifted off like rafts, and it wouldn't suit a long one or a star; it leaves a ruin where it stood |
 | Walls across the platform between the guns, and long side walls | Built, and the owner had them taken out |
+| Narrow embrasures that the guns fired out of at any angle | The owner found it made batteries too strong: at many angles they could shoot out and nothing could shoot in |
 | Carriers fetching a ball only when a gun wants one | The owner's wish: a man waits by each gun with the next, so it never waits for him |
 | Turning the bastion's walls more to the front, or letting its guns swing further | Offered as cures for its blind ground; the owner chose to keep it |
 

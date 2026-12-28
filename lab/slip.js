@@ -45,7 +45,7 @@ export function head(title) {
  * A picture of `ships` in a box `w` by `h` units, `d` device pixels to a pixel of art, over `ground`. Each ship is
  * drawn as the map draws her, shadows first. `with` is given the canvas and the camera last.
  */
-export function picture(caption, ships, { w, h, d = 2, ground = SEA, sink = 0, auto = false, ghost = false, after = null } = {}) {
+export function picture(caption, ships, { w, h, d = 2, ground = SEA, sink = 0, auto = false, ghost = false, dt = 0.1, after = null } = {}) {
   const P = ships[0]?.plan;
   const reach = w ?? Math.max(...ships.map((s) => Math.max(s.plan.length, ...s.plan.masts.map((m) => 2 * m.yard)))) + 13;
   w ??= reach;
@@ -71,7 +71,7 @@ export function picture(caption, ships, { w, h, d = 2, ground = SEA, sink = 0, a
   };
   const set = ships.map((ship) => ({ ship, art: new ShipArt(), at: { ...cam.toScreen(ship.x, ship.y), rot: ship.heading, s, sink } }));
   if (!ghost) layShadows(ctx, (g) => { for (const v of set) v.art.drawShadow(g, v.ship, { ...v.at, sink }); });
-  for (const v of set) v.art.draw(ctx, v.ship, { ...v.at, time: 1, dt: 0.1, auto, ghost });
+  for (const v of set) v.art.draw(ctx, v.ship, { ...v.at, time: 1, dt, auto, ghost });
   after?.(ctx, cam, ships);
   const fig = document.createElement('figure');
   const cap = document.createElement('figcaption');

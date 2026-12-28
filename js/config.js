@@ -387,16 +387,18 @@ export const FORT = Object.freeze({
   wall: 1.2,            // the thickness of the side walls...
   wallTo: -0.6,         // ...which run back from the parapet to here, just past the guns' platform, and no further
   platform: 0,          // the back edge of the raised platform the guns stand on, a step up from the yard
-  gunAt: 4.3,           // where each gun stands
+  gunAt: 5,             // where each gun stands, trained straight ahead: its muzzle in the neck of its embrasure, about which it's trained
   gunCrew: 2,           // hands at each gun, a heavy one though it is: it stands on a level platform with its shot beside it
-  arcHalf: 45 * DEG,    // how far either way of straight ahead its guns train, as wide as the embrasures let them
+  arcHalf: 45 * DEG,    // how far either way of straight ahead its guns train: the embrasures are cut to it, so a wider arc opens the walls wider
   mass: 0.8,            // what its powder is reckoned to weigh, as a ship's mass is, for how hard its magazine goes up
   size: 0.6,            // its bulk against a frigate's, for the reckoning of the battle
   berths: Object.freeze([4, 7]), // berths: so many, and so many more a gun
-  // Its walls stop whatever strikes them, and a shot gets in only where its own path lies clear: through an embrasure
-  // (half its width by the gun and at the outer face, as it's painted: splayed, so a gun can train across its arc), over
-  // a section that's down, or by the open back.
-  embrasure: Object.freeze({ inner: 0.55, outer: 1.75 }),
+  // Its walls stop whatever strikes them, its own shot too, and a shot gets in or out only where its path lies clear:
+  // through an embrasure, over a section that's down, or by the open back. An embrasure is narrowest at its neck (`neck`,
+  // half its width there, and `at`, how far forward that is, within the wall), where the muzzle lies, and opens from it
+  // both ways as fast as the gun trains (`arcHalf`): so a gun fires clear of the wall right across its arc, and whatever
+  // it can fire on can fire back in at it. (With the guns `pitch` apart they all but meet at the outer face.)
+  embrasure: Object.freeze({ neck: 0.55, at: 6.4 }),
   // But a medium ball from close aboard smashes clean through a wall this often (a heavier one, or a nearer, the
   // oftener; grape and musket balls never).
   through: Object.freeze({ stone: 0, wood: 0.3 }),
