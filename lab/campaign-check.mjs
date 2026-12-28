@@ -176,6 +176,8 @@ if (flag('only')) {
         if (met && ['away', 'off'].includes(c.news.outcome) && (c.at !== place || c.facing || !(c.next.length || c.lost))) amiss.push(`campaign ${seed}: clear of the Armament at ${place}, but lying at ${c.at}, and not free to sail`);
         if (!['again', 'fallen'].includes(c.news.outcome) && c.turn !== turn + (here ? 0 : 1)) amiss.push(`campaign ${seed}: ${c.turn - turn} turns gone at ${place}`);
       }
+      // Every way he's come by can be gone back by.
+      if (c.log.length > 1 && c.ways.length && !c.next.includes(c.log.at(-2))) amiss.push(`campaign ${seed}: no way back from ${c.at} to ${c.log.at(-2)}`);
       if (c.men.filter((m) => m.admiral).length !== 1) amiss.push(`campaign ${seed}: ${c.men.filter((m) => m.admiral).length} admirals after ${did}`);
       if (c.fallen && (c.at !== ROCK && c.news.place !== ROCK || !c.lost)) amiss.push(`campaign ${seed}: the Rock has fallen at ${c.at}`);
       if (!c.sailing.length || c.ashore < 0 || c.sailing.some((s) => s.hands < leastHands(s) || s.hands > mostHands(s))) amiss.push(`campaign ${seed}: hands don't add up after ${did}: ${c.men.length} men, ${c.fleet.map((s) => `${s.hull} ${s.hands}`).join(', ')}`);
