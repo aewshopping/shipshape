@@ -251,7 +251,7 @@ export async function mountainPicture(b, pace, works, height) {
       for (let j = 0; j < h; j++) part.set(im.subarray((b0 + j) * wide + a0, (b0 + j) * wide + a0 + w), j * w);
       const cv = canvasOf(part, w, h), { cv: plain, g } = paperOf(w >> 1, h >> 1), x0 = X + (i0 + a0) / U, y0 = Y + (j0 + b0) / U;
       g.drawImage(cv, 0, 0, w >> 1, h >> 1);
-      areas.push({ cv, plain, x0, y0, w, h, cx: x0 + w / U / 2, cy: y0 + h / U / 2, r: Math.hypot(w, h) / U / 2, edge });
+      areas.push({ of: b, cv, plain, x0, y0, w, h, cx: x0 + w / U / 2, cy: y0 + h / U / 2, r: Math.hypot(w, h) / U / 2, edge });
     }
   }
   return areas;
