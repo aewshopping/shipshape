@@ -790,12 +790,12 @@ export function clearOf(ship, others) {
 /**
  * Whether `ship` floats where she lies: no bank of the `land` (or null) under her keel, nor any rock. A battery needs no
  * depth of water, but stands only in the sea, clear of the land; or, in a port, on the shore too, near the water, off its bare rock and out of its town; and on any
- * platform built there for one.
+ * fort built there for one.
  */
 export function afloat(ship, land) {
   if (ship.fort && land?.survey?.recipe.port) {
     const { survey } = land, x = ship.x - land.dx, y = ship.y - land.dy, inland = survey.lie.far.at(x, y);
-    if (survey.works.some((w) => w.high && w.holds(x, y))) return true;
+    if (survey.works.some((w) => w.holds(x, y))) return true;
     return !survey.town?.tall(x, y) && inland > -DEPLOY.shore && inland < 2 * DEPLOY.shore && !survey.stony(x, y);
   }
   if (ship.fort) return !land || !land.touches(ship).length;

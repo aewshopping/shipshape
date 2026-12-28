@@ -233,7 +233,7 @@ export function townOf(plan) {
     return all.sort((p, q) => p.j - q.j);
   };
   // By night a lantern burns either side of each gate, in the market, before the church, the Convent and each of the barracks, and at the head of the steps where the boats come.
-  const LIT = { market: [3, 3], church: [-9, 0], convent: [-9, 6], barracks: [4, 0] };
+  const LIT = { market: [3, 3], church: [-9, 8.8], convent: [11, 4.4], barracks: [4, 0] };
   const lamps = [...posts.map((p) => ({ ...p, up: 4.4, reach: 9 })), ...WARDS.flatMap((w) => [...w.great.flatMap((g) => (LIT[g.what] ? [{ ...inWorld(w, g.u + LIT[g.what][0], g.v + LIT[g.what][1]), up: 3.4, reach: 12 }] : [])), ...(w.barracks ? [{ ...inWorld(w, 0, 2), up: 3.4, reach: 14 }] : [])]), ...plan.stairs.map((s) => ({ x: s.x - s.c * 6, y: s.y - s.s * 6, up: 3.4, reach: 12 }))];
   return { standing, open, planted, style: STYLE, lamps, keeps: () => false, box: about };
 }

@@ -250,13 +250,13 @@ export const PORTS = {
     ],
     posts: [
       [1503, 1421, -165, { high: 9, of: 'lime', shape: 'point', lodge: 'ridge', way: [[1521, 1426], [1533, 1433]] }],                    // the end of the Old Mole: back along it to the quay
-      [1511, 1463.6, -150, { high: 9, of: 'lime', shape: 'line', lodge: 'ridge', way: [[1526, 1469], [1530, 1460], [1530, 1435]] }],        // on the Line Wall, each with a gate in the town's wall behind it
+      [1511, 1463.6, -150, { high: 9, of: 'lime', shape: 'line', lodge: 'ridge', way: [[1526, 1472], [1527, 1498]] }],        // on the Line Wall, each with a gate in the town's wall behind it
       [1511, 1512, 180, { high: 9, of: 'lime', shape: 'point', lodge: 'ridge', way: [[1528, 1512], [1527, 1546]] }],
       [1511, 1584, 180, { high: 9, of: 'lime', shape: 'point', lodge: 'ridge', way: [[1528, 1584], [1527, 1550]] }],
       [1520, 1648, 160, { high: 9, of: 'lime', shape: 'line', lodge: 'ridge', way: [[1538, 1642], [1552, 1650]] }],                      // the beach south of the town: straight to the road
       [1503, 1730, 170, { high: 9, of: 'lime', shape: 'point', lodge: 'ridge', way: [[1518, 1737], [1534, 1742]] }],                      // the New Mole: back along it
       [1545, 1800, 150, { high: 9, of: 'lime', shape: 'point', lodge: 'ridge', way: [[1562, 1793], [1574, 1816]] }],                      // Rosia
-      [1609, 1862, 175, { of: 'lime', shape: 'line', back: 14, lodge: 'ridge', way: [[1622, 1860], [1616, 1845], [1600, 1822], [1590, 1812], [1572, 1815]] }], // Windmill Hill: round behind it, and down the slope to the road
+      [1609, 1862, 175, { of: 'lime', shape: 'line', back: 14, lodge: 'ridge', way: [[1622, 1861], [1624, 1836], [1614, 1812], [1602, 1788], [1592, 1772]] }], // Windmill Hill: along the back of the hill, and off the low end of it
     ],
     moorings: [[1478, 1488, 95], [1476, 1536, 95], [1478, 1610, 95], [1484, 1662, 85], [1458, 1462, 95], [1452, 1512, 95], [1452, 1564, 95], [1456, 1632, 95]], traders: [[1470, 1396, 100], [1462, 1352, 80], [1452, 1690, 85], [1478, 1784, 60]], road: [1455, 1530],
     inner: [[1498, 1716], [1500, 1680], [1530, 1676], [1550, 1676], [1550, 1740], [1514, 1734]], // the basin within the New Mole
