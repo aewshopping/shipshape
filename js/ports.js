@@ -29,7 +29,7 @@ const CLEAR = 88;    // units to seaward of its outermost bank that a port is ch
  * a gunboat, 0.1 a brig, 0.18 anything), the deepest first; `awash` and `skerries` single rocks; `palms` clumps of trees, with how many.
  * `isles` are islands lying in it, each a ring as `land` is; and `shelf` how much steeper than a beach's its bottom falls away.
  * `town` is its town (`town.js`, `barbary.js`): its `walls`, `castle` and `mole`, each a ring; the middle of its `mosques`, with their length and breadth in units; the middle of the castle's `yard`; `lanes`, the way its lanes lie; `quay`, the way the mole runs out; its `stairs`, flights of steps up from boats, each with the way it goes down to the water, in degrees; its `quays`, each a ring, and the `seawall` that shuts in the outer one; its main `streets`, broader than the lanes, and its `market` square, with its breadth from the middle in units; its `gates`, with the way each looks out; and the `roads` that lead away from them.
- * One of several towns together has `wards` instead of `walls` (`knights.js`, Malta's `style`): each its own `walls`, the way its `lanes` lie, in degrees, the `axis` its blocks are laid out from, where its main streets cross, and what `great` building or square fills any of them (counted along the lanes and across, 0 the first beyond the axis, -1 the first before it; `old` if its cross lanes don't meet). It may have `mills`, each on a bastion. It needn't have a castle, a mole or a seawall.
+ * One of several towns together has `wards` instead of `walls` (`knights.js`, Malta's `style`): each its own `walls`, the way its `lanes` lie, in degrees, the `axis` its blocks are laid out from, where its main streets cross, and what `great` building or square fills any of them (counted along the lanes and across, 0 the first beyond the axis, -1 the first before it; `old` if its cross lanes don't meet).  It needn't have a castle, a mole or a seawall.
  * `posts` are where its batteries stand and the way they face, in degrees clockwise from east, and the fort each is the front of (`Plinth`, bluffs.js: how `high` it's built up, its `shape`, the ramp of its stone (`of`) if it isn't
  * the honey-coloured sort, and the `way` out of it, that its people run by); `moorings` where its ships ride at
  * anchor and `traders` where any neutrals do; `road` the middle of the anchorage, which its batteries are there to keep an attacker from, and `inner` the water inside the port, a ring, that none comes to but past their guns (only `lab/port-check.mjs` asks for either); `left` any draught with a way in under no guns, left so on purpose (that check lets it pass); and `enter` the side of the map an attacker comes in by, with how far in from it his zone begins (`off`), how far along
@@ -113,7 +113,7 @@ export const PORTS = {
   // east edge is ours, by how it truly runs; and the harbour lies to one side of the map, so that more than half of it is the open sea she must be brought in from.)
   malta: {
     name: 'Malta', source: 'Joseph Roux, Recueil des principaux plans des ports et des rades de la Mer Méditerranée, 1764, plate 56, turned upside down',
-    plan: { scale: 1.5, x: 909, y: 284, turn: 36 }, shelf: 2.6,
+    plan: { scale: 1.5, x: 909, y: 284, turn: 36 }, shelf: 2.6, strip: 60,
     land: [
       [-100, 272], [-90, 262], [315, 264], [365, 273], [373, 280], [367, 299], [378, 337], [390, 339], [416, 324], [436, 331], [442, 339], [436, 365], [462, 379], [489, 358], [530, 357], [544, 322],
       [535, 301], [543, 289], [613, 311], [658, 300], [725, 303], [734, 324], [718, 344], [718, 366], [678, 370], [650, 409], [609, 423], [587, 462], [586, 501], [562, 535], [577, 567], [634, 562],
@@ -160,7 +160,6 @@ export const PORTS = {
       quays: [[[832, 500], [850, 501], [856, 534], [852, 546], [828, 544]], [[1030, 588], [1104, 588], [1104, 607], [1030, 604]]], // under Valletta, where the boats come from the ships; and the galleys', under Birgu
       stairs: [[853, 518, -10], [1066, 605.5, 90]],
       market: [792.5, 530.5, 9.5], // the square before the Palace
-      mills: [[712, 600], [738, 664]],
       streets: [[[831, 403], [824, 418], [803, 520], [776, 664]], [[803, 520], [829, 525]], [[794, 565], [828, 571.8]], [[1024, 571], [1124, 572]], [[1016, 668], [1125, 672]]],
       gates: [[831, 403.1, -88], [776, 663.2, 90], [828, 525, 4], [827.6, 571.8, 0], [1024, 571, 180], [1124, 572, 0], [1125, 672, 0]],
       roads: [
@@ -171,14 +170,16 @@ export const PORTS = {
         [[1124, 572], [1190, 575], [1260, 600], [1270, 670], [1240, 720]], [[1190, 575], [1215, 500], [1160, 430], [1110, 385], [1060, 385], [1030, 380]], // to Birgu, and on to Ricasoli
       ],
     },
-    garrison: ['Fort St Elmo', 'St Elmo Bastion', 'Ricasoli Point', 'Fort Ricasoli', 'Fort St Angelo', 'Barrakka Battery'].map((name) => ['bastion', name, { extra: 1, crew: 24, wall: 'wood' }]), // (of timber and earth, the owner's choice: they can be battered down, and burnt)
+    // Three pointed at the mouth, that sweep wide and see to one another, and three straight, all of whose guns bear at once but only before them: one looking out over the sea and two across the harbour at each other. Six guns and 24
+    // hands in each. (Of timber and earth, the owner's choice: they can be battered down, and burnt.)
+    garrison: [['bastion', 'Fort St Elmo'], ['bastion', 'St Elmo Bastion'], ['bastion', 'Ricasoli Point'], ['battery', 'Fort Ricasoli'], ['battery', 'Fort St Angelo'], ['battery', 'Barrakka Battery']].map(([hull, name]) => [hull, name, { extra: hull === 'bastion' ? 1 : 2, crew: 24, wall: 'wood' }]),
     posts: [
       [804, 350, -98, { high: 9, shape: 'point', of: 'tufa', lodge: 'ridge', way: [[806, 376], [818, 396]] }],
       [844, 353, -86, { high: 9, shape: 'point', of: 'tufa', lodge: 'ridge', way: [[842, 378], [830, 396]] }],
       [966, 345, -95, { high: 9, shape: 'point', of: 'tufa', lodge: 'ridge', way: [[968, 364], [984, 366], [998, 368]] }],
-      [1022, 357, -98, { high: 9, shape: 'point', of: 'tufa', lodge: 'ridge', way: [[1026, 378], [1040, 392]] }],
-      [968, 566, -165, { high: 9, shape: 'point', of: 'tufa', lodge: 'ridge', way: [[988, 574], [1010, 578]] }],
-      [866, 575, 0, { high: 9, shape: 'point', of: 'tufa', lodge: 'ridge', way: [[850, 575], [841, 570], [839, 551]] }],
+      [1022, 357, -98, { high: 9, shape: 'line', of: 'tufa', lodge: 'ridge', way: [[1026, 378], [1040, 392]] }],
+      [968, 566, -165, { high: 9, shape: 'line', of: 'tufa', lodge: 'ridge', way: [[988, 574], [1010, 578]] }],
+      [866, 575, 0, { high: 9, shape: 'line', of: 'tufa', lodge: 'ridge', way: [[850, 575], [841, 570], [839, 551]] }],
     ],
     moorings: [[925, 520, -100], [930, 600, -95], [915, 660, -100], [940, 710, -90], [900, 560, -95], [930, 455, -110], [905, 735, -90], [955, 735, -90]],
     traders: [[720, 455, -60], [700, 510, -80], [740, 395, -50], [665, 545, -70]],
@@ -236,7 +237,6 @@ function layTown(port) {
   out.market = [...placed(port, town.market[0], town.market[1]), town.market[2]];
   if (town.mosques) out.mosques = town.mosques.map(([x, y, w, h]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, w, h }; });
   if (town.wards) out.wards = town.wards.map((w) => ({ ...w, walls: ring(w.walls), ...turnOf(bearingOf(port, w.lanes)), axis: placed(port, ...w.axis) }));
-  if (town.mills) out.mills = town.mills.map(([x, y]) => { const [px, py] = placed(port, x, y); return { x: px, y: py }; });
   return out;
 }
 
@@ -248,7 +248,7 @@ export function portRecipe(name, seed, make) {
   const port = PORTS[name], { scale } = port.plan, ring = (pts) => pts.map(([x, y]) => placed(port, x, y));
   const { look, stone, soil } = CLIMES[make.clime], seedOf = (k) => 1 + Math.floor(hash(seed, k, 71) * 90000);
   return {
-    code: seed, make, coast: true, port: name, look, stone, soil, grown: make.green, scrub: [0, 0.4, 1, 2.2, 4][make.green],
+    code: seed, make, coast: true, port: name, look, stone, soil, strip: port.strip, grown: make.green, scrub: [0, 0.4, 1, 2.2, 4][make.green],
     land: ring(port.land), isles: (port.isles ?? []).map(ring), shelf: port.shelf ?? 1, banks: port.banks.map(({ deep, at }) => ({ deep, at: ring(at) })),
     outcrops: port.rock.map(([x, y, long, broad, turn]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, rx: long * scale, ry: broad * scale, ...turnOf(bearingOf(port, turn)) }; }),
     clumps: port.palms.map(([x, y, palms], k) => { const [px, py] = placed(port, x, y); return { x: px, y: py, palms: Math.round(palms * [0, 0.4, 1, 1.6, 2.2][make.green]), wide: 9 + palms, seed: seedOf(k) }; }).filter((c) => c.palms),
@@ -266,17 +266,21 @@ export function portRecipe(name, seed, make) {
 function within(ring, pad, frame = null) {
   const xs = ring.map((p) => p[0]), ys = ring.map((p) => p[1]), clip = (v) => (frame ? Math.max(-frame, Math.min(frame, v)) : v);
   const x0 = clip(Math.min(...xs) - pad), y0 = clip(Math.min(...ys) - pad), x1 = clip(Math.max(...xs) + pad), y1 = clip(Math.max(...ys) + pad);
-  const F = new Chart(x0, y0, x1 - x0, y1 - y0, FELT), n = ring.length;
-  for (let j = 0; j < F.ny; j++) for (let i = 0; i < F.nx; i++) {
-    const x = x0 + i * FELT, y = y0 + j * FELT;
-    let near = Infinity, inside = false;
-    for (let k = 0; k < n; k++) {
-      const [ax, ay] = ring[k], [bx, by] = ring[(k + 1) % n], ex = bx - ax, ey = by - ay;
-      const t = clamp01(((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1)), dx = x - ax - ex * t, dy = y - ay - ey * t;
-      near = Math.min(near, dx * dx + dy * dy);
-      if ((ay > y) !== (by > y) && x < ax + (ex * (y - ay)) / ey) inside = !inside;
+  const F = new Chart(x0, y0, x1 - x0, y1 - y0, FELT);
+  const sides = ring.map(([ax, ay], k) => { const [bx, by] = ring[(k + 1) % ring.length], ex = bx - ax, ey = by - ay; return { ax, ay, by, ex, ey, l: ex * ex + ey * ey || 1, x0: Math.min(ax, bx), x1: Math.max(ax, bx), y0: Math.min(ay, by), y1: Math.max(ay, by) }; });
+  // (There are a couple of hundred sides, and a couple of hundred thousand points. So a side whose box lies further off than the nearest found so far is passed over, and each point begins with the side that was nearest to the last.)
+  let last = sides[0];
+  for (let j = 0; j < F.ny; j++) {
+    const y = y0 + j * FELT, cuts = sides.filter((s) => (s.ay > y) !== (s.by > y)).map((s) => s.ax + (s.ex * (y - s.ay)) / s.ey); // (where the row crosses it)
+    for (let i = 0; i < F.nx; i++) {
+      const x = x0 + i * FELT;
+      let near = Infinity, inside = false;
+      const ask = (s) => { const t = clamp01(((x - s.ax) * s.ex + (y - s.ay) * s.ey) / s.l), dx = x - s.ax - s.ex * t, dy = y - s.ay - s.ey * t, d = dx * dx + dy * dy; if (d < near) { near = d; last = s; } };
+      ask(last);
+      for (const s of sides) { const dx = Math.max(s.x0 - x, x - s.x1, 0), dy = Math.max(s.y0 - y, y - s.y1, 0); if (dx * dx + dy * dy < near * 1.000001) ask(s); }
+      for (const cut of cuts) if (x < cut) inside = !inside;
+      F.v[j * F.nx + i] = (inside ? 1 : -1) * Math.sqrt(near);
     }
-    F.v[j * F.nx + i] = (inside ? 1 : -1) * Math.sqrt(near);
   }
   return Object.assign(F, { x1, y1 });
 }

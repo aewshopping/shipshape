@@ -14,6 +14,7 @@ const TROD = [[1.6, 'desert', 2, 0.22], [1.25, 'desert', 2, 0.3], [0.95, 'desert
 export class Roads {
   #cells = new Map();
   #marks = null;
+  #shapes = null;
 
   /** `lines` are the points each passes through, in the frame of the land, and `clear(x, y)` whether the ground there is a road's to cross: not the sea, nor anything built. */
   constructor(lines, clear) {
@@ -46,21 +47,28 @@ export class Roads {
 
   /** Lay their colour on the soft ground (`g`, its canvas, already in world units): fading at the edges into what's either side. */
   wash(g) {
-    for (const [wide, ramp, tone, a] of TROD) {
+    TROD.forEach(([, ramp, tone, a], k) => {
       g.globalAlpha = a;
       g.fillStyle = RAMPS[ramp][tone];
-      for (const line of this.lines) {
-        // (A piece at a time, where it may lie, each a shape of its own so none is laid twice.)
-        let run = [];
-        const lay = () => {
-          if (run.length > 1) { g.beginPath(); for (const p of run) g.lineTo(p.x + p.nx * p.w * wide, p.y + p.ny * p.w * wide); for (const p of run.reverse()) g.lineTo(p.x - p.nx * p.w * wide, p.y - p.ny * p.w * wide); g.fill(); }
-          run = [];
-        };
-        for (const p of line) if (this.clear(p.x, p.y)) run.push(p); else lay();
-        lay();
-      }
-    }
+      for (const shape of this.#laid[k]) g.fill(shape);
+    });
     g.globalAlpha = 1;
+  }
+
+  /** The shapes they're laid in, for each of `TROD`, worked out once: a piece at a time, where one may lie, each a shape of its own so none is laid twice. */
+  get #laid() {
+    if (this.#shapes) return this.#shapes;
+    const runs = [];
+    for (const line of this.lines) {
+      let run = null;
+      for (const p of line) if (!this.clear(p.x, p.y)) run = null; else if (run) run.push(p); else runs.push(run = [p]);
+    }
+    return (this.#shapes = TROD.map(([wide]) => runs.filter((run) => run.length > 1).map((run) => {
+      const shape = new Path2D(), edge = (p, side) => shape.lineTo(p.x + p.nx * p.w * wide * side, p.y + p.ny * p.w * wide * side);
+      for (const p of run) edge(p, 1);
+      for (const p of [...run].reverse()) edge(p, -1);
+      return shape;
+    })));
   }
 
   /** The crisp marks on them, each a pixel or two of art, worked out once: `[x, y, ramp, tone]`, sorted into squares. */

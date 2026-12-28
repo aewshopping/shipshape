@@ -60,6 +60,10 @@ const NAMES = {
 const LAND = Object.defineProperties({}, Object.fromEntries(Object.entries(NAMES).map(([k, n]) => [k, { get: () => RAMPS[n] }])));
 const rgb = (hex) => { const n = parseInt(hex.slice(1), 16); return [n >> 16, (n >> 8) & 0xff, n & 0xff]; };
 
+const inks = new WeakMap();
+/** A ramp's colours as numbers, read once a light: a few of them are wanted for every texel of the ground. */
+const inksOf = (ramp) => { let c = inks.get(ramp); if (!c) inks.set(ramp, c = ramp.map(rgb)); return c; };
+
 // ---------------------------------------------------------------- noise, the chart, soft bands
 export const smooth = (a, b, x) => { const t = Math.min(1, Math.max(0, (x - a) / (b - a))); return t * t * (3 - 2 * t); };
 const clamp01 = (t) => Math.min(1, Math.max(0, t));
@@ -72,11 +76,11 @@ export function lit(ch, x, y, d = 1.5) {
 
 /** A colour `t` of the way up a ramp, in flat bands blended only at their edges, as the sea's soundings are. */
 export function band(ramp, t) {
-  const r = LAND[ramp];
+  const r = inksOf(LAND[ramp]);
   t = Math.max(0, Math.min(r.length - 1, t));
   const i = Math.min(r.length - 2, Math.floor(t));
   const f = clamp01((t - i - 0.5) / EDGE + 0.5);
-  return mix(rgb(r[i]), rgb(r[i + 1]), t - i >= 1 ? 1 : f);
+  return mix(r[i], r[i + 1], t - i >= 1 ? 1 : f);
 }
 
 // ---------------------------------------------------------------- sprites, painted once
@@ -460,7 +464,13 @@ function plantTropics(site, put) {
 const DRAFT = 8;    // texels to one of the first draft of the ground
 /** What each part of making a land comes to beside the rest, for showing how far it's got (`map.made`; a square of the ground goes by its size): near enough its milliseconds on a desktop. And the surf's share of the whole. */
 const WORK = { draft: 60, plants: 110, depths: 80, bluffs: 900, forts: 280, surf: 0.17 };
-const tick = () => new Promise((r) => setTimeout(r, 0));
+let turns = null; // the way in and out for `tick`'s messages, and who's waiting on one
+/** Let whatever's waiting have its turn, a frame if it's time for one. (By a message to itself: a timer set again and again is held back 4 ms each time, which came to a second or more over a port.) */
+const tick = () => new Promise((go) => {
+  if (!turns) { const { port1, port2 } = new MessageChannel(); turns = { out: port2, waiting: [] }; port1.onmessage = () => turns.waiting.shift()(); }
+  turns.waiting.push(go);
+  turns.out.postMessage(0);
+});
 const SLICE = 12, SLICE_MOST = 40; // milliseconds of making land before a frame is let in, and the most of them where the frames themselves take long
 /** A pause for a frame, taken only when the work has run `SLICE` since the last, or as long as that last frame took: where they're slow, the land would be all day about it. */
 function pacer() {
@@ -1159,9 +1169,8 @@ export function drawTufts(ctx, cam, map, dpr) {
     const r = hash(gx, gy, 53);
     if (r < 0.8) continue;
     const x = (gx + hash(gx, gy, 51)) * step, y = (gy + hash(gx, gy, 52)) * step;
-    if (map.built(x, y, 0.6) || map.roads?.on(x, y)) continue;
     const bits = map.look.tuft(map.site, x, y, ch.at(x, y), r);
-    if (!bits) continue;
+    if (!bits || map.roads?.on(x, y) || map.built(x, y, 0.6)) continue;
     const s = cam.toScreen(x, y);
     for (const [ramp, tone, di, dj] of bits) {
       const colour = LAND[ramp][tone];

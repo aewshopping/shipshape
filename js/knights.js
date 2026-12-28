@@ -13,6 +13,7 @@ const STYLE = {
   of: { wall: 'tufa', quay: 'tufa', slab: 'lime', church: 'tufa', roof: 'limeBed', palace: 'tufa', dome: 'tufa', spire: 'tufa', shed: 'tufa', court: 'lime', lane: 'lime', awning: 'canvas' },
 };
 const SQ_OPEN = 4;            // units a side of the squares its empty surroundings are marked by...
+const INNER = 12;             // units in from its walls, past which how far makes no odds to what stands there
 const STRAYS = 10;            // ...and how far beyond its walls anything of it may stand
 const STREET = 2.9;           // units each side of its middle that a main street is broad
 const BASTION = { out: 7.4, half: 6, back: 7, rake: 0.7 }; // a bastion: how far its point stands out from the corner of the wall, half its breadth, how far it runs back in, and how its faces fall away
@@ -109,13 +110,6 @@ const GREAT = {
 /** A cross of wrought iron, on the point of a church's front or its lantern: `[dx, dy, ramp, tone]` from its foot; and where they stand on each, `u`, `v` and how high. */
 const CROSS = [[0, 0], [0, -1], [0, -2], [0, -3], [0, -4], [-1, -3], [1, -3]].map(([x, y]) => [x, y, 'iron', 1]);
 const CROSSES = { cathedral: () => [[11.5, 0, 10.6], [9.2, 6, 18], [9.2, -6, 18]], church: () => [[10.4, 0, 9.2], [-4, 0, 16.4]] };
-/** The six sails of a windmill, seen face on: canvas on long yards. */
-const SAILS = [0, 1, 2, 3, 4, 5].flatMap((k) => {
-  const a = (k / 6) * Math.PI * 2 + 0.3, out = [], at = (r, w) => [Math.round(Math.cos(a) * r - Math.sin(a) * w), Math.round(Math.sin(a) * r + Math.cos(a) * w)];
-  for (let r = 4; r <= 14; r += 0.5) for (let w = 0; w <= (15 - r) * 0.45; w += 0.5) out.push([...at(r, w), 'white', w > (15 - r) * 0.45 - 1 ? 1 : 5]);
-  for (let r = 0; r <= 15; r += 0.5) out.push([...at(r, 0), 'wood', 1]);
-  return out;
-});
 
 /** What stands in the Lazaretto, where ships' people out of the Levant lie their forty days: long sheds side by side under pitched roofs, with a yard between each two. */
 function lazaretto(u, v, d) {
@@ -131,7 +125,7 @@ const rampart = (h, d, along) => {
 
 /** The towns of a `plan` (`town` of a port's recipe), laid out in the frame of its land: all that `barbary.js`'s own gives of its town. */
 export function townOf(plan) {
-  const { gates: GATES, streets, mills = [] } = plan;
+  const { gates: GATES, streets } = plan;
   const WARDS = plan.wards.map((w) => {
     const [mx, my] = w.axis, great = Object.entries(w.great ?? {}).map(([at, what], k) => ({ at, what, k }));
     const bastions = w.plain ? [] : w.walls.map(([x, y], k) => { const [ax, ay] = w.walls.at(k - 1), [bx, by] = w.walls[(k + 1) % w.walls.length], p = Math.hypot(ax - x, ay - y), q = Math.hypot(bx - x, by - y); let c = -(ax - x) / p - (bx - x) / q, s = -(ay - y) / p - (by - y) / q; const l = Math.hypot(c, s) * (inRing(w.walls, x + c * 0.1, y + s * 0.1).d > 0 ? -1 : 1); c /= l; s /= l; return { x, y, c, s }; });
@@ -215,10 +209,20 @@ export function townOf(plan) {
     const x = about.x0 + ((k % across) + 0.5) * SQ_OPEN, y = about.y0 + (Math.floor(k / across) + 0.5) * SQ_OPEN;
     return RINGS.every(([ring, strays]) => inRing(ring, x, y).d < -(strays + SQ_OPEN * 0.71)) ? 1 : 0;
   });
+  // And which of them lie wholly among a ward's houses, clear of its walls, gates and steps: its number and one, or 0. There nothing has to be asked but what the blocks hold.
+  const WITHIN = Uint8Array.from(OPEN, (open, k) => {
+    if (open) return 0;
+    const x = about.x0 + ((k % across) + 0.5) * SQ_OPEN, y = about.y0 + (Math.floor(k / across) + 0.5) * SQ_OPEN;
+    if ([...plan.stairs, ...GATES].some((s) => Math.max(Math.abs(x - s.x), Math.abs(y - s.y)) < 9 + SQ_OPEN)) return 0;
+    return 1 + WARDS.findIndex((w) => inRing(w.walls, x, y).d > INNER + SQ_OPEN * 0.71 && bastionAt(w, x, y).e < -SQ_OPEN);
+  });
+  const squareOf = (x, y) => Math.floor((y - about.y0) / SQ_OPEN) * across + Math.floor((x - about.x0) / SQ_OPEN);
+  /** Whether a point is known to have nothing of the towns near it. */
+  const open = (x, y) => inBox(about, x, y) && OPEN[squareOf(x, y)] === 1;
 
   /** What stands at a point of the world: `{ h, m, tone, r, k, look }`, as `barbary.js` has it. */
   const standing = (x, y) => {
-    if (inBox(about, x, y) && OPEN[Math.floor((y - about.y0) / SQ_OPEN) * across + Math.floor((x - about.x0) / SQ_OPEN)]) return none;
+    if (inBox(about, x, y)) { const at = squareOf(x, y); if (OPEN[at]) return none; if (WITHIN[at]) return inWard(WARDS[WITHIN[at] - 1], x, y, INNER); }
     for (const s of plan.stairs) {
       if (Math.abs(x - s.x) > 8 || Math.abs(y - s.y) > 8) continue;
       const { out, along } = byStairs(s, x, y), t = ((out + STAIRS.deep) / (STAIRS.deep + STAIRS.out)) * STAIRS.steps, k = Math.floor(t);
@@ -235,9 +239,7 @@ export function townOf(plan) {
       const { d, along } = inRing(w.walls, x, y), { e, at } = bastionAt(w, x, y);
       if (e > 0) {
         // A bastion, a level floor behind its parapet, and at the point of it a stone sentry box with a pointed cap.
-        const [p, q] = at, r = eight(p - BASTION.out + 1.9, q), mill = mills.find((m) => Math.abs(m.x - x) < 4 && Math.abs(m.y - y) < 4), n = mill && Math.hypot(x - mill.x, y - mill.y);
-        if (n < 2.1) return { h: 13 + (n < 1.8 ? (1.8 - n) * 0.9 : 0), m: n < 1.8 ? 'timber' : 'church', tone: n < 1.8 ? 2 : 5, slope: n < 1.8 };
-        if (mill && Math.max(Math.abs(x - mill.x), Math.abs(y - mill.y)) < 3.6) return { h: 9.4, ...STONE, look: 'windows' };
+        const [p, q] = at, r = eight(p - BASTION.out + 1.9, q);
         return r < 1.1 ? { h: 9.2 + (1.1 - r) * 1.3, m: 'spire', tone: 5, slope: true } : p > -BASTION.back + 1.5 || e > 1.5 ? rampart(6.6, Math.min(e, p + BASTION.back > e ? e : 9), p > 0 ? Math.abs(q) * 1.22 + 2 : p + 60) : { h: 5.9, m: 'wall', tone: 4 };
       }
       const out = Math.max(e, d);
@@ -257,11 +259,10 @@ export function townOf(plan) {
       if (n < 0.3 && standing(x, y).m === 'beds') put(x, y, 0.5, 7, 3, spires[Math.floor(n * 97) % 3]);
     }
     for (const { x, y } of posts) put(x, y, 0, 1.4, 1, LANTERN);
-    for (const { x, y } of mills) put(x, y + 3.8, 16.6, 0, 0, SAILS);
     for (const w of WARDS) for (const { at, what, k } of w.great.values()) for (const [u, v, h] of CROSSES[what]?.(k) ?? []) { const p = middle(w, at, u, v); put(p.x, p.y, h, 0, 0, CROSS); }
     return all.sort((p, q) => p.j - q.j);
   };
   // By night a lantern burns either side of each gate, before each church and in each square, and at the head of the steps where the boats come.
   const lamps = [...posts.map((p) => ({ ...p, up: 4.4, reach: 9 })), ...WARDS.flatMap((w) => [...w.great.values()].flatMap(({ at, what }) => (what === 'cathedral' || what === 'church' ? [{ ...middle(w, at, 14), up: 3.4, reach: 10 }] : what === 'square' || what === 'market' ? [{ ...middle(w, at, 3), up: 3.4, reach: 14 }] : []))), ...plan.stairs.map((s) => ({ x: s.x - s.c * 6, y: s.y - s.s * 6, up: 3.4, reach: 12 }))];
-  return { standing, planted, style: STYLE, lamps, keeps: () => false, box: about };
+  return { standing, open, planted, style: STYLE, lamps, keeps: () => false, box: about };
 }

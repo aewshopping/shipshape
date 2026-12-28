@@ -76,7 +76,8 @@ Ask the owner for whatever the request leaves out, with a suggestion for each, a
 
 * **Make a chain along the shore**, each 100 to 150 units from the next (one built up a level reaches 160), all facing the anchorage, with land behind. Tripoli's runs down the mole, past the castle to the beach.
 * **The ends of a chain are its weak places**, as nothing covers them from beyond. Shut each with something no ship can pass: Tripoli's south end is dry land, and its north end the broken reef its plate shows under the town wall, charted too shoal for a gunboat (`deep: 0.02`). Look for such a thing on the plate before adding a battery.
-* **A pointed battery suits a chain**, as its two sides sweep 140° between them and so look along the shore to its neighbours. A straight one sweeps 60° and helps nobody but one right before it.
+* **A pointed battery suits a chain**, as its two sides sweep 140° between them and so look along the shore to its neighbours. A straight one throws all its guns at one mark, but bears only 45° either side of straight before it, and so helps nobody but one it looks at.
+* **Mix the two** (the owner's: it gives a captain something to choose between). A straight battery is best **across water from another**, each looking at the ground before the other, or at the **end** of a chain with the open sea before it, its neighbours pointed. In the middle of a chain it leaves the next one with no help: at Malta every post was tried straight, and `port-check` turned down the first three. His ships can lie off the flank of one and not be touched, and not off a pointed one.
 * **Two alone should cross their fire**: the English fort's two, 74 units apart, each point across the other's front.
 * **Turn them to the masonry last**: at Tripoli anything within 10° or so did as well, so each lies square to the mole, the castle wall or the shore.
 
@@ -106,16 +107,17 @@ batteries with `--forts=` and another reach with `--reach=` before you change an
 Each has six guns, three to a side, and 24 hands. No sea lies behind any of them, and a neighbour covers 73% or more of the water about each. A ship of any size is under fire for 1.1 turns by the quickest way to the
 road, and then lies in it. A gunboat used to be able to reach it untouched over the reef, left so on purpose; now she gets into the bay that way, but not to the anchorage.
 
-**Malta has six** too, all pointed and all built up a level, with the same guns and hands, but of **timber and earth** (`wall: 'wood'` in its `garrison`; the owner's choice, as every road to the Rock goes by Malta): round shot smashes through them and soon has them down, and they burn. Only the battery is wooden: the fort behind is stone, and the two go well together. True north is at the top of the map, so the harbour opens to the north-east:
+**Malta has six** too, three pointed and three straight, all built up a level, with the same guns and hands, but of **timber and earth** (`wall: 'wood'` in its `garrison`; the owner's choice, as every road to the Rock goes by Malta): round shot smashes through them and soon has them down, and they burn. Only the battery is wooden: the fort behind is stone, and the two go well together. True north is at the top of the map, so the harbour opens to the north-east:
 
-| | Where, on the plate | Watches |
-| --- | --- | --- |
-| 1 Fort St Elmo, 2 St Elmo Bastion | the point the city stands on, 804,350 and 844,353 | both harbours' mouths, and the sea before them |
-| 3 Ricasoli Point, 4 Fort Ricasoli | the point across from it, 966,345 and 1022,357 | the mouth from the other side, and the coast beyond |
-| 5 Fort St Angelo | the tip of Birgu, 968,566 | the anchorage |
-| 6 Barrakka Battery | under Valletta's wall, 866,575 | the anchorage, across from it |
+| | Where, on the plate | Shape | Watches |
+| --- | --- | --- | --- |
+| 1 Fort St Elmo, 2 St Elmo Bastion | the point the city stands on, 804,350 and 844,353 | pointed | both harbours' mouths, and the sea before them |
+| 3 Ricasoli Point | the point across from it, 966,345 | pointed | the mouth from the other side |
+| 4 Fort Ricasoli | beside it, at the end of the chain, 1022,357 | straight | the open sea, and the coast beyond |
+| 5 Fort St Angelo | the tip of Birgu, 968,566 | straight | the anchorage |
+| 6 Barrakka Battery | under Valletta's wall, 866,575 | straight | the anchorage, across from it |
 
-Another covers 58% or more of the water about each, and a frigate is under fire for 3.7 turns by the quickest way to the road, where two bear on her. Fort Tigné isn't there: it was built in 1793, and nobody could walk from it to any other. So Marsamxett, the western harbour, has only
+Another covers 53% or more of the water about each, and a frigate is under fire for 3.5 turns by the quickest way to the road, where two bear on her. Fort Tigné isn't there: it was built in 1793, and nobody could walk from it to any other. So Marsamxett, the western harbour, has only
 St Elmo's guns at its mouth and none within.
 
 * **Height and reach go together.** Raise any battery with rocks or houses about it a level (9), which gives it the longer reach (160) as well as the view.
@@ -230,14 +232,14 @@ doors, run indoors from a gun, and are never drawn where a roof would hide them 
 | Ottoman | The Sublime Porte | Low red-tiled roofs and timber houses, great grey domes, pencil minarets, plane trees |
 | Italian and French | Naples, Genoa, Toulon | Tall narrow houses in ochre and rose, red tiles, a square bell tower, an arcaded quay |
 | Spanish | Barcelona, and Gibraltar, partly | Whitewash and red tiles, walled gardens, a broad low fort, a windmill |
-| Maltese (built, `knights.js`) | Malta | Straight streets of tall honey-stone houses, flat slab roofs, rows of windows and closed wooden balconies in green, red and blue; St John's with two spires and no dome, other churches with an eight-sided ribbed stone dome, a lantern and a cross; the Palace and the knights' inns washed red; paved squares with fountains; pointed bastions with no battlements; windmills |
+| Maltese (built, `knights.js`) | Malta | Straight streets of tall honey-stone houses, flat slab roofs, rows of windows and closed wooden balconies in green, red and blue; St John's with two spires and no dome, other churches with an eight-sided ribbed stone dome, a lantern and a cross; the Palace and the knights' inns washed red; paved squares with fountains; pointed bastions with no battlements (the owner had its windmills taken off) |
 | Venetian | Venice | Brick and rose, canals for lanes, a tall campanile, domes in a cluster, gondola posts |
 
 **Before it goes in the game**
 
 * **Its memory**: the number of each pixel's colour is kept, a byte apiece (Tripoli's has 184; a town may have 253), in squares of 128 pixels with the empty ones left out: 2.5 MB, where the picture whole would be 32. They're read out into the land's own
   tiles as those are painted, after the ground and before the trees. The whole map comes to about 34.5 MB besides its finished squares, with 0.6 for each fort. `HELD.town` and `HELD.fort` in `sketch.js` are what the map page reckons for them.
-* **Its time**: about 7 to 14 s of work, shared among up to four workers (`townWorker.js`), or done on the page a strip at a time if there are none; the ground and the ships are there meanwhile. Ask what stands at each point once, and only of things whose box it's in.
+* **Its time**: about 4 to 5 s of work, shared among up to four workers (`townWorker.js`), or done on the page a strip at a time if there are none; the ground and the ships are there meanwhile. Ask what stands at each point once, and only of things whose box it's in.
 * **Its shore**: `Town.under` raises the land beneath all that's built, a few units beyond each wall and round each tower (`FEET`, `TOWER`), and its foot is rock to a hull.
 * **Prove it**: `node lab/town-check.mjs` (nothing shows through it, its colours fit a byte, none of it or its roads stands in the sea, a road or a quay leads from every gate, every battery has a way out, all its lanes can be walked).
 
@@ -265,12 +267,16 @@ doors, run indoors from a gun, and are never drawn where a roof would hide them 
 
 * **A wall's face painted a row of pixels short shows the sea behind it.** Easy to miss, as it's mostly sand that shows; the owner found it.
 * **The painter is slow by default.** Measuring every pixel against a castle and mole nowhere near it took 16 to 18 s; asking only of what's near (`inBox`) took 4, to the same picture. The people and quays since have put some back. Time it whenever you add a kind of thing, and compare the pictures pixel for pixel when you speed it up.
+* **Most of a town's picture has nothing in it**, and half its time used to go on that: looking for a shadow, over and over, where nothing stood near enough to throw one. It's asked in pieces 32 pixels a side now (`BIT`, `topAt` in `townArt.js`), and a style answers `open(x, y)`, whether a point is known to be bare: any new style must.
+* **Nobody looks at the back country, and it was a third of the work.** Malta was planted from shore to shore with 26,000 pines, bushes and stones, and its ground worked out a unit at a time. Give a port a `strip` (Malta's is 60): past that many units from the water its ground is one plain patch laid over and over, with hardly
+  anything on it (`ashore`, `PLAIN`, in `mediterranean.js`). It has 4,400 things now, nearly all where ships pass by, and paints in half the time. Only the Mediterranean looks go by it; a desert has little on it to begin with.
 * **Show the land first.** A port took 6 s on a desktop, and 20 at its worst, before *anything* of it was seen, and the owner took it for a map that wouldn't load. Now a rough draft of the whole land is up half a second after the page is ready, and the town, the forts and last the surf fill in on it (`jobs` in
   `buildMap`). So time from opening the page to seeing the ground, not only to the end, and make anything slow a job of its own, with its figure in `WORK` so the bar along the foot of the screen stays true. The people and beasts wait
   till all of it's there (`Land.made`), and look over a whole picture, not a half-built one.
 * **It isn't only the painter that asks about the town.** Every point of surf along the coast, a third of a million of them, asks whether the town hides it; asked of the houses themselves, that was a quarter of all the work. It's read off the finished picture now (`hides`), which is why the surf waits for it. Anything else
   that asks about the town many times over should do the same, or ask first whether it's anywhere near (`skirts` in `bluffs.js`).
 * **Whole pictures of a town don't fit in a phone.** It was 32 MB until each pixel's colour was kept as a number.
+* **What a man carries has to be somewhere.** A porter who took fright threw up his arms and his bale was gone. One who `sheds` a thing needs a picture of it lying there (`drop`): he leaves it where he took fright and comes back for it. And nobody should have in his hand one moment what he hadn't the moment before: look over all of a kind's pictures side by side.
 * **People need somewhere to be going.** Scattered evenly they look lost, and sent to a gate across the town they wander off down the lanes: `#haunt` offers only what's near enough to walk to.
 * **A gap of beach between two built things reads as a mistake.** Look at the whole waterfront from far out as well as each part of it close up.
 

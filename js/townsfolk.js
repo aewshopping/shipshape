@@ -1,15 +1,18 @@
 // The people of a port's town, about its lanes, its castle yard and its mole, so it doesn't look deserted: drawn as all the folk ashore are (folk.js: the same letters, scale and pictures), and like them
 // only for show. But they don't wander over open ground, as those do: each picks somewhere further along the lanes, walks there by the way
-// they run, stops about its business, and now and then goes in at a door and comes out again. At the sound of a gun those near it run indoors, and their streets are
-// empty till it's been quiet a while. `Ashore` (ashore.js) has them put about the town once it's painted.
+// they run, stops about its business, and now and then goes in at a door and comes out again. At the sound of a gun those near it run indoors, dropping what they carry, and their streets are
+// empty till it's been quiet a while; then they come out for it. `Ashore` (ashore.js) has them put about the town once it's painted.
 import { ART_UNIT as U } from './pixels.js';
-import { KINDS, drawBeast, poseOf, shadeBeast } from './fauna.js';
+import { KINDS, drawBeast, poseOf, shadeBeast, thingsOf } from './fauna.js';
 import { CELL, DOOR, LANE, QUAY, RISE, YARD } from './townArt.js';
 
-/** `where` is the ground each keeps to, and `share` how many of a hundred they are. */
+/**
+ * `where` is the ground each keeps to, and `share` how many of a hundred they are. What one carries and drops as he runs is told as it is of the folk ashore (`sheds`, `drop`); `empty` is how he stands without it,
+ * if it's not as he stood under it.
+ */
 export const TOWNSFOLK = {
   merchant: {
-    name: 'Merchant', where: [LANE, DOOR, QUAY], share: 24, does: 'haggles with his hands', pace: 1.8, beat: 1.6, mid: 3,
+    name: 'Merchant', where: [LANE, DOOR, QUAY], share: 24, does: 'haggles with his hands', pace: 1.8, beat: 1.6, plays: [0, 1, 0, 0, 1, 1, 0], mid: 3,
     ink: { r: ['red', 2], t: ['white', 5], f: ['skin', 1], a: ['hair', 0], k: ['blue', 2], K: ['blue', 1], g: ['gold', 3], s: ['red', 1] },
     up: ['..rr...', '.tttt..', '..fff..', '..kaa..', '.Kkgkk.', '.Kkgkf.', '.Kkgk..'],
     legs: [['.Kkgk..', '..ss...'], ['.Kkgkk.', '.s...s.'], ['.Kkgk..', '..s.s..']],
@@ -17,7 +20,7 @@ export const TOWNSFOLK = {
     rest: [['..rr...', '.tttt..', '..fff..', '..kaa..', '.Kkgkf.', 'KKkgkks']],
   },
   marketer: {
-    name: 'Woman from market', where: [LANE, DOOR], share: 24, does: 'steadies her basket of oranges', pace: 1.7, beat: 0.8, mid: 3, sheds: 'ob',
+    name: 'Woman from market', where: [LANE, DOOR], share: 24, does: 'steadies her basket of oranges', pace: 1.7, beat: 0.8, plays: [0, 0, 1, 1, 1], mid: 3, sheds: 'ob', drop: ['.....o.', 'bb..o..', 'bbbo..o'],
     ink: { o: ['fire', 2], b: ['wood', 3], w: ['white', 5], W: ['white', 3], f: ['skin', 1], k: ['red', 1] },
     up: ['..ooo..', '.bbbbb.', '..www..', '.Wwff..', '.Wwww..', '.Wwwww.', '.WwWww.'],
     legs: [['.WwWww.', '..kk...'], ['WWwWww.', '.k...k.'], ['.WwWww.', '..k.k..']],
@@ -25,10 +28,12 @@ export const TOWNSFOLK = {
     rest: [['..www..', '.Wwff..', '.Wwww..', '.WwWwwo', 'WWwWbbb']],
   },
   porter: {
-    name: 'Porter', where: [LANE, DOOR, QUAY], share: 16, does: 'puts down his bale and mops his brow', pace: 1.5, beat: 0.7, mid: 5, sheds: 'Bc',
+    name: 'Porter', where: [LANE, DOOR, QUAY], share: 16, does: 'puts down his bale and mops his brow', pace: 1.5, beat: 0.7, plays: [0, 1, 1, 0, 0], mid: 5, sheds: 'Bc', drop: ['BcBB', 'BcBB', 'cccc', 'BcBB'],
     ink: { B: ['wheat', 3], c: ['wheat', 1], h: ['red', 2], f: ['skin', 1], s: ['tan', 3], t: ['white', 4], k: ['skin', 0] },
     up: ['.BBcB....', 'BBBcBB...', 'cccccchh.', 'BBBcBBff.', '.BBcsssf.', '...sss...'],
     legs: [['...ttt...', '...kk....'], ['...ttt...', '..k...k..'], ['...ttt...', '...k.k...']],
+    empty: ['....hh...', '....fff..', '...sss...', '...sssf..', '...sss...'],
+    flee: [['..f.hh.f.', '..f.fffs.', '...ssss..', '....sss..', '...sss...', '...ttt...', '..k...k..'], ['....hh...', '..f.fff.f', '...ssss..', '....sss..', '...sss...', '...ttt...', '...k.k...']],
     act: [['....hh...', '....fff..', '...sss...', '...sssf..', 'BcB.sss..', 'BcBB.tt..', 'cccc.tt..', 'BcBB.kk..'], ['....hhf..', '....fff..', '...sss...', '...sss...', 'BcB.sss..', 'BcBB.tt..', 'cccc.tt..', 'BcBB.kk..']],
     rest: [['....hh...', 'BcB.ff...', 'BcBBsss..', 'ccccssf..', 'BcBBtttk.']],
   },
@@ -41,23 +46,25 @@ export const TOWNSFOLK = {
     rest: [['...hh...', '.ggfff..', 'gggsss..', 'GggSsfb.', '.GGtttk.']],
   },
   child: {
-    name: 'Child', where: [LANE, DOOR, YARD], share: 16, does: 'throws up a ball and catches it', pace: 4, beat: 3, plays: [0, 1, 2, 1], mid: 2,
+    name: 'Child', where: [LANE, DOOR, YARD], share: 16, does: 'throws up a ball and catches it', pace: 4, beat: 3, plays: [0, 1, 2, 1], mid: 2, sheds: 'o', drop: ['o'],
     ink: { h: ['red', 3], f: ['skin', 1], s: ['gold', 3], S: ['gold', 1], k: ['skin', 0], o: ['white', 5] },
-    up: ['.hh..', '.ff..', '.sss.', '.sSf.'],
+    up: ['.hh..', '.ff..', '.sss.', '.sSfo'],
     legs: [['.sS..', '.kk..'], ['.sss.', 'k..k.'], ['.sS..', '.k.k.']],
     act: [['.....', '.....', '.hh..', '.ff..', '.ssfo', '.sSs.', '.sS..', '.kk..'], ['.....', '....o', '.hh..', '.ff.f', '.sss.', '.sSs.', '.sS..', '.kk..'], ['....o', '.....', '.hh..', '.ff.f', '.sss.', '.sSs.', '.sS..', '.kk..']],
-    rest: [['.hh..', '.ff..', '.sss.', '.sSkk']],
+    rest: [['.hh...', '.ff...', '.sss..', '.sSkko']],
   },
   donkey: {
-    name: 'Boy and his laden donkey', where: [LANE, DOOR, QUAY], share: 10, does: 'gets it to go on', pace: 1.6, beat: 1.5,
+    name: 'Boy and his laden donkey', where: [LANE, QUAY], share: 10, does: 'gets it to go on', pace: 1.6, beat: 1.5, plays: [0, 0, 1, 0, 1, 1], mid: 2,
     ink: { h: ['red', 2], f: ['skin', 1], s: ['white', 4], k: ['skin', 0], d: ['schist', 2], D: ['schist', 1], n: ['white', 5], p: ['tan', 3], P: ['tan', 1], g: ['turf', 4], l: ['schist', 0] },
     up: ['.............D.D', '....gggggg...dd.', '.hh.pPpPpP..dddn', '.ff.PpPpPp.dd...', '.sssdpPpPdddd...', '.ssf.dddddddd...', '.sss.dd...dd....'],
     legs: [['..k..l.l..l.l...'], ['.k.k.l..l.l..l..'], ['..kk..ll...ll...']],
     act: [['.............D.D', '....gggggg...dd.', '.hh.pPpPpP..dddn', '.ff.PpPpPp.dd...', '.sssfpPpPdddd...', '.ss..dddddddd...', '.sss.dd...dd....', '..k..l.l..l.l...'], ['.............DD.', '....gggggg...dd.', '.hhfpPpPpP..dddn', '.ffsPpPpPp.dd...', '.ss.dpPpPdddd...', '.ss..dddddddd...', '.sss.dd...dd....', '..k..l.l..l.l...']],
+    // (He hangs on behind with his arms up as it bolts with its ears laid back: at full stretch, then with its legs gathered under it.)
+    flee: [['....gggggg......', 'fhhfpPpPpP.DD...', '.ff.PpPpPp..dddd', '.ssspPpPpP.ddddn', '.sssdpPpPdddd...', '.sssddddddddd...', '...kldd....dd...', '..k.l........l..'], ['...........DD...', 'fhhfgggggg..dddd', '.ff.pPpPpP.ddddn', '.sssPpPpPpddd...', '.sssdpPpPddd....', '.sssddddddddd...', '.ss..ddd.ddd....', '..kk..ll.ll.....']],
     rest: [['....gggggg......', '....pPpPpP...D.D', '.hh.PpPpPp...dd.', '.ff.dpPpPd..dddn', '.ssf.dddddddd...', '.sss.dd...dd....', '..k..l.l..l.l...']],
   },
   sentry: {
-    name: 'Sentry', where: [YARD, QUAY], share: 100, does: 'shoulders his musket', pace: 1.7, beat: 0.35, mid: 3, sheds: 'mw',
+    name: 'Sentry', where: [YARD, QUAY], share: 100, does: 'shoulders his musket', pace: 1.7, beat: 0.35,
     ink: { t: ['white', 5], T: ['white', 3], f: ['skin', 2], a: ['hair', 0], r: ['red', 2], R: ['red', 1], g: ['gold', 3], b: ['blue', 1], k: ['gold', 2], m: ['iron', 4], w: ['wood', 1] },
     up: ['..tt..m', '.Ttt..m', '.Tfff.m', '..raa.w', '.Rrrrfw', '.Rggg.w', '.Rrrr..'],
     legs: [['..bbb..', '..kk...'], ['..bbb..', '.k...k.'], ['..bbb..', '..k.k..']],
@@ -68,23 +75,25 @@ export const TOWNSFOLK = {
 /** The people of Malta, dressed as Christian Europe was in the 1760s: cocked hats, coats and breeches; a Knight in his black habit with the white cross; and the women in the faldetta, their hooded cloak, black for most and white for a lady. */
 export const MALTESE = {
   'maltese gentleman': {
-    name: 'Gentleman', where: [LANE, DOOR, QUAY], share: 18, does: 'sweeps off his hat', pace: 1.8, beat: 0.8, mid: 3,
+    name: 'Gentleman', where: [LANE, DOOR, QUAY], share: 18, does: 'sweeps off his hat, and stands talking', pace: 1.8, beat: 1.1, plays: [0, 2, 1, 2, 1, 1, 2, 1, 2, 2, 1, 2], mid: 3,
     ink: { h: ['ink', 0], g: ['gold', 2], w: ['white', 4], f: ['skin', 3], c: ['tan', 2], C: ['tan', 1], v: ['canvas', 3], b: ['canvas', 1], s: ['white', 5], k: ['ink', 0] },
     up: ['..hhh..', '.hhghh.', '..wfw..', '..fff..', '.ccvcC.', '.ccvcf.', '.ccvcC.'],
     legs: [['.cbbbC.', '..s.s..', '..k.k..'], ['.cbbbC.', '.s...s.', '.k...k.'], ['.cbbbC.', '..ss...', '..k.k..']],
-    act: [['.......', '..www..', '..wfw..', '..fff.h', '.ccvchg', '.ccvcfh', '.ccvcC.', '.cbbbC.', '..s.s..', '..k.k..'], ['..hhh..', '.hhghh.', '..wfw..', '..fff..', '.ccvcC.', '.fcvcf.', '.ccvcC.', '.cbbbC.', '..s.s..', '..k.k..']],
+    act: [['.......', '..www..', '..wfw..', '..fff.h', '.ccvchg', '.ccvcfh', '.ccvcC.', '.cbbbC.', '..s.s..', '..k.k..'], ['..hhh..', '.hhghh.', '..wfw..', '..fff..', '.ccvcCf', '.ccvcc.', '.ccvcC.', '.cbbbC.', '..s.s..', '..k.k..'], ['..hhh..', '.hhghh.', '..wfw..', '..fff..', '.ccvcC.', '.ccvcf.', '.ccvcC.', '.cbbbC.', '..s.s..', '..k.k..']],
+    flee: [['..hhhf.', '.hhghhc', '..wfwc.', '..fffc.', '.ccvcC.', 'fccvcC.', '.ccvcC.', '.cbbbC.', '.s...s.', '.k...k.'], ['..hhhf.', '.hhghhc', '..wfwc.', '..fffc.', '.ccvcC.', '.fcvcC.', '.ccvcC.', '.cbbbC.', '..ss...', '..k.k..']], // (a hand to his hat)
     rest: [['..hhh..', '.hhghh.', '..wfw..', '..fff..', '.ccvcC.', '.ccvcf.', '.cbbbss', '......k']],
   },
   'maltese knight': {
-    name: 'Knight of the Order', where: [LANE, DOOR, QUAY], share: 10, does: 'leans on his sword to look about him', pace: 1.7, beat: 0.5, mid: 3,
+    name: 'Knight of the Order', where: [LANE, DOOR, QUAY], share: 10, does: 'leans on his sword to look about him', pace: 1.7, beat: 0.5, plays: [0, 0, 1, 1, 0], mid: 3,
     ink: { h: ['ink', 0], g: ['white', 5], w: ['white', 4], f: ['skin', 3], c: ['ink', 0], C: ['ink', 1], x: ['white', 5], m: ['iron', 4], s: ['white', 4], k: ['ink', 0] },
-    up: ['..hhh..', '.hhhhg.', '..wfw..', '..fff..', '.CcxcC.', '.CxxxC.', '.CcxcC.', '.CcccC.'],
+    up: ['..hhh..', '.hhhhg.', '..wfw..', '..fff..', '.CcxcC.', '.CxxxC.', 'mCcxcC.', 'mCcccC.'],
     legs: [['.CcccC.', '..k.k..'], ['CCcccC.', '.k...k.'], ['.CcccC.', '..kk...']],
     act: [['..hhh..', '.hhhhg.', '..wfw..', '..fff..', '.CcxcC.', '.CxxxCf', '.CcxcCm', '.CcccCm', '.CcccCm', '..k.k.m'], ['..hhh..', '.hhhhg.', '..fff..', '..fff..', '.CcxcC.', '.CxxxCf', '.CcxcCm', '.CcccCm', '.CcccCm', '..k.k.m']],
-    rest: [['..hhh..', '.hhhhg.', '..wfw..', '..fff..', '.CcxcC.', '.CxxxC.', '.CcxcC.', '.CcccC.', '.CcccC.', '..k.k..']],
+    rest: [['..hhh..', '.hhhhg.', '..wfw..', '..fff..', '.CcxcC.', '.CxffC.', 'mCcxcC.', 'mCcccC.', '.CcccC.', '..k.k..']],
+    flee: [['......m', '..hhh.m', '.hhhhgm', '..wfw.f', '..fffC.', 'CCcxcC.', 'CCxxxC.', 'CCcxcC.', 'C.cccC.', '..ccc..', '.k...k.'], ['......m', '..hhh.m', '.hhhhgm', '..wfw.f', '..fffC.', '.CcxcC.', 'CCxxxC.', 'CCcxcC.', 'CCcccC.', '..ccc..', '..kk...']], // (for the walls, sword in hand and his habit flying)
   },
   'maltese woman': {
-    name: 'Woman of the town', where: [LANE, DOOR], share: 18, does: 'shifts her basket to the other arm', pace: 1.7, beat: 0.6, mid: 3, sheds: 'ob',
+    name: 'Woman of the town', where: [LANE, DOOR], share: 18, does: 'shifts her basket to the other arm', pace: 1.7, beat: 0.6, plays: [0, 0, 0, 1, 1, 1, 1], mid: 3, sheds: 'ob', drop: ['.....o.', 'bb..o..', 'bbbo..o'],
     ink: { h: ['ink', 0], H: ['ink', 1], f: ['skin', 2], w: ['white', 5], r: ['blue', 2], R: ['blue', 1], o: ['fire', 2], b: ['wood', 3], k: ['wood', 0] },
     up: ['..hhh..', '.hhfhH.', '.hfffH.', '.hhwhH.', '.hwwfoo', '.hrrHbb', '.hrrrH.'],
     legs: [['.rrRrr.', '..k.k..'], ['.rrRrr.', '.k...k.'], ['.rrRrr.', '..kk...']],
@@ -92,26 +101,28 @@ export const MALTESE = {
     rest: [['..hhh..', '.hhfhH.', '.hfffH.', '.hwwwH.', '.hrrrHo', 'rrRrrbb']],
   },
   'maltese lady': {
-    name: 'Lady', where: [LANE, DOOR], share: 10, does: 'opens her fan', pace: 1.4, beat: 1.2, mid: 3,
+    name: 'Lady', where: [LANE, DOOR], share: 10, does: 'opens her fan', pace: 1.4, beat: 3, plays: [1, 1, 0, 1, 0, 1, 1, 1, 1], mid: 3,
     ink: { h: ['white', 5], H: ['white', 3], a: ['hair', 0], f: ['skin', 4], g: ['red', 2], G: ['red', 1], p: ['gold', 2], k: ['ink', 0] },
     up: ['..hhh..', '.hhaaH.', '.hhffH.', '.hhffH.', '.hgggH.', '.hggfH.', '.hgggH.'],
     legs: [['.gGgGg.', 'ggGgGgg'], ['ggGgGg.', 'ggGgGgg'], ['.gGgGgg', 'ggGgGgg']],
     act: [['..hhh..', '.hhaaH.', '.hhffH.', '.hhff.p', '.hgggfp', '.hgggHp', '.hgggH.', '.gGgGg.', 'ggGgGgg'], ['..hhh..', '.hhaaH.', '.hhffHp', '.hhffpp', '.hgggfp', '.hgggH.', '.hgggH.', '.gGgGg.', 'ggGgGgg']],
     rest: [['..hhh..', '.hhaaH.', '.hhffH.', '.hhffH.', '.hgggH.', '.hggfH.', '.hgggH.', '.gGgGg.', 'ggGgGgg']],
+    flee: [['..hhh..', 'hhhaaH.', 'h.hffH.', '.hhffH.', '.hgggH.', '.fgggf.', 'gGgGgGg', '.gGgGg.', '.k...k.'], ['..hhh..', '.hhaaH.', 'hhhffH.', 'h.hffH.', '.hgggH.', '.fgggf.', 'gGgGgGg', '.gGgGg.', '..kk...']], // (her skirts caught up in both hands)
   },
   'maltese friar': {
-    name: 'Friar', where: [LANE, DOOR], share: 8, does: 'tells his beads', pace: 1.5, beat: 0.8, mid: 3,
+    name: 'Friar', where: [LANE, DOOR], share: 8, does: 'tells his beads', pace: 1.5, beat: 0.8, plays: [0, 1, 1, 0, 0, 1], mid: 3,
     ink: { a: ['hair', 0], t: ['skin', 3], f: ['skin', 3], b: ['wood', 1], B: ['wood', 0], w: ['white', 4], k: ['skin', 2] },
     up: ['..ttt..', '..afa..', '..fff..', '.bbBbb.', '.bbbbB.', '.bfwfB.', '.bbwbB.'],
     legs: [['.bbwbB.', '..k.k..'], ['.bbwbB.', '.k...k.'], ['.bbwbB.', '..kk...']],
     act: [['..ttt..', '..afa..', '..fff..', '.bbBbb.', '.bbbbB.', '.bfwfB.', '.bbwbB.', '.bbwbB.', '..k.k..'], ['..ttt..', '..afa..', '..fff..', '.bbBbb.', '.bbffB.', '.bbwbB.', '.bbwbB.', '.bbwbB.', '..k.k..']],
     rest: [['..ttt..', '..afa..', '..fff..', '.bbBbb.', '.bfwfB.', '.bbwbB.', 'bbbwbBk']],
+    flee: [['..ttt..', '..afa..', '..fff..', '.bbBbb.', '.bbbbB.', '.fbwbf.', '.bbwbB.', '..k.k..', '.k...k.'], ['..ttt..', '..afa..', '..fff..', '.bbBbb.', '.bbbbB.', '.fbwbf.', '.bbwbB.', '..kk...', '..k.k..']], // (his habit hitched up to his knees)
   },
   'maltese porter': { ...TOWNSFOLK.porter, ink: { ...TOWNSFOLK.porter.ink, f: ['skin', 2], s: ['white', 4], t: ['blue', 1] } },
   'maltese child': { ...TOWNSFOLK.child, ink: { ...TOWNSFOLK.child.ink, h: ['hair', 0], f: ['skin', 3], s: ['white', 5], S: ['tan', 2] } },
   'maltese donkey': { ...TOWNSFOLK.donkey, name: 'Boy and his donkey, laden with greens', ink: { ...TOWNSFOLK.donkey.ink, h: ['wood', 4], f: ['skin', 2], p: ['wheat', 3], P: ['wheat', 1] } },
   'maltese sentry': {
-    name: 'Grenadier', where: [YARD, QUAY], share: 100, does: 'shoulders his musket', pace: 1.7, beat: 0.35, mid: 3, sheds: 'mW',
+    name: 'Grenadier', where: [YARD, QUAY], share: 100, does: 'shoulders his musket', pace: 1.7, beat: 0.35,
     ink: { h: ['ink', 0], g: ['white', 5], f: ['skin', 3], c: ['white', 5], C: ['white', 3], r: ['red', 1], b: ['white', 4], k: ['ink', 0], m: ['iron', 4], W: ['wood', 1] },
     up: ['..hhh.m', '.hhghhm', '..fff.m', '.rcccrm', '.ccrcfW', '.ccrcCW', '.rcrcr.'],
     legs: [['..bbb..', '..k.k..'], ['..bbb..', '.k...k.'], ['..bbb..', '..kk...']],
@@ -229,6 +240,13 @@ export class Crowd {
   #next(a) {
     const b = EVERYBODY[a.kind], r = Math.random(), was = a.what;
     const go = (what, t) => { a.what = what; a.t = t; };
+    if (a.left) {
+      // Before anything else, back for what he dropped.
+      a.path = a.k === a.left.k ? [] : this.#way(a.k, b.where, (_, m) => m === a.left.k, LONGEST).path;
+      if (a.path.at(-1) !== a.left.k) { a.left = null; return go('stand', pick(SPELL.stand)); } // (he has it; or there's no way to it, and he does without)
+      a.enters = false;
+      return go('walk', 99);
+    }
     if (was !== 'walk' && r < 0.72) {
       const errand = !isGuard(a.kind) && Math.random() < 0.2;
       // On an errand, in at some door; else, as often as not, off to a gate or the market or along a street, if there's a way to it that's not too long.
@@ -270,8 +288,11 @@ export class Crowd {
     a.fright = null;
     if (a.what === 'indoors') { a.t = Math.max(a.t, pick(HIDE)); return; }
     if (isGuard(a.kind)) { a.what = 'act'; a.t = pick(HIDE); return; }
-    a.path = this.#way(a.k, EVERYBODY[a.kind].where, (g) => g === DOOR && Math.random() < 0.012).path;
-    a.enters = this.walk[a.path.at(-1) ?? a.k] === DOOR;
+    if (EVERYBODY[a.kind].sheds && !a.left) a.left = { x: a.x, y: a.y, k: a.k };
+    const { where } = EVERYBODY[a.kind], door = () => this.walk[a.path.at(-1) ?? a.k] === DOOR;
+    a.path = this.#way(a.k, where, (g) => g === DOOR && Math.random() < 0.012).path;
+    if (!door() && where.includes(DOOR)) a.path = this.#way(a.k, where, (g) => g === DOOR).path; // (he's passed them all by: the nearest, then)
+    a.enters = door();
     a.hiding = true;
     a.what = 'flee';
   }
@@ -283,10 +304,16 @@ export class Crowd {
   draw(ctx, cam, dpr, dx, dy) {
     const d = (cam.scale / U) * dpr;
     if (d < LEAST) return;
-    const seen = this.all.filter((a) => a.what !== 'indoors' && cam.inSight(a.x + dx, a.y + dy, 5)).sort((a, b) => a.y - b.y).map((a) => {
-      const s = cam.toScreen(a.x + dx, a.y + dy), up = Math.round(RISE[this.walk[a.k]] * 0.35 * U);
-      return { pose: poseOf(a), x: s.x * dpr, y: s.y * dpr - up * d };
-    });
+    const seen = [], show = (pose, { x, y, k }) => {
+      if (!cam.inSight(x + dx, y + dy, 5)) return;
+      const s = cam.toScreen(x + dx, y + dy), up = Math.round(RISE[this.walk[k]] * 0.35 * U);
+      seen.push({ pose, x: s.x * dpr, y: s.y * dpr - up * d, by: y });
+    };
+    for (const a of this.all) {
+      if (a.left) for (const { pose } of thingsOf(a)) show(pose, a.left);
+      if (a.what !== 'indoors') show(poseOf(a), a);
+    }
+    seen.sort((a, b) => a.by - b.by);
     ctx.save();
     ctx.setTransform(1, 0, 0, 1, 0, 0);
     ctx.imageSmoothingEnabled = d < 1;

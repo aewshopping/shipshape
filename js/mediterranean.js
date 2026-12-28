@@ -37,8 +37,13 @@ function behindBeach(survey, x, y, h) {
 }
 /** How much of the country's own variety there is at a point `e` behind the beach (`behindBeach`), 0 to 1: its patches draw in to nothing as they near the sand. */
 const variety = (e) => smooth(0, 16, e);
+/** How far behind the beach a coast's ground is worked out, in units, before one patch of it is laid over all the rest: `STRIP`, or less where its recipe says so (`strip`, a port's). */
+const stripOf = (survey) => survey.recipe.strip ?? STRIP;
+/** How far a point `off` units inland is still the shore's: 1 there, and 0 in the back country of a port, which nobody looks at, so it's all plain ground with hardly anything on it. Anywhere else it's all 1. */
+const ashore = (survey, off) => (survey.recipe.strip ? 1 - smooth(survey.recipe.strip * 0.45, survey.recipe.strip, off) : 1);
+const PLAIN = -1.2;          // how much of its variety a port's back country has (`variety`): less than none, so that not a patch of anything shows there with nothing on it
 /** How far a point lies from any bare rock, in units, where it's near: nothing takes root at the foot of it, so the ground there is plain too. */
-const clearOfRock = (areas, x, y) => areas.reduce((d, a) => (Math.hypot(x - a.cx, y - a.cy) < a.r + 20 ? Math.min(d, -a.edge(x, y) + 3) : d), 99);
+const clearOfRock = (areas, x, y) => areas.reduce((d, a) => ((x - a.cx) ** 2 + (y - a.cy) ** 2 < Math.max(0, a.r + 20) ** 2 ? Math.min(d, -a.edge(x, y) + 3) : d), 99);
 const inland = (survey, x, y) => (survey.lie ? survey.lie.far.at(x, y) : STRIP - 1);
 
 let kits = new Map(), patches = new Map(), reeds = null;
@@ -236,20 +241,26 @@ function quad(at, inset, fill, size, seams = []) {
 const shows = (B, at) => at.some(([x, y]) => x > B.minX - CELL && x < B.maxX + CELL && y > B.minY - CELL && y < B.maxY + CELL);
 
 // ---------------------------------------------------------------- the ground, near and far
-/** The patch of its ground laid over the back country: `at(x, y)` its colour, kept by `name`. */
-const countryOf = (name, at) => ({ cv: once(patches, name, () => {
-  const n = PIXELS, sp = new Sprite(n, n, 0, 0), a = P / n;
+/** The patch of its ground laid over the back country, painted of the colours `at(x, y)`, `n` pixels a side, and kept by `name`. */
+const countryOf = (name, at, n = PIXELS) => once(patches, name, () => {
+  const sp = new Sprite(n, n, 0, 0), a = P / n;
   for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
     const c = at((i + 0.5) * a, (j + 0.5) * a);
     sp.words[j * n + i] = ((255 << 24) | (Math.round(c[2]) << 16) | (Math.round(c[1]) << 8) | Math.round(c[0])) >>> 0;
   }
-  return sp.done();
-}).cv, coarse: P / PIXELS });
+  const { cv, words } = sp.done(), pick = (i, j) => words[wrap(j, n) * n + wrap(i, n)];
+  /** Its colour at a point, smoothed between its pixels as it is where it's laid whole. */
+  const colour = (x, y) => {
+    const u = x / a - 0.5, v = y / a - 0.5, i = Math.floor(u), j = Math.floor(v), p = u - i, q = v - j, four = [pick(i, j), pick(i + 1, j), pick(i, j + 1), pick(i + 1, j + 1)];
+    return [0, 8, 16].map((s) => { const [e, f, g, h] = four.map((c) => (c >> s) & 255); return (e * (1 - p) + f * p) * (1 - q) + (g * (1 - p) + h * p) * q; });
+  };
+  return { cv, at: colour, coarse: a };
+});
 
 /** Whether a box of a mainland lies all behind the strip that's worked out. */
 function behind(survey, x0, y0, x1, y1) {
   if (!survey.lie) return false;
-  for (let j = 0; j <= 8; j++) for (let i = 0; i <= 8; i++) if (survey.lie.far.at(x0 + ((x1 - x0) * i) / 8, y0 + ((y1 - y0) * j) / 8) < STRIP + 14) return false;
+  for (let j = 0; j <= 8; j++) for (let i = 0; i <= 8; i++) if (survey.lie.far.at(x0 + ((x1 - x0) * i) / 8, y0 + ((y1 - y0) * j) / 8) < stripOf(survey) + 14) return false;
   return true;
 }
 
@@ -269,6 +280,8 @@ function wash(survey, x, y, off, ramp) {
  * `edge` the ramp of its beach; `bed(survey, x, y, off)` any stream; and the rest as `LOOKS` has them.
  */
 function look(name, { ground, edge = 'sand', bed = () => null, worked = null, ...rest }) {
+  /** Its back country's patch: with all its variety, or a port's, plain. */
+  const country = (survey) => { const g = grownOf(survey), v = survey.recipe.strip ? PLAIN : 1; return countryOf(`${name} ${g} ${v}`, (x, y) => ground(x, y, g, false, v), v > 0 ? PIXELS : PIXELS / 2); };
   return {
     ...rest,
     land({ survey, ch, areas }, x, y, h) {
@@ -276,14 +289,16 @@ function look(name, { ground, edge = 'sand', bed = () => null, worked = null, ..
       if (b) return b;
       const e = behindBeach(survey, x, y, h);
       if (e < -1.5) return beach(ch, x, y, h, edge);
+      const strip = stripOf(survey), own = ashore(survey, off);
+      if (survey.recipe.strip && off > strip) return country(survey).at(x, y); // (all alike, back there: no need to work it out again)
       const wild = !!worked && !(survey.lie && off > STRIP + 14) && !worked(survey, x, y);
-      let c = ground(x, y, grownOf(survey), wild, variety(Math.min(e, clearOfRock(areas, x, y))));
+      let c = ground(x, y, grownOf(survey), wild, own ? own * variety(Math.min(e, clearOfRock(areas, x, y))) + (1 - own) * PLAIN : PLAIN);
       // The lie of the land tells a little, and less the further inland.
-      const l = clamp(lit(ch, x, y) * 9, -1, 1) * (survey.lie ? 1 - smooth(STRIP - 50, STRIP, off) : 1) * 11;
+      const l = clamp(lit(ch, x, y) * 9, -1, 1) * (survey.lie ? 1 - smooth(strip - 50, strip, off) : 1) * 11;
       if (l) c = c.map((v) => v + l);
       return e > 1.5 ? c : mix(beach(ch, x, y, h, edge), c, smooth(-1.5, 1.5, e));
     },
-    back: ({ survey }, ...box) => (behind(survey, ...box) ? countryOf(`${name} ${grownOf(survey)}`, (x, y) => ground(x, y, grownOf(survey), false, 1)) : null),
+    back: ({ survey }, ...box) => (behind(survey, ...box) ? country(survey) : null),
     shared: () => patches.size * PIXELS * PIXELS * 4 + rubbleBytes() + graniteBytes(),
   };
 }
@@ -336,20 +351,23 @@ export const limestone = look('limestone', {
   bed: (s, x, y, off) => wash(s, x, y, off, 'lime'),
   ground(x, y, g, wild, v) {
     const m = shade(x, y) - (1 - v) * 0.2, n = tile(x, y, 85, 583) - 0.5, k = PINES[g].grove, b = bald(x, y) - (1 - v) * 0.2;
-    const open = mix(band('garrigue', 2.8 + (m - 0.5) * 3 + n * 1.3), band('lime', 3.7 + n * 1.4), smooth(0.5, 0.57, b + n * 0.08) * 0.9);
+    const open = mix(band('garrigue', 2.8 + (m + (v < 0 ? v * -0.2 : 0) - 0.5) * 3 + n * 1.3), band('lime', 3.7 + n * 1.4), smooth(0.5, 0.57, b + n * 0.08) * 0.9);
     return mix(open, band('maquis', 2.1 + n * 1.6), smooth(k - 0.03, k + 0.04, m + n * 0.05) * 0.6);
   },
   plant(site, put) {
     const { survey, ch, sprites: { pines, oaks, bushes, stony } } = site, seed = seedOf(survey), how = PINES[grownOf(survey)];
     plantGranite(site, put, 'lime');
     strand(site, put, [...bushes, ...(how.full ? [pines[0], pines[4]] : [])]);
+    // (In a port's back country no groves, nor rock showing through, and only one in eight of the lone pines and bushes: every one of them costs time to plant, and to paint.)
+    const of = (x, y) => ashore(survey, inland(survey, x, y)), few = (k) => 0.12 + 0.88 * k;
     survey.scatter(5, seed + 21, (x, y, f, n) => {
-      const grove = shade(x, y) > how.grove;
-      if (f < (grove ? how.full : how.lone) && rooted(site, x, y, 2)) put(x, y, n % 7 === 3 ? oaks[n % oaks.length] : pines[n % pines.length]);
+      if (f >= how.full) return;
+      const k = of(x, y), grove = shade(x, y) - (1 - k) * 0.44 > how.grove;
+      if (f < (grove ? how.full : how.lone * few(k)) && rooted(site, x, y, 2)) put(x, y, n % 7 === 3 ? oaks[n % oaks.length] : pines[n % pines.length]);
     });
     // Blocks of the rock lying where it comes through the ground.
-    survey.scatter(2.6, seed + 51, (x, y, f, n) => { if (f < 0.34 && bald(x, y) > 0.535 && shade(x, y) < how.grove && rooted(site, x, y, 1, 6)) put(x, y, stony[n % stony.length]); });
-    survey.scatter(3.3, seed + 31, (x, y, f, n) => { if (f < how.bush * (bald(x, y) > 0.54 ? 0.3 : 1) && rooted(site, x, y, 0.5)) put(x, y, bushes[n % bushes.length]); });
+    survey.scatter(2.6, seed + 51, (x, y, f, n) => { if (f < 0.34 && bald(x, y) - (1 - of(x, y)) * 0.44 > 0.535 && shade(x, y) < how.grove && rooted(site, x, y, 1, 6)) put(x, y, stony[n % stony.length]); });
+    survey.scatter(3.3, seed + 31, (x, y, f, n) => { if (f < how.bush && f < how.bush * few(of(x, y)) * (bald(x, y) > 0.54 ? 0.3 : 1) && rooted(site, x, y, 0.5)) put(x, y, bushes[n % bushes.length]); });
     // Pines lean out from the cracks of the rock itself.
     if (how.full) survey.scatter(6.5, seed + 41, (x, y, f, n) => { if (f < 0.1 + how.full * 0.3 && B4(survey.bounds, x, y) && ch.at(x, y) > 0.1 && site.areas.some((a) => a.layers && Math.hypot(x - a.cx, y - a.cy) < a.r && a.edge(x, y) > 3)) put(x, y, pines[n % pines.length]); });
   },

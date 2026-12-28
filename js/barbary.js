@@ -213,7 +213,9 @@ export function townOf(plan) {
       const g = atGate((x - G.x) * G.s - (y - G.y) * G.c, (x - G.x) * G.c + (y - G.y) * G.s, x);
       if (g) return g;
     }
-    const town = inRing(WALLS, x, y), tower = towerAt(x, y);
+    const town = inRing(WALLS, x, y);
+    if (town.d < -6) return onIt(); // (clear of its towers too, which stand on its corners)
+    const tower = town.d < 4.7 ? towerAt(x, y) : OUT;
     if (tower.d > 0) return wallTop(7.8, tower.d, tower.turn, 'wall');
     if (town.d <= 0) { const out = Math.max(town.d, tower.d); return out > -1.2 ? foot(out, 'wall', 2.6, 1.2) : onIt(); }
     if (town.d < 3) return wallTop(5.8, town.d, town.along, 'wall');
@@ -308,5 +310,5 @@ export function townOf(plan) {
   /** Whether a point is the castle's own ground: a fort built against it stops at its wall. */
   const keeps = (x, y) => inBox(NEAR_CASTLE, x, y) && (inRing(CASTLE, x, y).d > 0 || bastionAt(x, y) > 0);
 
-  return { standing, planted, style, lamps, keeps, box: about };
+  return { standing, open, planted, style, lamps, keeps, box: about };
 }

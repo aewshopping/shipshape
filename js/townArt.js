@@ -16,8 +16,10 @@ const ISO = 0.35, CAST = 0.45, SX = -0.6, SY = -0.8; // as land.js has them
 const CLOTHS = ['red', 'blue', 'tan', 'gold', 'green'];
 const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const SQUARE = 128;             // pixels a side of the squares it's kept in, and rows it's painted at a time
+const STRIDE = 16;              // ...and pixels of a row looked over at a time for the open ground about it: fewer than the least square that's marked open has
 const CAST_ON = 1;              // the number of a pixel where nothing stands but a shadow falls
 const UP = 56, DOWN = 48;       // rows to the north whose shadows may reach a row, and to the south whose roofs may
+const BIT = 32;                 // pixels a side of the pieces it's asked in whether there's anything there at all
 const HANDS = 4;                // hands at most set to painting it
 const WASH = [10, 26, 52, 92];  // what a shadow is on open water: a wash of this over it, as near as may be to what `SHADE` makes of it
 /** Where its people may walk (`walk`), a square of `CELL` pixels of art at a time: nowhere a roof or an awning hides the ground, so nobody need be drawn behind one. */
@@ -30,6 +32,9 @@ const ROUND = new Set(['dome', 'tiles', 'shed', 'sacks', 'leaves', 'rock', 'hedg
 const BARE = { h: 0, m: null };
 /** Whether a point is a fort's, or right by its foot, where the town keeps off, all but the castle's own walls (`keeps`), and the quay its ramp comes down to. */
 const kept = (clear, keeps, x, y) => clear.some((p) => (p.causeway ? p.under(x, y) > -0.8 : p.rise(x, y) || p.skirts(x, y))) && !keeps(x, y);
+
+/** How far each step toward the sun takes a shadow across the picture, and up it. */
+const SUNWARD = Array.from({ length: UP }, (_, t) => [Math.round(SX * t), Math.round(SY * t)]);
 
 /** What stands at a point, the forts let be. (Most points have nothing there at all, so that's asked first.) */
 const clearOf = (standing, clear, keeps) => (x, y) => { const p = standing(x, y); return p.m && kept(clear, keeps, x, y) ? BARE : p; };
@@ -45,7 +50,7 @@ export function frameOf(box) {
  * strip to `done({ from, squares, walk, table })`: the squares of it, null where one's empty, and `table`, the colour each number stands for from 2 up, `[ramp, tone, dim]`, as far as it's got.
  */
 export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
-  const { standing, planted, style, box, keeps } = townOf(plan), { x: X0, y: Y0, W, H } = frameOf(box), WIDE = Math.ceil(W / CELL);
+  const { standing, open, planted, style, box, keeps } = townOf(plan), { x: X0, y: Y0, W, H } = frameOf(box), WIDE = Math.ceil(W / CELL);
   const at = clearOf(standing, clear, keeps), trees = planted(X0, Y0, W / U, H / U, ISO);
   const table = [], codes = new Map();
   const codeOf = (ramp, tone, dim) => {
@@ -72,13 +77,15 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
   /** One strip of the picture, rows `a` to `b`, a pixel to a byte: the number of its colour (`codeOf`), `CAST_ON` where only the shadow of something lies, or 0. `row(j)` gives a row of what stands there. */
   function* strip(a, b, row) {
     const im = new Uint8Array(W * (b - a));
-    const tops = []; // (how high it stands, row by row, for all the rows a shadow may come from, and the highest of them all)
-    let top = 0;
-    for (let j = Math.max(0, a - UP); j < b + DOWN; j++) { tops[j] = row(j).cast; for (const h of tops[j]) if (h > top) top = h; }
+    const tops = []; // (how high it stands, row by row, for all the rows a shadow may come from; and the highest of it in each piece `BIT` pixels a side, and then in those any shadow on that piece may come from)
+    const from = Math.max(0, a - UP), across = Math.ceil(W / BIT), peaks = new Float32Array(across * Math.ceil((b + DOWN - from) / BIT));
+    for (let j = from; j < b + DOWN; j++) { const { cast, tall } = row(j), n = Math.floor((j - from) / BIT) * across; tops[j] = cast; for (let k = 0; k < across; k++) if (tall[k] > peaks[n + k]) peaks[n + k] = tall[k]; }
+    const over = peaks.map((_, n) => { let most = 0; for (let v = 0; v <= 2; v++) for (let u = 0; u <= Math.min(2, n % across); u++) most = Math.max(most, peaks[n - v * across - u] ?? 0); return most; });
+    const topAt = (i, j) => over[Math.floor((j - from) / BIT) * across + Math.floor(i / BIT)];
     const shaded = (i, j, up) => {
+      const top = topAt(i, j);
       for (let t = 1; t < UP; t++) {
-        const p = Math.round(i + SX * t), q = Math.round(j + SY * t);
-        const over = up + t / (CAST * U) + 0.15;
+        const p = i + SUNWARD[t][0], q = j + SUNWARD[t][1], over = up + t / (CAST * U) + 0.15;
         if (p < 0 || q < 0 || over > top) return false;
         if (tops[q][p] > over) return true;
       }
@@ -105,9 +112,10 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
       yield;
       const here = row(j), after = row(j + 1);
       for (let i = 0; i < W; i++) {
+        if (i % BIT === 0 && !here.full[i / BIT] && !topAt(i, j)) { i += BIT - 1; continue; } // (nothing in all that piece of the row, nor any shadow on it)
         const p = here.at[i];
         if (!p.m) {
-          if (j < b && !im[(j - a) * W + i] && !clear.some((p) => p.rise(X0 + i / U, Y0 + j / U)) && shaded(i, j, 0)) im[(j - a) * W + i] = CAST_ON;
+          if (j < b && !im[(j - a) * W + i] && shaded(i, j, 0) && !clear.some((p) => p.rise(X0 + i / U, Y0 + j / U))) im[(j - a) * W + i] = CAST_ON;
           continue;
         }
         const up = Math.round(p.h * ISO * U), ramp = p.r ?? (p.m === 'awning' ? (p.tone ? 'canvas' : CLOTHS[p.k]) : style.of[p.m] ?? OF[p.m]);
@@ -161,10 +169,18 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
   const row = (j) => {
     let r = rows.get(j);
     if (!r) {
-      r = { at: new Array(W), high: new Float32Array(W) };
-      for (let i = 0; i < W; i++) r.high[i] = (r.at[i] = at(X0 + (i + 0.5) / U, Y0 + (j + 0.5) / U)).h;
+      // (`full`, whether there's anything in each piece of it `BIT` long, and `tall`, the most any of it stands.)
+      const many = Math.ceil(W / BIT), y = Y0 + (j + 0.5) / U;
+      r = { at: new Array(W).fill(BARE), high: new Float32Array(W), full: new Uint8Array(many), tall: new Float32Array(many) };
+      for (let i = 0; i < W; i++) {
+        const x = X0 + (i + 0.5) / U;
+        if (i % STRIDE === 0 && i + STRIDE <= W && open(x, y) && open(x + STRIDE / U, y)) { i += STRIDE - 1; continue; }
+        const p = at(x, y);
+        if (p.m) { r.at[i] = p; r.high[i] = p.h; r.full[Math.floor(i / BIT)] = 1; }
+      }
       r.cast = r.high.slice(); // (and the trees as they shade the ground: a head on a stem)
       for (const t of trees) if (Math.abs(t.j - j) <= t.r) { const w = Math.round(Math.sqrt(t.r * t.r - (t.j - j) ** 2)); for (let i = Math.max(0, t.i - w); i <= Math.min(W - 1, t.i + w); i++) r.cast[i] = Math.max(r.cast[i], t.h + t.tall); }
+      for (let i = 0; i < W; i++) { const k = Math.floor(i / BIT); if (r.cast[i] > r.tall[k]) r.tall[k] = r.cast[i]; }
       rows.set(j, r);
     }
     return r;
