@@ -57,8 +57,8 @@ function eveOf(key, seed, early = false) {
 
 /** A battle as the game lays it: its ships in their zones, and the land. */
 function lay(place, seed) {
-  const { ships, terrain: map, maps, chart: { code } } = battleAt(whereIs(place), eveOf(place, seed));
-  const chart = { map, make: maps[map], seed: code };
+  const { ships, terrain: map, maps, holds, chart: { code } } = battleAt(whereIs(place), eveOf(place, seed));
+  const chart = { map, make: maps[map], seed: code, holds };
   let berth = 0;
   const sides = Object.fromEntries(['player', 'enemy', 'neutral'].map((team) => [team, ships[team].map((d, k) => new Ship({
     name: `${team} ${k}`, team, x: 0, y: 0, heading: 0, idBase: 200 * berth++, ...shipOptions(d),

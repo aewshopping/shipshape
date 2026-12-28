@@ -70,7 +70,8 @@ const ships = (...list) => list.map(([hull, name, changes]) => ({ ...fit(designO
  * The places: where each lies (`at`, a tile of sea), its `name`, the French there (`enemy`: none at the Rock but the Armament, when it comes) and the
  * `neutral` ships to be had, and what else is settled about a
  * battle there: `night`, `wind`, or choices of its map (`make`) the tiles can't say. `port` is a famous one, with a picture of its own,
- * and `map` its real harbour, if that's been drawn (`ports.js`), with how that `lies`, in the page's words. (The Armament's never met in one, but at sea off it, on the land the tiles show.)
+ * and `map` its real harbour, if that's been drawn (`ports.js`), with how that `lies`, in the page's words. The Rock's he `holds` himself, and the Armament comes in
+ * against him there. (It's met in no other, but at sea off it, on the land the tiles show.)
  */
 export const PLACES = {
   cyprus: { name: 'Cyprus', at: [60, 20] },
@@ -92,7 +93,7 @@ export const PLACES = {
   barcelona: { name: 'Barcelona', at: [19, 9], port: true, enemy: ships(['frigate', 'Vestale'], ['brig', 'Lodi']), neutral: ships(['fluyt', 'Gouden Leeuw']), wind: true },
   balearics: { name: 'Balearic Isles', at: [23, 13], enemy: ships(['frigate', 'Sensible'], ['sloop', 'Pie'], ['gunboat', 'Bourdon']), neutral: ships(['trawler', 'Zeemeeuw']), night: true },
   barbary: { name: 'Barbary Shore', at: [22, 16], enemy: ships(['frigate', 'Alceste'], ['galley', 'Hydre']), neutral: ships(['fluyt', 'Zwarte Ruiter']), wind: true },
-  gibraltar: { name: 'Gibraltar', at: [10, 18], port: true },
+  gibraltar: { name: 'Gibraltar', at: [10, 18], port: true, map: 'gibraltar', holds: 'player', lies: 'The harbour, under the Rock' },
   lisbon: { name: 'Lisbon', at: [3, 13], port: true, enemy: ships(['frigate', 'Minerve'], ['sloop', 'Cigale']), neutral: ships(['whaler', 'Potvis']) },
   toulon: { name: 'Toulon', at: [25, 6], port: true,
     enemy: ships(['line', 'Tonnant'], ['frigate', 'Junon'], ['bastion', 'Grosse Tour'], ['battery', 'Fort Lamalgue'], ['bomb', 'Volcan']) },
@@ -266,28 +267,24 @@ const worth = (d) => HULLS[d.hull].length * HULLS[d.hull].beam * (HULLS[d.hull].
 /** Nelson's men, prisoners in the hold of every Frenchman since the Nile: the share of her own crew there are of them, set free if she's taken. */
 const HELD = 0.4;
 
-/** The batteries of the Rock, his to command when the Armament comes. */
-const GARRISON = ships(['bastion', "King's Bastion", { extra: 1, crew: 24 }], ['battery', 'Grand Battery', { extra: 1, furnace: true, crew: 22 }],
-  ['battery', "Devil's Tongue Battery", { crew: 18 }], ['battery', 'Europa Battery', { crew: 18 }]);
-
 /** The one ship nobody can take from him. */
 const BOAT = { ...fit(designOf('rowboat')), name: 'Wren' };
 
 /**
  * The battle at a place, as the muster page would give it: the same map each time it's fought in the same campaign. `men` is who
  * sails in each of his ships (`Campaign.companies`). If the Armament will be there when he is, it's the Armament he fights, and nobody else has
- * stayed to see it; and at the Rock its batteries come after his ships. `enemy` is empty where there's nobody to fight: at the Rock before that, and anywhere he's been already.
+ * stayed to see it; and at the Rock he holds the harbour, its batteries after his ships. `enemy` is empty where there's nobody to fight: at the Rock before that, and anywhere he's been already.
  * (`met`: for the page to tell of it as far as he knows himself.)
  */
 export function battleAt(place, campaign, met = campaign.meets(place)) {
-  const { at, enemy = [], neutral = [], night = false, wind = false, make = {} } = PLACES[place], map = (!met && PLACES[place].map) || MAP;
-  const garrison = place === ROCK && met ? GARRISON : [], quiet = met || campaign.quiet(place);
+  const { at, enemy = [], neutral = [], night = false, wind = false, make = {}, holds = 'enemy' } = PLACES[place], map = ((!met || holds === 'player') && PLACES[place].map) || MAP;
+  const garrison = holds === 'player' && met ? garrisonOf(map) : [], quiet = met || campaign.quiet(place);
   // (A ship he took there is his, and can't be there when he comes again. What else is left of a place's guns and ships from the last time is still to be settled: for now it's all there.)
   const left = enemy.filter((s) => !campaign.fleet.some((o) => o.name === s.name));
   return {
     ships: { player: [...campaign.sailing.map((s) => ({ ...s, crew: s.hands })), ...structuredClone(garrison)], enemy: structuredClone(met ? campaign.armament : quiet ? [] : left), neutral: structuredClone(quiet ? [] : neutral) },
     men: campaign.companies.aboard,
-    weather: night ? 'night' : 'day', wind, terrain: map,
+    weather: night ? 'night' : 'day', wind, terrain: map, holds,
     maps: { [map]: MAPS[map].port ? asMade(map) : { ...asMade(MAP), ...PLAIN, ...landAbout(at), ...make } },
     chart: { code: 1 + Math.floor(streamOf(campaign.seed, place)() * 99999), kept: true },
   };
@@ -414,7 +411,7 @@ export class Campaign {
   /** Bring a ship to the next battle, or leave her out of it, and share the sailors out again. One must always sail. */
   turnOut(ship) {
     const out = this.sailing;
-    if (ship.hands ? out.length === 1 : this.short(ship) || out.length >= SQUADRON_MAX - GARRISON.length) return;
+    if (ship.hands ? out.length === 1 : this.short(ship) || out.length >= SQUADRON_MAX) return;
     this.#share(ship.hands ? out.filter((s) => s !== ship) : this.fleet.filter((s) => s.hands || s === ship));
   }
 
@@ -431,7 +428,7 @@ export class Campaign {
     const out = [];
     let left = this.men.length;
     for (const s of this.fleet) {
-      if (out.length && (left < fullHands(s) || HULLS[s.hull].open || out.length >= SQUADRON_MAX - GARRISON.length)) continue;
+      if (out.length && (left < fullHands(s) || HULLS[s.hull].open || out.length >= SQUADRON_MAX)) continue;
       if (left < leastHands(s)) continue;
       out.push(s);
       left -= fullHands(s);

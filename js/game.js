@@ -583,7 +583,9 @@ export class Game {
     const kept = this.ships.filter((s) => !s.sinking && !s.exploded && !s.fort
       && (s.escaped ? s.team === 'player' : won && (s.side === 'player' || (s.struck && s.origin === 'enemy' && !s.captured))));
     const his = kept.map((s) => s.board), gone = this.ships.filter((s) => s.escaped && !kept.includes(s)).map((s) => s.board);
-    const men = this.ships.filter((s) => !s.fort).flatMap(({ board }) => board.crew.filter((c) => {
+    // (A battery's own people are no part of his company; a sailor put into one off a ship still is, `c.ship`.)
+    const men = this.ships.flatMap(({ board, fort }) => board.crew.filter((c) => {
+      if (fort && !c.ship) return false;
       const deck = c.aboard ?? board;
       return c.alive && c.team === 'player' && (won ? !gone.includes(deck) : his.includes(deck) && !c.raft && !c.prisoner);
     })).map(({ name, captain, admiral, battles, wounds }) => ({ name, captain: !!captain, admiral: !!admiral, battles, wounds }));
