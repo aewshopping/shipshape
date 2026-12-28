@@ -29,6 +29,7 @@ const CLEAR = 88;    // units to seaward of its outermost bank that a port is ch
  * a gunboat, 0.1 a brig, 0.18 anything), the deepest first; `awash` and `skerries` single rocks; `palms` clumps of trees, with how many.
  * `isles` are islands lying in it, each a ring as `land` is; and `shelf` how much steeper than a beach's its bottom falls away. `strip` is how far from the water its ground is worked out and planted, units: past it all's plain, as nobody looks there.
  * `town` is its town (`town.js`, `barbary.js`): its `walls`, `castle` and `mole`, each a ring; the middle of its `mosques`, with their length and breadth in units; the middle of the castle's `yard`; `lanes`, the way its lanes lie; `quay`, the way the mole runs out; its `stairs`, flights of steps up from boats, each with the way it goes down to the water, in degrees; its `quays`, each a ring, and the `seawall` that shuts in the outer one; its main `streets`, broader than the lanes, and its `market` square, with its breadth from the middle in units; its `gates`, with the way each looks out; and the `roads` that lead away from them.
+ * A harbour with several built moles has `seawalls`, a line of parapet for each; `sheer`, how far the foot of its quays stands out, units, if they rise straight from deep water with no boulders about them; and `dockside`, what stands along them (`DOCKSIDE`, town.js): each a kind, its middle, the way it lies in degrees and, for some, how long it is in units.
  * One of several towns together has `wards` instead of `walls` (`knights.js`, Malta's `style`): each its own `walls`, the way its `lanes` lie, in degrees, the `axis` its blocks are laid out from, where its main streets cross, and what `great` building or square fills any of them (counted along the lanes and across, 0 the first beyond the axis, -1 the first before it; `old` if its cross lanes don't meet). It needn't have a castle, a mole or a seawall.
  * `posts` are where its batteries stand and the way they face, in degrees clockwise from east, and the fort each is the front of (`Plinth`, bluffs.js: how `high` it's built up, its `shape`, the ramp of its stone (`of`) if it isn't
  * the honey-coloured sort, and the `way` out of it, that its people run by); `moorings` where its ships ride at
@@ -191,23 +192,26 @@ export const PORTS = {
   // the attacker comes from, as the great attack of 1782 did.)
   gibraltar: {
     name: 'Gibraltar', source: 'Vicente Tofiño, Carta esférica (the Strait and the bay of Algeciras), 1786, every fifth pixel; its batteries from William Faden, A Plan of Gibraltar, 1783',
-    plan: { scale: 1.6, x: 1300, y: 1660 }, shelf: 2.2, strip: 60,
+    // (Its three moles aren't in either: they're the harbour as it was finished in the 1900s, at the owner's asking, as it's by them that anyone knows the place.)
+    plan: { scale: 1.6, x: 1350, y: 1640 }, shelf: 2.2, strip: 60,
     land: [
       [1290, 960], [1290, 1080], [1340, 1105], [1380, 1125], [1410, 1140], [1440, 1155], [1470, 1180], [1488, 1205], [1500, 1235], [1525, 1245], [1550, 1270], [1565, 1300], [1570, 1340], [1575, 1385], // the shore of the bay, down to the neutral ground
-      [1566, 1404], [1544, 1416], [1525, 1424], [1503, 1412], [1494, 1420], [1500, 1430], [1519, 1438], // the Old Mole
-      [1519, 1450], [1519, 1520], [1519, 1597], [1527, 1599], [1529, 1612], [1533, 1640], [1535, 1670], [1540, 1690], [1536, 1716], // under the Line Wall
-      [1516, 1730], [1498, 1716], [1487, 1724], [1494, 1738], [1512, 1754], [1524, 1768], [1535, 1775], // the New Mole
+      // (The moles and quays are walled, and stand in deep water: the ground under them is drawn a little within their edges, so there's no beach about them.)
+      [1566, 1404], [1546, 1414], [1527, 1425], [1435, 1409], [1433, 1411], [1433, 1460], [1446, 1460], [1446, 1418], [1522, 1431], // the North Mole, out along the line of the Old, with its elbow
+      [1522, 1486], [1499, 1486], [1499, 1489], [1522, 1489], [1522, 1547], [1499, 1547], [1499, 1550], [1522, 1550], [1522, 1594], [1527, 1599], [1531, 1625], [1534, 1650], [1538, 1668], // under the Line Wall, with its two jetties
+      [1511, 1697], [1462.5, 1640], [1458, 1639], [1456.5, 1644], [1529, 1735], [1531, 1756], [1535, 1775], // the dockyard, and the South Mole, up from where the New Mole was
       [1540, 1790], [1548, 1802], [1553, 1814], [1565, 1830], [1577, 1850], [1585, 1870], [1572, 1890], [1570, 1915], [1572, 1940], [1571, 1958], [1580, 1972], [1610, 1977], [1625, 1965], // Rosia, Camp Bay and Europa Point
       [1630, 1930], [1645, 1910], [1665, 1890], [1665, 1850], [1683, 1830], [1685, 1760], [1690, 1735], [1698, 1710], [1683, 1690], [1683, 1600], [1690, 1570], [1690, 1520], [1683, 1500], [1690, 1490], [1698, 1470], // the back of the Rock
       [1705, 1440], [1715, 1400], [1725, 1370], [1735, 1310], [1745, 1270], [1752, 1230], [1757, 1120], [1755, 960],
     ],
+    isles: [[[1410, 1521], [1414, 1519], [1428.5, 1582], [1424.5, 1584]]], // the Detached Mole, between its two mouths
     rock: [],
     banks: [
-      { deep: 0.3, at: [[1290, 1100], [1440, 1200], [1490, 1300], [1500, 1400], [1485, 1500], [1490, 1620], [1500, 1700], [1470, 1740], [1530, 1840], [1530, 1960], [1570, 2010], [1640, 2000], [1720, 1880], [1720, 1500], [1780, 1380], [1800, 1100], [1700, 1100], [1650, 1700], [1600, 1700], [1590, 1200], [1400, 1100]] }, // a shelf along it all, that anything floats over
+      { deep: 0.3, at: [[1290, 1100], [1420, 1200], [1440, 1300], [1404, 1385], [1396, 1430], [1384, 1520], [1410, 1600], [1440, 1665], [1490, 1740], [1530, 1840], [1530, 1960], [1570, 2010], [1640, 2000], [1720, 1880], [1720, 1500], [1780, 1380], [1800, 1100], [1700, 1100], [1650, 1700], [1600, 1700], [1590, 1200], [1400, 1100]] }, // a shelf along it all, that anything floats over
       { deep: 0.14, at: [[1290, 1092], [1430, 1172], [1470, 1220], [1500, 1270], [1530, 1330], [1540, 1400], [1580, 1400], [1580, 1240], [1480, 1160], [1340, 1090]] }, // two fathoms off the neutral ground
-      { deep: 0.02, at: [[1500, 1250], [1524, 1300], [1520, 1345], [1508, 1378], [1498, 1398], [1496, 1408], [1530, 1425], [1590, 1410], [1590, 1300], [1540, 1240]] }, // and the flats inside that, up to the Old Mole
-      { deep: 0.02, at: [[1540, 1436], [1508, 1438], [1503, 1455], [1503, 1500], [1503, 1590], [1509, 1640], [1516, 1690], [1518, 1716], [1545, 1716]] }, // the shoal ground under the Line Wall, that the plate has dotted
-      { deep: 0.02, at: [[1500, 1738], [1493, 1744], [1504, 1764], [1524, 1784], [1540, 1780], [1520, 1750]] }, // and the rocks at the back of the New Mole
+      { deep: 0.02, at: [[1500, 1250], [1500, 1300], [1470, 1336], [1424, 1352], [1408, 1376], [1410, 1396], [1420, 1408], [1530, 1425], [1590, 1410], [1590, 1300], [1540, 1240]] }, // and the flats inside that, up to the Old Mole
+      { deep: 0.02, at: [[1540, 1430], [1508, 1434], [1503, 1455], [1503, 1590], [1509, 1625], [1522, 1660], [1545, 1670]] }, // the shoal ground under the Line Wall, that the plate has dotted
+      { deep: 0.02, at: [[1500, 1716], [1508, 1732], [1518, 1760], [1528, 1784], [1540, 1780], [1534, 1748]] }, // and the rocks at the back of the South Mole
       { deep: 0.02, at: [[1664, 1880], [1672, 1892], [1652, 1922], [1638, 1938], [1632, 1968], [1620, 1968], [1628, 1930], [1645, 1905]] }, // and about Europa, on the Mediterranean side
     ],
     skerries: [], awash: [], palms: [],
@@ -226,40 +230,57 @@ export const PORTS = {
       ],
       castle: [[1563, 1448], [1580, 1450], [1580, 1472], [1564, 1471]], // the Moors' keep, at the head of the town under the Rock
       quays: [
-        [[1519, 1437], [1536, 1437], [1536, 1597], [1519, 1597]], // the Line Wall, from the Old Mole to Ragged Staff, with the town's own wall behind
-        [[1519, 1422], [1503, 1412], [1494, 1420], [1500, 1430], [1519, 1438]], // the Old Mole
-        [[1540, 1716], [1516, 1730], [1498, 1716], [1487, 1724], [1494, 1738], [1512, 1754], [1524, 1768], [1535, 1773], [1542, 1748]], // the New Mole
+        [[1519, 1433], [1536, 1437], [1536, 1597], [1519, 1597]], // the Line Wall, from the Old Mole to Ragged Staff, with the town's own wall behind
+        [[1536, 1423], [1433, 1405], [1429, 1409.5], [1429, 1460], [1432, 1464], [1446, 1464], [1450, 1459], [1450, 1422], [1524, 1435], [1536, 1440]], // the North Mole
+        [[1496, 1484], [1523, 1484], [1523, 1491], [1496, 1491]], [[1496, 1545], [1523, 1545], [1523, 1552], [1496, 1552]], // the jetties
+        [[1406.3, 1521], [1410, 1514], [1416, 1513.5], [1417.7, 1517], [1432.2, 1582], [1430.5, 1587], [1424.5, 1588.5], [1420.8, 1586]], // the Detached Mole
+        [[1535, 1664], [1549, 1668], [1549, 1739], [1526.5, 1739], [1453.1, 1645.3], [1453.6, 1639], [1458.6, 1635], [1464.1, 1636.7], [1508, 1692.7]], // the South Mole and the dockyard
       ],
-      stairs: [[1519, 1490, 180], [1519, 1552, 180], [1527, 1722.5, -118]],
+      // The parapet along the seaward side of each mole.
+      seawalls: [
+        [[1522, 1421.5], [1433.5, 1406.4], [1430.4, 1409.9], [1430.4, 1427]],
+        [[1407.7, 1521], [1422.2, 1586]],
+        [[1479, 1675.5], [1526, 1736]],
+      ],
+      stairs: [[1496, 1487.5, 180], [1496, 1548.5, 180], [1519, 1560, 180], [1484, 1427.8, 100], [1425, 1550, -12.6], [1497.1, 1678, -38]],
+      // What stands along the harbour: on each its middle, the way it lies and how long it is, units.
+      sheer: 1, // units that a quay's or a mole's foot stands out, as they rise straight from deep water
+      dockside: [
+        ['shed', 1456, 1413.6, 9.7, 17], ['shed', 1472, 1416.3, 9.7, 17], ['shed', 1497, 1420.6, 9.7, 17], ['crane', 1510.2, 1427.5, 100], ['light', 1440, 1460, 0], // the North Mole
+        ['light', 1411.8, 1518, 0], ['light', 1426.3, 1584.3, 0], ['shed', 1416.5, 1549, 77.4, 14], // the Detached Mole
+        ['light', 1458.8, 1640.5, 0], ['shed', 1495.5, 1691.2, 52, 17], ['shed', 1506.5, 1705.3, 52, 17], // the South Mole
+        ['ship', 1532.5, 1688.7, 43.3, 36], ['crane', 1515.8, 1693.2, -133], ['shed', 1544, 1716, 90, 30], ['timber', 1541.5, 1674, 43.3, 11], ['timber', 1520, 1701, 43.3, 11], // the dockyard, with a brig building
+        ['crane', 1504, 1487.5, 180], ['crane', 1504, 1548.5, 180],
+      ],
       market: [1544.7, 1518.2, 7],
       streets: [[[1548.9, 1447], [1552.5, 1511], [1557, 1591]], [[1535, 1512], [1578, 1509.6]], [[1535, 1463.6], [1549.8, 1462.8]], [[1535, 1584], [1556.6, 1582.8]]],
-      gates: [[1548.9, 1447, -90], [1557, 1590.8, 90], [1535, 1512, 180], [1535, 1463.6, 180], [1535, 1584, 180], [1541, 1739, 15]],
+      gates: [[1548.9, 1447, -90], [1557, 1590.8, 90], [1535, 1512, 180], [1535, 1463.6, 180], [1535, 1584, 180], [1549, 1735, 0]],
       roads: [
         [[1548.9, 1445], [1552, 1436], [1572, 1420], [1592, 1390], [1610, 1330], [1620, 1240], [1622, 1120], [1622, 1060]], // out by the Landport gate, over the neutral ground to Spain
         [[1536, 1438], [1552, 1436]],
-        [[1557, 1593], [1556, 1610], [1552, 1650], [1553, 1700], [1548, 1735], [1548, 1775], [1558, 1795], [1572, 1815], [1590, 1845]], // south by the Alameda to the New Mole, Rosia and the hill
-        [[1541, 1739], [1548, 1735]],
+        [[1557, 1593], [1556, 1610], [1552, 1650], [1553, 1700], [1551, 1735], [1549, 1775], [1558, 1795], [1572, 1815], [1590, 1845]], // south by the Alameda to the New Mole, Rosia and the hill
+        [[1549, 1735], [1551, 1735]],
         [[1536, 1600], [1545, 1608], [1556, 1610]],
       ],
     },
-    // Each looks out over the bay, and its neighbours look along the shore in front of it. Three are straight, laid to throw all they have across the front of the next: off the Old Mole, off the New, and from
+    // Each looks out over the bay, and its neighbours look along the shore in front of it. Three are straight, laid to throw all they have across the front of the next: off the Line Wall, from the beach south of the town, and from
     // the hill over the way round by the south. King's Bastion has the furnace, as it had in 1782.
     garrison: [
       ['bastion', "Devil's Tongue", { extra: 1, crew: 24 }], ['battery', 'Orange Bastion', { extra: 2, crew: 24 }], ['bastion', "King's Bastion", { extra: 1, crew: 24, furnace: true }], ['bastion', 'South Bastion', { extra: 1, crew: 24 }],
       ['battery', "Jumper's Bastion", { extra: 2, crew: 24 }], ['bastion', 'New Mole Fort', { extra: 1, crew: 24 }], ['bastion', 'Rosia Battery', { extra: 1, crew: 24 }], ['battery', 'Windmill Hill', { extra: 2, crew: 24 }],
     ],
     posts: [
-      [1503, 1421, -165, { high: 9, of: 'lime', shape: 'point', lodge: 'ridge', way: [[1521, 1426], [1533, 1433]] }],                    // the end of the Old Mole: back along it to the quay
-      [1511, 1463.6, -150, { high: 9, of: 'lime', shape: 'line', lodge: 'ridge', way: [[1526, 1472], [1527, 1498]] }],        // on the Line Wall, each with a gate in the town's wall behind it
+      [1436, 1442, 180, { high: 9, of: 'lime', shape: 'point', lodge: 'ridge', gate: 'right', way: [[1445, 1416], [1480, 1422], [1510, 1424.3], [1530, 1433]] }], // the elbow of the North Mole: back along it to the quay
+      [1511, 1463.6, 170, { high: 9, of: 'lime', shape: 'line', lodge: 'ridge', way: [[1527, 1463.6], [1527, 1498]] }],        // on the Line Wall, each with a gate in the town's wall behind it
       [1511, 1512, 180, { high: 9, of: 'lime', shape: 'point', lodge: 'ridge', way: [[1528, 1512], [1527, 1546]] }],
       [1511, 1584, 180, { high: 9, of: 'lime', shape: 'point', lodge: 'ridge', way: [[1528, 1584], [1527, 1550]] }],
       [1520, 1648, 160, { high: 9, of: 'lime', shape: 'line', lodge: 'ridge', way: [[1538, 1642], [1552, 1650]] }],                      // the beach south of the town: straight to the road
-      [1503, 1730, 170, { high: 9, of: 'lime', shape: 'point', lodge: 'ridge', way: [[1518, 1737], [1534, 1742]] }],                      // the New Mole: back along it
+      [1471.6, 1658.5, 142, { high: 9, of: 'lime', shape: 'point', lodge: 'ridge', gate: 'left', way: [[1492.4, 1679.3], [1516, 1709.5], [1530, 1727], [1540, 1735]] }], // the head of the South Mole: back along it to the dockyard
       [1545, 1800, 150, { high: 9, of: 'lime', shape: 'point', lodge: 'ridge', way: [[1562, 1793], [1574, 1816]] }],                      // Rosia
       [1609, 1862, 175, { of: 'lime', shape: 'line', back: 14, lodge: 'ridge', way: [[1622, 1861], [1624, 1836], [1614, 1812], [1602, 1788], [1592, 1772]] }], // Windmill Hill: along the back of the hill, and off the low end of it
     ],
-    moorings: [[1478, 1488, 95], [1476, 1536, 95], [1478, 1610, 95], [1484, 1662, 85], [1458, 1462, 95], [1452, 1512, 95], [1452, 1564, 95], [1456, 1632, 95]], traders: [[1470, 1396, 100], [1462, 1352, 80], [1452, 1690, 85], [1478, 1784, 60]], road: [1455, 1530],
-    inner: [[1498, 1716], [1500, 1680], [1530, 1676], [1550, 1676], [1550, 1740], [1514, 1734]], // the basin within the New Mole
+    moorings: [[1478, 1466, 95], [1470, 1518, 95], [1470, 1574, 95], [1492, 1628, 75], [1448, 1470, 95], [1444, 1524, 95], [1450, 1580, 85], [1500, 1660, 50]], traders: [[1484, 1440, 10], [1446, 1440, 95], [1480, 1604, 85], [1462, 1352, 80]], road: [1466, 1535],
+    inner: [[1450, 1422], [1519, 1434], [1519, 1597], [1535, 1664], [1508, 1692], [1458, 1635], [1427, 1588], [1412, 1512], [1438, 1464]], // all the water within the moles
     enter: { side: 'west', along: -200, width: 420 },
   },
 };
@@ -306,9 +327,10 @@ function layTown(port) {
   const { town } = port, ring = (pts) => pts.map(([x, y]) => placed(port, x, y)), out = { ...town };
   const facing = ([x, y, way]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, ...turnOf(bearingOf(port, way)) }; };
   for (const k of ['walls', 'castle', 'mole', 'seawall']) if (town[k]) out[k] = ring(town[k]);
-  for (const k of ['quays', 'roads', 'streets']) out[k] = town[k].map(ring);
+  for (const k of ['quays', 'roads', 'streets', 'seawalls']) if (town[k]) out[k] = town[k].map(ring);
   for (const k of ['stairs', 'gates']) out[k] = town[k].map(facing);
   if (town.yard) out.yard = placed(port, ...town.yard);
+  if (town.dockside) out.dockside = town.dockside.map(([what, x, y, way, long = 0]) => ({ what, long, ...facing([x, y, way]) }));
   out.market = [...placed(port, town.market[0], town.market[1]), town.market[2]];
   if (town.mosques) out.mosques = town.mosques.map(([x, y, w, h]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, w, h }; });
   if (town.wards) out.wards = town.wards.map((w) => ({ ...w, walls: ring(w.walls), ...turnOf(bearingOf(port, w.lanes)), axis: placed(port, ...w.axis) }));
