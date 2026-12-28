@@ -113,9 +113,10 @@ terraces like wedding cakes, faceted stars radiating from a summit, cliffs as pi
 blocks. The owner turned all of them down. High ground is drawn flat, as a stretch of rock, and only small things
 (boulders, skerries) stand up. (One kind of high ground is passed: a long **bluff**, only its face steep, the land behind it sloping gently back, and the ground on top never lifted up the picture. `bluffArt.js` paints it, `lab/heights.html`
 shows it, and `PLANS/heights.md` says why it's so. Flat round tops with a face all about them were turned down.
-A second kind, a **great ridge**, is drawn for Gibraltar's Rock at the owner's asking, and waits to be passed: `ridgeArt.js`, for a bluff marked `ridge`. It keeps the bluff's lesson, one unbroken
-crest with its steep face all on one side, and has a long slope toward the sun, of bare ribs with scrub running up between them. Two things spoiled it on the way: ribs all alike and close together looked like fur, so they're
-uneven, kinked and cut in facets; and lime in its palest tones looked like snow, so most of it is grey.)
+A second kind, a **great ridge**, is drawn for Gibraltar's Rock at the owner's asking, and waits to be passed: `ridgeArt.js`, for a bluff marked `ridge`. The first was turned down, and
+this second one is drawn from how the Rock looks from the air: one sharp crest, uneven, that the light changes along; great spurs coming down from it, each with a lit flank and a shaded one, forking into lesser ribs; scrub filling the gullies
+between them and closing to woods at the foot; and the sheer side short, dark and streaked, with sand below it. What spoiled it on the way: ribs all alike and close together looked like fur, and spurs all of a size like a fish's bones, so no two are as wide
+or as long; lime in its palest tones looked like snow, so most of it is grey; and measuring from the nearest point of the crest itself broke it into steps wherever that turns, so it's measured from a smoother line (`SMOOTH`).)
 
 **Draw the rock by its nature**, with the sea's principles:
 

@@ -81,7 +81,7 @@ chart code + map  →  recipes (chart.js)  →  Surveys: heights, rocks, fields 
 | Deep sea | `deep` | Nothing, and no chart |
 | Tripoli | `tripoli` | A port: the real harbour, traced from a plate of 1764 (`GUIDES/port-types.md`) |
 | Malta | `malta` | The same, from the next plate: Valletta between its two harbours, and open sea to the north-east |
-| Gibraltar | `gibraltar` | The same, from a chart of 1786: a garrison town under the Rock, and the bay open to the west |
+| Gibraltar | `gibraltar` | The same, from a chart of 1786: a garrison town under the Rock, its harbour shut in by three moles, and the bay open beyond them |
 
 ### Ports
 
