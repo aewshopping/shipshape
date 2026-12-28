@@ -4,6 +4,7 @@
 //
 //   node lab/port-check.mjs                          every port, with the batteries its place in the campaign has (or, with none, a battery at each post)
 //   node lab/port-check.mjs tripoli --map            one, with a plan of what's under fire and the way in she'd take
+//   node lab/port-check.mjs tripoli --page           one, with a line of what the owner's page of the port draws: the water under fire, and the way in
 //   node lab/port-check.mjs tripoli --reach=200      as if its guns reached further than the game's do
 //   node lab/port-check.mjs tripoli --forts="bastion:322,407,-40 battery:800,554,-135"
 //                                                    with these batteries in place of its own: each its hull, its place in the plate's pixels, and the way it faces, and how high a platform it's raised on, if any
@@ -181,6 +182,17 @@ function plan(land, hot, way, forts, road) {
 }
 
 let amiss = 0;
+/** What the owner's page of the port draws of all this: the squares of sea under fire, a row at a time from one to another, and a frigate's way in, with whether each point of it's under fire. */
+function forPage(land, hot, way) {
+  const rows = [];
+  for (let j = 0; j < N; j++) for (let i = 0, from = -1; i <= N; i++) {
+    const on = i < N && hot[j * N + i] && land.height(mid(i), mid(j)) < 0;
+    if (on && from < 0) from = i;
+    if (!on && from >= 0) { rows.push([j, from, i]); from = -1; }
+  }
+  return { cell: CELL, rows, way: way.map((k) => [mid(k % N), mid(Math.floor(k / N)), hot[k]]) };
+}
+
 for (const name of ports) {
   const port = PORTS[name], { land, forts, zone } = lay(name), each = forts.map((f) => under(f, land)), hot = either(each), road = placed(port, ...port.road);
   const from = cellOf(zone.x, zone.y), to = cellOf(...road);
@@ -233,6 +245,7 @@ for (const name of ports) {
   }
   const seen = ways.deep?.way.filter((_, k, all) => k % 8 === 0 || k === all.length - 1).map((k) => `${onPlate(port, mid(k % N), mid(Math.floor(k / N))).map(Math.round).join(',')}${hot[k] ? '!' : ''}`);
   if (seen) console.log(`  A frigate's cheapest way in, on the plate (! under fire): ${seen.join('  ')}`);
+  if (args.includes('--page')) console.log(`PAGE ${JSON.stringify(forPage(land, hot, ways.deep?.way ?? []))}`);
   if (args.includes('--map')) console.log(plan(land, hot, ways.deep?.way, forts, to));
   for (const w of wrong) console.log(`  AMISS: ${w}`);
   if (!wrong.length) console.log('  Sound: every way in lies under the guns.');
