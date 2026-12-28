@@ -46,6 +46,7 @@ async function look(tab, at) {
     const isle = (island.isles ?? [island])[at.piece - 1];
     const B = isle.bounds;
     const to = at.whole ? { x: 0, y: 0, scale: at.whole } : { x: isle.dx + (B.minX + B.maxX) / 2, y: isle.dy + (B.minY + B.maxY) / 2, scale: at.scale };
+    Object.defineProperty(rig, 'charting', { configurable: true, get: () => false }); // (the land as it's painted, however far out, never the chart of it)
     Object.assign(rig, to, { follow: null, manual: true, goal: { ...to } });
   }, at);
   await tab.waitForTimeout(600); // (a frame or two, for the land to know what's in sight)

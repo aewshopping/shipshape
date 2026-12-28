@@ -16,7 +16,7 @@ import { fileURLToPath } from 'node:url';
 import { CHOICES, MAPS, asMade, readChart, spell, unspell, writeChart } from '../js/atlas.js';
 import { DRAUGHT, HULLS } from '../js/config.js';
 import { KINDS, layLand, surveysOf } from '../js/chart.js';
-import { afloat, deployZones, layDefault, layField } from '../js/fleet.js';
+import { afloat, deployZones, garrisoned, layDefault, layField } from '../js/fleet.js';
 import { pilotOf } from '../js/navigate.js';
 import { Ship } from '../js/ship.js';
 import { designOf, fit, shipOptions } from '../js/shipyard.js';
@@ -38,7 +38,12 @@ function muster({ map, make, seed: code }, ships) {
   const sides = ['player', 'enemy'].map((team, i) => Array.from({ length: ships }, (_, n) => new Ship({
     name: team, team, x: 0, y: 0, heading: 0, idBase: 200 * (i * ships + n), ...shipOptions(design),
   })));
-  if (MAPS[map].port) return { run, zones: layField({ player: sides[0], enemy: sides[1] }, { map, seed: code, make }).zones, ships: sides.flat() };
+  if (MAPS[map].port) {
+    // (With its batteries, as it always has: they settle how far in the attacker's zone comes.)
+    const chart = { map, seed: code, make };
+    sides[1].push(...garrisoned([], chart, 'enemy').map((d, n) => new Ship({ name: d.name, team: 'enemy', x: 0, y: 0, heading: 0, idBase: 200 * (2 * ships + n), ...shipOptions(d) })));
+    return { run, zones: layField({ player: sides[0], enemy: sides[1] }, chart).zones, ships: sides.flat() };
+  }
   const zones = deployZones(run() * Math.PI * 2, sides);
   for (const side of sides) layDefault(side, zones[side[0].team]);
   return { run, zones, ships: sides.flat() };
