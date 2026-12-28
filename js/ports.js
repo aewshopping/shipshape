@@ -266,10 +266,28 @@ export const PORTS = {
       streets: [[[1548.9, 1447], [1552.5, 1511], [1557, 1591]], [[1535, 1512], [1578, 1509.6]], [[1535, 1463.6], [1549.8, 1462.8]], [[1535, 1584], [1556.6, 1582.8]]],
       gates: [[1548.9, 1447, -90], [1557, 1590.8, 90], [1535, 1512, 180], [1535, 1463.6, 180], [1535, 1584, 180], [1549, 1735, 0]],
       roads: [
-        [[1548.9, 1445], [1552, 1436], [1572, 1420], [1592, 1390], [1610, 1330], [1620, 1240], [1622, 1120], [1622, 1060]], // out by the Landport gate, over the neutral ground to Spain
-        [[1536, 1438], [1552, 1436]],
+        [[1548.9, 1445], [1549, 1440], [1553, 1433], [1564, 1422], [1576, 1411], [1588, 1390], [1610, 1330], [1620, 1240], [1622, 1120], [1622, 1060]], // out by the Landport gate, over the neutral ground to Spain
+        [[1536, 1438], [1553, 1433]],
         [[1557, 1593], [1556, 1610], [1552, 1650], [1553, 1700], [1551, 1735], [1549, 1775], [1558, 1795], [1572, 1815], [1590, 1845]], // south by the Alameda to the New Mole, Rosia and the hill
         [[1549, 1735], [1551, 1735]],
+      ],
+    },
+    // What guards it from the land, and the Spaniards' works across the isthmus (`outworks.js`), from Barbié du Bocage's plan of 1799: only for show, as none of it looks on the harbour.
+    outworks: {
+      fosse: { line: [[1537.5, 1443.6], [1549, 1441.4], [1562, 1441.6], [1580.5, 1444], [1588, 1448.5], [1595, 1458]], bridge: [1548.9, 1441.4] }, // the ditch before the Landport and the Grand Battery
+      flood: { ring: [[1567, 1433], [1576, 1425], [1585, 1415], [1594, 1406], [1605, 1403], [1612, 1409], [1611, 1419], [1604, 1428], [1593, 1433], [1579, 1436]], stakes: [[[1582, 1414], [1589, 1424], [1587, 1438]], [[1597, 1401], [1602, 1414], [1614, 1421]]] }, // the Inundation, and the stakes in it
+      paling: [[[1560, 1405], [1573, 1406.5]], [[1579.5, 1408.5], [1588, 1410]], [[1613, 1413], [1622, 1420], [1625, 1445.5]]], // the Bayside barrier, across the causeway into the sea, and Forbes', to the foot of the Rock
+      guards: [[1586, 1402.5], [1621, 1413]],
+      ledges: [[[1580.6, 1476], [1585, 1469], [1596, 1459], [1609, 1450.5], [1624, 1445]], [[1580.6, 1490], [1589, 1482], [1600, 1468], [1613, 1457], [1628, 1449]]], // the King's Lines and the Queen's, with the Prince's above them
+      tower: [1691, 1431], // the Devil's Tower
+      trenches: [ // the parallels of the great siege
+        [[1607, 1217], [1671, 1277], [1701, 1304], [1722, 1322]], [[1714, 1346], [1717, 1338], [1675, 1323], [1653, 1315], [1625, 1306], [1611, 1305]],
+        [[1651, 1318], [1628, 1341]], [[1672, 1281], [1645, 1304]], [[1700, 1307], [1678, 1322]], [[1608, 1303], [1576, 1272]], [[1586, 1253], [1572, 1266]], [[1578, 1250], [1548, 1236]],
+      ],
+      lines: { walls: [[[1518, 1203], [1537, 1203], [1539, 1211], [1550, 1212], [1557, 1223], [1577, 1218], [1598, 1219], [1612, 1207], [1615.5, 1207]], [[1626.5, 1207], [1724, 1208]]], redoubts: [[1656, 1207.2], [1691, 1207.6]] },
+      forts: [ // San Felipe on the bay, and Santa Bárbara on the Mediterranean
+        { middle: [1510, 1202], ring: [[1499, 1206], [1502, 1193], [1518, 1192], [1522, 1207], [1509, 1213]] },
+        { middle: [1731, 1205], ring: [[1720, 1198], [1742, 1198], [1742, 1210], [1731, 1220], [1720, 1210]] },
       ],
     },
     // Each looks out over the bay, and its neighbours look along the shore in front of it. Every one has a furnace, as they all had by the end of the great siege.
@@ -346,6 +364,13 @@ function layTown(port) {
   return out;
 }
 
+/** What stands before its landward side (`outworks.js`), laid in the world: every point of it, and every run of them. */
+function layOutworks(port) {
+  const lay = (v) => (typeof v[0] === 'number' ? placed(port, ...v) : v.map(lay)), { forts, lines, flood, fosse, ...rest } = port.outworks;
+  const all = (o) => Object.fromEntries(Object.entries(o).map(([k, v]) => [k, lay(v)]));
+  return { style: 'outworks', ...all(rest), lines: all(lines), flood: all(flood), fosse: all(fosse), forts: forts.map(all), road: port.town.roads[0].map((p) => placed(port, ...p)) };
+}
+
 /**
  * The recipe of a port, for a `Survey`: what's kept of it above, laid in the world, with what any mainland has besides (`coast.js`). `seed` only varies the
  * noise its ground is painted with, and `make` has the kind of land it's on (`clime`) and how green it is.
@@ -360,7 +385,7 @@ export function portRecipe(name, seed, make) {
     clumps: port.palms.map(([x, y, palms], k) => { const [px, py] = placed(port, x, y); return { x: px, y: py, palms: Math.round(palms * [0, 0.4, 1, 1.6, 2.2][make.green]), wide: 9 + palms, seed: seedOf(k) }; }).filter((c) => c.palms),
     bluffs: (port.bluffs ?? []).map((b) => ({ ...b, ...Object.fromEntries(['rim', 'foot', 'crest'].filter((k) => b[k]).map((k) => [k, b[k].map(([x, y, h]) => [...placed(port, x, y), h])])) })),
     plinths: port.posts.map(([x, y, turn, fort]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, ...turnOf(bearingOf(port, turn)), ...fort, way: ring(fort.way) }; }),
-    town: port.town && layTown(port),
+    town: port.town && layTown(port), outworks: port.outworks && layOutworks(port),
     gullies: [], spits: [], stacks: [],
     // (The noise that shapes the shore itself is always the same.)
     dunes: 4177, rough: 612, coral: 9341, awash: { seed: 77, coral: 0.72 }, paint: { wet: seedOf(90), ripples: seedOf(91), scrub: seedOf(92) },

@@ -6,6 +6,7 @@ import { LANTERN, OUT, ball, cypress, foot, joint, none, offLine, speck, wallTop
 import { eight, rampart } from './knights.js';
 import { ART_UNIT as U, hash } from './pixels.js';
 import { GOODS } from './quayArt.js';
+import { gunAt, gunsAlong } from './outworks.js';
 import { STAIRS, byDockside, byStairs, wallRing } from './town.js';
 import { boxOf, inBox, inRing } from './util.js';
 
@@ -248,6 +249,11 @@ export function townOf(plan) {
       if (n < 0.2 && standing(x, y).m === 'beds') put(x, y, 0.5, 7, 3, spires[Math.floor(n * 97) % 3]);
     }
     for (const { x, y } of posts) put(x, y, 0, 1.4, 1, LANTERN);
+    // The guns of the Grand Battery, along the walls that look to the land.
+    for (const ring of [...WARDS.filter((w) => !w.plain).map((w) => w.walls), ...(KEEP ? [KEEP.ring] : [])]) for (const [x, y] of gunsAlong(ring, (nx, ny) => ny > 0.9, 4.25, 0.6, 2)) {
+      const keep = KEEP && ring === KEEP.ring;
+      if ((keep || !KEEP || inRing(KEEP.ring, x, y).d < -1) && GATES.every((G) => Math.hypot(x - G.x, y - G.y) > 7)) all.push(gunAt(x - X0, y - Y0, keep ? 5.7 : 4.7, ISO, -1));
+    }
     // And all that stands about on the quays.
     const set = (what, x, y) => all.push({ ...GOODS[what], i: Math.round((x - X0) * U), j: Math.round((y - Y0) * U), up: Math.round(HEAD * ISO * U), h: HEAD });
     for (const s of DOCKS) if (GOODS[s.what]) set(s.what === 'crane' && s.c > 0 ? 'craneRight' : s.what, s.x, s.y);

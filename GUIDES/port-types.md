@@ -428,6 +428,7 @@ The owner's, and not to be reopened without a reason:
 
 Ideas that came to nothing: batteries out on the reef and the shoals; a longer reach alone; a town kept as one picture.
 
+* **What guarded Gibraltar from the land is drawn, simply, and only for show** (`outworks.js`): the Inundation, the ditch and guns at the Landport, the walled ledges on the Rock, the Devil's Tower, the old trenches and the Spanish Lines. There are no gardens on the neutral ground: they were tried, and the owner saw an odd blob of little fields.
 * **Gibraltar keeps its later moles**, and has six batteries, not eight, all with furnaces and all built into its walls.
 
 * **The Rock is plain warm stone**: a broad even slope toward the town, a dark sheer side to the east, a sharp crest, and green coming up at its foot. The real one has no gullies down its western side. Pines, oaks and bushes stand loosely on the ground to the west of it and as thickly on the lower part of that side, thinning as it climbs, with none on the crest or the dark side.

@@ -6,12 +6,13 @@
 import { OF, townOf as barbary } from './barbary.js';
 import { townOf as garrison } from './garrison.js';
 import { townOf as maltese } from './knights.js';
+import { townOf as outworks } from './outworks.js';
 import { ART_UNIT as U, freshContext, hash } from './pixels.js';
 import { RAMPS, SHADE, paletteEpoch } from './palette.js';
 import { inBox } from './util.js';
 
 /** What stands in a town, by the `style` of its plan: the Barbary Coast's, unless it says. */
-const townOf = (plan) => ({ maltese, garrison }[plan.style] ?? barbary)(plan);
+const townOf = (plan) => ({ maltese, garrison, outworks }[plan.style] ?? barbary)(plan);
 
 const ISO = 0.35, CAST = 0.45, SX = -0.6, SY = -0.8; // as land.js has them
 const CLOTHS = ['red', 'blue', 'tan', 'gold', 'green'];
@@ -51,7 +52,7 @@ const GATEWAYS = {
 };
 const UP = 56, DOWN = 48;       // rows to the north whose shadows may reach a row, and to the south whose roofs may
 const BIT = 32;                 // pixels a side of the pieces it's asked in whether there's anything there at all
-const HANDS = 4;                // hands at most set to painting it
+const HANDS = 4;                // hands at most set to painting it (and half as many to a fortress's outworks, where there's little to paint)
 const WASH = [10, 26, 52, 92];  // what a shadow is on open water: a wash of this over it, as near as may be to what `SHADE` makes of it
 /** Where its people may walk (`walk`), a square of `CELL` pixels of art at a time: nowhere a roof or an awning hides the ground, so nobody need be drawn behind one. */
 export const CELL = 2, [LANE, DOOR, QUAY, YARD] = [1, 2, 3, 4];
@@ -216,17 +217,22 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
       }
       for (; next >= 0 && next < trees.length && trees[next].j <= j; next++) for (const [x, y, r, k] of trees[next].px) put(trees[next].i + x, trees[next].j - trees[next].up + y, r, k, false);
     }
-    const walk = new Uint8Array(WIDE * Math.ceil((b - a) / CELL));
-    for (let j = a; j < b; j += CELL) for (let i = 0; i < W; i += CELL) walk[((j - a) / CELL) * WIDE + i / CELL] = footing(i, j, row);
+    const walk = new Uint8Array(plan.style === 'outworks' ? 0 : WIDE * Math.ceil((b - a) / CELL)); // (nobody walks about a fortress's outworks)
+    if (walk.length) for (let j = a; j < b; j += CELL) for (let i = 0; i < W; i += CELL) walk[((j - a) / CELL) * WIDE + i / CELL] = footing(i, j, row);
     return { im, walk };
   }
 
   const rows = new Map();
+  let blank = null;
   const row = (j) => {
     let r = rows.get(j);
     if (!r) {
       // (`full`, whether there's anything in each piece of it `BIT` long, and `tall`, the most any of it stands.)
       const many = Math.ceil(W / BIT), y = Y0 + (j + 0.5) / U;
+      // (A row with nothing on it at all is the same as any other: there are a good many of them among a fortress's outworks.)
+      let any = trees.some((t) => Math.abs(t.j - j) < UP);
+      for (let i = 0; i < W && !any; i += STRIDE) any = !open(X0 + (i + 0.5) / U, y) || !open(X0 + (i + 0.5 + STRIDE) / U, y);
+      if (!any) { blank ??= { at: new Array(W).fill(BARE), high: new Float32Array(W), full: new Uint8Array(many), tall: new Float32Array(many), cast: new Float32Array(W) }; rows.set(j, blank); return blank; }
       r = { at: new Array(W).fill(BARE), high: new Float32Array(W), full: new Uint8Array(many), tall: new Float32Array(many) };
       for (let i = 0; i < W; i++) {
         const x = X0 + (i + 0.5) / U;
@@ -263,7 +269,7 @@ export class TownPicture {
     const { standing, lamps, box, keeps } = townOf(plan);
     Object.assign(this, { plan, clear, lamps, standing: clearOf(standing, clear, keeps, plan.sheer), ...frameOf(box) });
     Object.assign(this, { cols: Math.ceil(this.W / SQUARE), wide: Math.ceil(this.W / CELL), deep: Math.ceil(this.H / CELL), rows: Math.ceil(this.H / SQUARE), squares: [], table: [] });
-    this.walk = new Uint8Array(this.wide * this.deep);
+    this.walk = new Uint8Array(plan.style === 'outworks' ? 0 : this.wide * this.deep);
     this.box = { x0: this.x, y0: this.y, x1: this.x + this.W / U, y1: this.y + this.H / U };
     this.strips = new Uint8Array(this.rows); // (which of its strips are painted)
     this.#numbers = new Map();
@@ -283,14 +289,15 @@ export class TownPicture {
     });
     const at = from / SQUARE;
     squares.forEach((s, i) => { if (s) for (let k = 0; k < s.length; k++) s[k] = ours[s[k]]; this.squares[at * this.cols + i] = s; });
-    this.walk.set(walk, (from / CELL) * this.wide);
+    if (walk.length) this.walk.set(walk, (from / CELL) * this.wide);
     this.#ink = null;
     this.strips[at] = 1;
   }
 
   /** Have it painted, a strip at a time: by a few hands below, each a share of it, or here, `pace` letting a frame in now and then. Resolves once it's all done, or given up. */
   async paint(pace) {
-    const { plan, clear, rows } = this, many = Math.max(1, Math.min(HANDS, (navigator.hardwareConcurrency || 2) - 1));
+    if (this.stopped) return;
+    const { plan, clear, rows } = this, many = Math.max(1, Math.min(plan.style === 'outworks' ? HANDS / 2 : HANDS, (navigator.hardwareConcurrency || 2) - 1));
     try {
       await Promise.all(Array.from({ length: many }, (_, n) => new Promise((go, no) => {
         const hand = new Worker(new URL('./townWorker.js', import.meta.url), { type: 'module' }), strips = [n, n + 1].map((k) => Math.round((k * rows) / many));

@@ -62,6 +62,7 @@ export const DAY = Object.freeze({
   cypress:['#0f2723', '#173a2e', '#235138', '#356c44', '#528a52'],            // the darkest of trees
   straw: ['#74683a', '#958649', '#b3a25a', '#cbbb71', '#ded092', '#eee4b5'],  // the Aegean's hills, burnt dry
   schist:['#4b443f', '#6b635b', '#8d857a', '#ada597', '#cac3b3', '#e4ded0'],  // their grey rock and dry-stone walls
+  pond:  ['#2a5560', '#386c74', '#4f878a', '#7fb0a6', '#b4d4c4'],             // still water ashore, over mud
   thorn: ['#4c5236', '#6a7046', '#8b8f5a', '#acad75', '#cbc998'],             // cushions of thorn
   thyme: ['#7d4a86', '#a869ab', '#d095c9'],                                   // ...and those in flower
   earth: ['#6e3b27', '#8c4f32', '#a9663f', '#c17f50', '#d59a68', '#e6b888'],  // red tilled earth
