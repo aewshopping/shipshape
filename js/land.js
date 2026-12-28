@@ -14,7 +14,7 @@ import { allSorts, jungle } from './jungle.js';
 import { blocks, graniteBytes, graniteShore, plantGranite } from './granite.js';
 import { aegean, limestone, marsh, olives } from './mediterranean.js';
 import { faceOf, grows, paintBluff, topOf } from './bluffArt.js';
-import { mountainOf, mountainTop, mountainPicture } from './mountainArt.js';
+import { mountainOf, mountainTop, mountainPicture, woodsOf } from './mountainArt.js';
 import { LANTERN } from './barbary.js';
 import { footOf, paintPlinth } from './masonry.js';
 import { Roads } from './roads.js';
@@ -557,7 +557,9 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   });
   const plant = async () => {
     const t1 = performance.now();
-    look.plant(site, (x, y, sp) => { if ((!within || here(x, y)) && !built(x, y, 2) && !roads?.on(x, y, 1.5) && high.every((b) => grows(b, x, y, sp, sprites.blocks))) items.push({ x, y, sp }); });
+    const put = (x, y, sp) => { if ((!within || here(x, y)) && !built(x, y, 2) && !roads?.on(x, y, 1.5) && high.every((b) => grows(b, x, y, sp, sprites.blocks))) items.push({ x, y, sp }); };
+    look.plant(site, put);
+    for (const b of high) if (b.mountain) woodsOf(b, survey, sprites, put);
     await pace();
     for (const rk of rocks) items.push({ x: rk.x, y: rk.y, sp: rk.sp });
     for (const l of survey.works.flatMap((p) => p.lanterns)) items.push({ x: l.x, y: l.y, sp: lantern() });

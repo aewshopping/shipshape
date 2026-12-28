@@ -12,6 +12,7 @@ const LONG = 1.15;                 // how long its shadow is for its height: lon
 const SHADED = 46;                 // units that its shadow reaches, at the most
 const AGE = 60, WEAR = 0.12, SPREAD = 0.4, STEEPEST = 2.2, CREEP = 0.07; // how it's worn: the rounds of rain, how hard they cut, how much more a big stream does than a small one, how steep its sides may stand, units up for each along, and how fast what's loose creeps down them
 const FACE = { smooth: 4, crest: 6, sag: 0.25, low: 2, over: 14, left: 0.22, green: 2.2 }; // its broad side, to the west: the rows of its grid either way that its crest is evened over, the units from the crest that it's all broad by, how much it sags on the way down, the units in from its foot that it begins and how many more till it's all broad, the share of its gullies left on it, and how much further the green climbs them
+const WOODS = { top: 0.75, off: 12, thin: 2, trees: 0.38, bushes: 0.38, many: [0, 1, 1.5, 2, 2.6] }; // its trees: the share of the crest's height above which none stands, how far below it they keep, units across the map, how fast they thin on the way up to it, the share of the places at its foot that have a tree, and a bush, and how many more for each step the land's grown
 const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const clamp = (t, a = 0, b = 1) => (t < a ? a : t > b ? b : t);
 const ease = (t) => { const k = clamp(t); return k * k * (3 - 2 * k); };
@@ -26,7 +27,7 @@ function noise(x, y, seed) {
 // ---------------------------------------------------------------- the lie of it
 
 /**
- * The mountain as the weather has left it: how high it stands (`h`) at each point of its grid, that evened out (`broad`), and how far each stands above or below what's about it (`proud`). Every round, all the rain that falls on it runs down from point to
+ * The mountain as the weather has left it: how high it stands (`h`) at each point of its grid, that evened out (`broad`), and how far each stands above or below what's about it (`proud`); and where its crest is along each row, and how high (`ridge`). Every round, all the rain that falls on it runs down from point to
  * point by the steepest way, and cuts the deeper the more of it there is, while the whole mountain rises a little to make up for it.
  */
 function worn(b) {
@@ -78,9 +79,10 @@ function worn(b) {
   for (let j = 0; j < ny; j++) { let top = 0, at = -1; for (let i = 1; i < nx; i++) if (some[j * nx + i] > top) { top = some[j * nx + i]; at = i; } crest.push(at < 0 ? null : [at, top]); }
   /** Where the crest is along a row, and how high, taking it with the rows near it. */
   const along = (j) => { let x = 0, z = 0, w = 0; for (let q = -FACE.smooth; q <= FACE.smooth; q++) { const c = crest[j + q], k = FACE.smooth + 1 - Math.abs(q); if (c) { x += c[0] * k; z += c[1] * k; w += k; } } return [x / w, z / w]; };
+  const ridge = crest.map((c, j) => c && along(j));
   for (let j = 0; j < ny; j++) {
-    if (!crest[j]) continue;
-    const [x, z] = along(j);
+    if (!ridge[j]) continue;
+    const [x, z] = ridge[j];
     for (let i = 1; i < x; i++) {
       const n = j * nx + i, off = (x - i) * GRID;
       if (!(d[n] > 0)) continue;
@@ -89,7 +91,7 @@ function worn(b) {
       if (proud[n] < 0) proud[n] *= 1 + (FACE.green - 1) * ease(off / FACE.crest); // (the green goes by this, and has a gentler slope to climb)
     }
   }
-  return (b.worn = { nx, ny, h, broad: even(h, 1), proud });
+  return (b.worn = { nx, ny, h, broad: even(h, 1), proud, ridge });
 }
 
 /** What reads one of those grids at a point, 0 off it. */
@@ -212,6 +214,23 @@ export const mountainOf = (b) => ({ cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2
   for (let t = 4; t < 28 && on < 2; t += 4) on = Math.max(on, b.rise(x, y + t) * LIFT - t);
   return on;
 } });
+
+/** What grows on its sunny side, each handed to `put(x, y, sprite)` where it's seen, up the picture by the height it stands at: pines and oaks loosely about its foot, most of them in what's left of its gullies, fewer the higher up, and bushes, that go on a little above the last of them. */
+export function woodsOf(b, survey, { pines, oaks, bushes }, put) {
+  const many = WOODS.many[survey.recipe.grown ?? 2], { h, proud, ridge } = worn(b), H = reader(b, h), P = reader(b, proud);
+  if (!many || !pines) return;
+  const plant = (step, seed, share, top, list) => survey.scatter(step, seed, (x, y, f, n) => {
+    if (f > share * many || x < b.x0 || y < b.y0 || x > b.x1 || y > b.y1) return;
+    const z = H(x, y), at = ridge[Math.round((y - b.y0) / GRID)], up = at ? z / (at[1] * top) : 1;
+    if (z < 1 || up > 1 || x > b.x0 + at[0] * GRID - WOODS.off) return; // (on its slope to the west and well below the crest, nowhere else)
+    if (f > share * many * ((1 - up) ** WOODS.thin) * (0.45 + clamp(-P(x, y) / 2.5) * 1.1)) return;
+    // (Not where a spur nearer than it stands before it.)
+    for (let t = 2; t < 20; t += 2) if ((H(x, y + t) - z) * LIFT > t + 0.5) return;
+    put(x, y - z * LIFT, list(n));
+  });
+  plant(5, b.seed + 71, WOODS.trees, WOODS.top, (n) => (n % 4 === 3 ? oaks[n % oaks.length] : pines[n % pines.length]));
+  plant(3.4, b.seed + 72, WOODS.bushes, WOODS.top * 1.1, (n) => bushes[n % bushes.length]);
+}
 
 /** Its crisp picture, as areas of the land's rock (land.js, `drawArea`). `pace` lets a frame in between one stretch of the work and the next; `height` is the chart's, to keep its shadow off the sea. */
 export async function mountainPicture(b, pace, works, height) {
