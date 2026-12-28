@@ -14,7 +14,7 @@ import { allSorts, jungle } from './jungle.js';
 import { blocks, graniteBytes, graniteShore, plantGranite } from './granite.js';
 import { aegean, limestone, marsh, olives } from './mediterranean.js';
 import { faceOf, grows, paintBluff, topOf } from './bluffArt.js';
-import { paintRidge, ridgeTop, rockyOf } from './ridgeArt.js';
+import { boxOfRidge, paintRidge, ridgeTop, rockyOf } from './ridgeArt.js';
 import { LANTERN } from './barbary.js';
 import { footOf, paintPlinth } from './masonry.js';
 import { Roads } from './roads.js';
@@ -535,7 +535,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   // Its bare rock, and what's quickly told of its bluffs and forts, which are painted later: the ground on top of the one, and where nothing grows nor lies about (`site.areas`).
   t1 = performance.now();
   const coral = (x, y) => survey.coral(x, y);
-  const bare = look.areas(survey, ch, B), washes = high.map((b) => (b.ridge ? ridgeTop(b) : topOf(b, survey.recipe.look)));
+  const bare = look.areas(survey, ch, B), washes = high.map((b) => (b.ridge ? ridgeTop(b, survey.works) : topOf(b, survey.recipe.look)));
   /** Whether anything's built at a point, or within `by` units: nothing grows there, nor lies about on the ground. */
   const built = town || survey.works.length ? (x, y, by = 0) => !!town?.on(x, y, by) || survey.works.some((p) => p.under(x, y) > -by) : () => false;
   const roads = survey.recipe.town?.roads ? new Roads(survey.recipe.town.roads, (x, y) => ch.at(x, y) > 0.012 && !built(x, y)) : null;
@@ -665,7 +665,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   jobs.push({ ...ALL, turn: 0, of: 'draft', run: () => draft(boxes) }, { ...ALL, turn: 2, of: 'plants', run: plant });
   /** A picture to paint and hang in its place among the areas; or cast off, if the map's been given up meanwhile. */
   const hang = async (place, k, painted) => { place[k] = await painted; if (map.dropped) letGo(place[k]); else show(); };
-  high.forEach((b, k) => jobs.push({ x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1, turn: 3, of: 'bluffs', run: () => hang(faces, k, b.ridge ? paintRidge(b, pace, survey.works) : paintBluff(b, survey.recipe.look, pace, survey.works)) }));
+  high.forEach((b, k) => jobs.push({ ...(b.ridge ? boxOfRidge(b) : { x0: b.x0, y0: b.y0, x1: b.x1, y1: b.y1 }), turn: 3, of: 'bluffs', run: () => hang(faces, k, b.ridge ? paintRidge(b, pace, survey.works) : paintBluff(b, survey.recipe.look, pace, survey.works)) }));
   survey.works.forEach((p, k) => jobs.push({ x0: p.box.x0 - 12, y0: p.box.y0 - 12, x1: p.box.x1 + 12, y1: p.box.y1 + 12, turn: 3, of: 'forts', run: () => hang(forts, k, paintPlinth(p, ch, pace).then((a) => [a])) }));
   jobs.push({ ...ALL, turn: 2, of: 'depths', run: async () => {
     const lines = new Map();

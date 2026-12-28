@@ -25,7 +25,7 @@ export function flightPath(h0, h1, dist) {
 const ease = (t) => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); };
 /** Noise along a line, smooth, -1 to 1. */
 export const wave = (s, seed) => { const i = Math.floor(s), f = ease(s - i); return (hash(i, seed, 41) * (1 - f) + hash(i + 1, seed, 41) * f) * 2 - 1; };
-const GRID = 2;     // units between the points a bluff's ground is worked out at
+const FINE = 2, VAST = 5; // units between the points a bluff's ground is worked out at, and a great ridge's
 const SKIRT = 4.2; // units about a fort's walls that a town keeps clear of
 const RUBBLE = 1.4; // units beyond a platform's walls that boulders are tipped about their foot
 const FULL = 14;    // units behind its edge that it stands at its full height, before it begins to fall away
@@ -65,7 +65,7 @@ export class Bluff {
    * nearer than another, and how high the ground is (`h`). Worked out once on a grid, and read between its points.
    */
   at(x, y) {
-    const { x0, y0 } = this, g = (this.#lie ??= this.#survey());
+    const { x0, y0 } = this, g = (this.#lie ??= this.#survey()), GRID = g.each;
     const u = Math.max(0, Math.min(g.nx - 1.01, (x - x0) / GRID)), t = Math.max(0, Math.min(g.ny - 1.01, (y - y0) / GRID)), i = Math.floor(u), j = Math.floor(t), n = j * g.nx + i, a = u - i, b = t - j;
     const read = (v) => (v[n] * (1 - a) + v[n + 1] * a) * (1 - b) + (v[n + g.nx] * (1 - a) + v[n + g.nx + 1] * a) * b;
     const d = read(g.ds), crest = read(g.cs);
@@ -78,7 +78,8 @@ export class Bluff {
   }
 
   #survey() {
-    const { edge, x0, y0 } = this, nx = Math.ceil((this.x1 - x0) / GRID) + 2, ny = Math.ceil((this.y1 - y0) / GRID) + 2, ds = new Float32Array(nx * ny), cs = new Float32Array(nx * ny);
+    // (A great ridge's is felt for more coarsely: it's long, and nobody stands on it nor goes near its face.)
+    const { edge, x0, y0 } = this, GRID = this.ridge ? VAST : FINE, nx = Math.ceil((this.x1 - x0) / GRID) + 2, ny = Math.ceil((this.y1 - y0) / GRID) + 2, ds = new Float32Array(nx * ny), cs = new Float32Array(nx * ny);
     for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
       const x = x0 + i * GRID, y = y0 + j * GRID;
       ds[j * nx + i] = this.from(x, y).d;
@@ -86,7 +87,7 @@ export class Bluff {
       for (const p of edge) { const q = (p.x - x) ** 2 + (p.y - y) ** 2 + 6, k = 1 / (q * q); sum += k * p.h; all += k; }
       cs[j * nx + i] = sum / all;
     }
-    return { nx, ny, ds, cs };
+    return { nx, ny, ds, cs, each: GRID };
   }
 }
 

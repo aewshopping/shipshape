@@ -14,6 +14,7 @@ import { DAY, word } from './palette.js';
 import { Ship } from './ship.js';
 import { shipOptions } from './shipyard.js';
 import { hash } from './util.js';
+import { wave } from './bluffs.js';
 
 /** Pixels a side of the picture. */
 export const ACROSS = 184;
@@ -54,12 +55,15 @@ function dry(h, x, y, { recipe, lie, stony, town, works, ridges }) {
   // What's built there: a platform for a battery, a castle, a mole, or a town's roofs.
   const on = works?.find((p) => p.rise(x, y)), of = on ? on.of : town?.of(x, y);
   const roofs = town?.plan.style === 'garrison' ? COLOURS.tiled : COLOURS.roofs;
-  if (of) return !on && town.tall(x, y) === TERRAIN.house ? roofs[Math.floor(hash(Math.floor(x / 5), Math.floor(y / 5), 8) * roofs.length)] : COLOURS[of];
-  // A great ridge's bare crest, and its face beyond, as far as either is painted (`ridgeArt.js`).
+  if (of) return !on && of !== 'lime' && town.tall(x, y) === TERRAIN.house ? roofs[Math.floor(hash(Math.floor(x / 5), Math.floor(y / 5), 8) * roofs.length)] : COLOURS[of];
+  // A great ridge's rock down both sides of its crest, spur by spur, and the scrub below it on the one, about as far as each is painted (`ridgeArt.js`).
   for (const b of ridges ?? []) {
     if (x < b.x0 || y < b.y0 || x > b.x1 || y > b.y1) continue;
     const g = b.at(x, y);
-    if (g.crest > 14 && g.d > -g.crest / 4.5 && g.d < 9 + g.crest * 0.3) return g.d < 0 ? COLOURS.cliff : COLOURS.crest;
+    if (g.crest < 8 || g.d < -g.crest * 0.55) continue;
+    if (g.d < 0) return COLOURS.cliff;
+    if (g.d < g.crest * (0.64 + 0.24 * wave(y / 15, 3) + 0.14 * wave(y / 6, 4))) return COLOURS.crest;
+    if (g.d < 14 + g.crest * 1.05) return LANDS.limestone[2];
   }
   const [sand, open, grown, rock] = LANDS[recipe.look ?? 'jungle'];
   if (lie ? lie.rocky(x, y) > 0 : stony?.(x, y)) return rock;
@@ -122,7 +126,7 @@ const pieceOf = ({ dx, dy, survey }) => ({ dx, dy, bounds: survey.bounds, height
 export const piecesOf = (land) => (land ? land.isles ?? [land] : []).map(pieceOf);
 
 // The finished squares at most, each look's trees and patches, the granite's, and an island's hilltop (MB); a port's town, and each fort of its; a rock's shapes, a unit of its length (bytes).
-const HELD = { tiles: 28, tropic: 1.2, desert: 4, jungle: 4, limestone: 5, aegean: 1, olives: 14, marsh: 1, granite: 2, hilltop: 0.7, ledge: 2500, outcrop: 600, town: 2.5, fort: 0.6, ridge: 4.7 };
+const HELD = { tiles: 28, tropic: 1.2, desert: 4, jungle: 4, limestone: 5, aegean: 1, olives: 14, marsh: 1, granite: 2, hilltop: 0.7, ledge: 2500, outcrop: 600, town: 2.5, fort: 0.6, ridge: 11.2 };
 /**
  * About how many megabytes a battle on this `land` holds once every bit of it has been looked at close to, as the settings menu reckons it
  * (`Land.cost`), from what's laid of it and nothing painted: its heights, its ground at four bytes a square unit and a little more, the shapes of its rock,

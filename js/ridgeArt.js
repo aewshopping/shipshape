@@ -1,185 +1,220 @@
-// How a great ridge of rock looks: a bluff (`bluffs.js` has its shape, `ridge` marks it) too high to be a scarp with a field behind it, as the Rock of Gibraltar is. As on any other its face alone is steep, and the ground on top lies where it
-// lies on the map; but here what's behind the brow is rock as well, bare grey ribs with gullies between that run down from the crest, the sun full on them, till the scrub closes over them on the slope; and the face falls sheer on the far side of a
-// sharp crest, in shadow. No shading by height nor any line of one: only ribs, which run the way the ground falls. It's long, so it's painted a strip at a time (`TALL`) and never held whole.
-import { fill } from './bluffArt.js';
+// How a great ridge of rock looks: a bluff (`bluffs.js` has its shape, `ridge` marks it) too high to be a scarp with a field behind it, as the Rock of Gibraltar is. It's drawn as such a ridge is seen from right overhead: one sharp, broken crest, and down
+// both sides of it spurs with gullies between, forking as they fall, each flank as light as it faces the sun. So the side toward the sun is pale and the far side in shade, and it stands up with no line of a height drawn anywhere. On the long slope dark scrub fills
+// the gullies first and closes over the rock lower down; on the sheer side the rock stands bare to its foot, with the sand the wind has heaped along it. The ground lies where it lies on the map, as any bluff's does.
+//
+// What a pixel of it is comes of two numbers only, how far along the crest it is and how far from it, so it's quickly painted: a piece at a time, and nothing worked out where there's none of it.
 import { wave } from './bluffs.js';
-import { RAISED } from './config.js';
-import { CAST, SX, SY } from './land.js';
-import { RAMPS, SHADE } from './palette.js';
+import { SX, SY } from './land.js';
+import { RAMPS } from './palette.js';
 import { ART_UNIT as U, canvasOf, hash, paperOf } from './pixels.js';
 
-const LIFT = 15, BACK = 9.5;       // pixels of face to a level: on the south side, and on the north
+const CELL = 2;                    // units a side of the squares that the nearest of the crest is found for
 const PIECE = 32, TALL = 64;       // units of each piece of its picture, across and down
-const GRID = 2;                    // ...and between the points how far it is from the crest is worked out at
-const FOOT = 20;                   // units of picture beyond a strip that its face may hang down into it from, and up
-const HIGHEST = 48;                // units up that its rock reaches furthest down the slope
+const REACH = 44, SHEER = 27;      // units its bare rock reaches down the long slope, and down the sheer side, where it's highest
+const WOODS = 74;                  // ...and that the scrub does, below that
+const HIGHEST = 46;                // units up that it's as broad as that
+const SMOOTH = 24;                 // points of the crest each way that its line is drawn smooth over, to measure from
+const STEP = 0.25;                 // units of the crest between where its spurs, its breaks and its height are kept
 const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const ease = (t) => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); };
-/** Noise over the ground, smooth, 0 to 1. */
-const noise = (x, y, seed) => { const i = Math.floor(x), j = Math.floor(y), a = ease(x - i), b = ease(y - j), h = (m, n) => hash(i + m, j + n, seed); return (h(0, 0) * (1 - a) + h(1, 0) * a) * (1 - b) + (h(0, 1) * (1 - a) + h(1, 1) * a) * b; };
 
-/** Noise along a line, -1 to 1, that runs straight and kinks, as rock breaks. */
-const kinked = (s, seed) => { const i = Math.floor(s), f = s - i; return (hash(i, seed, 41) * (1 - f) + hash(i + 1, seed, 41) * f) * 2 - 1; };
+/** A table of noise that repeats every 64 each way, read smoothly: far quicker than working it out for every pixel. */
+const MESH = 64, mesh = Float32Array.from({ length: MESH * MESH }, (_, k) => hash(k % MESH, Math.floor(k / MESH), 407));
+function noise(x, y) {
+  const i = Math.floor(x), j = Math.floor(y), a = x - i, b = y - j, p = i & 63, q = (i + 1) & 63, r = (j & 63) * MESH, t = ((j + 1) & 63) * MESH;
+  return (mesh[r + p] * (1 - a) + mesh[r + q] * a) * (1 - b) + (mesh[t + p] * (1 - a) + mesh[t + q] * a) * b;
+}
+const grain = (i, j) => mesh[((j * 7 + (i >> 6) * 13) & 63) * MESH + (i & 63)];
 
-/**
- * Where its rock lies, worked out once for each: `off`, how far behind the crest a point is, below 0 beyond it, and `bare`, how far within its rock (below 0 in the scrub). The rock reaches down the slope in tongues, further under
- * the heights, with a crag of it here and there by itself lower down.
- */
-function rockOf(b) {
-  if (b.rock) return b.rock;
-  const crest = b.edge.filter((p) => p.h > 3), nx = Math.ceil((b.x1 - b.x0) / GRID) + 2, ny = Math.ceil((b.y1 - b.y0) / GRID) + 2, grid = new Float32Array(nx * ny).fill(NaN), { seed } = b;
-  // Which stretch of the crest looks north or south rather than east or west: the ground behind that falls the other way, and its ribs run with it.
-  const ends = crest.map((_, k) => { let m = 0, n = 0; for (let i = Math.max(0, k - 9); i <= Math.min(crest.length - 1, k + 9); i++) { m += crest[i].nx; n += crest[i].ny; } return Math.abs(n) > Math.abs(m); }), across = new Uint8Array(nx * ny);
-  const at = (i, j) => {
-    const k = j * nx + i;
-    if (Number.isNaN(grid[k])) {
-      const x = b.x0 + i * GRID, y = b.y0 + j * GRID;
-      let near = Infinity, which = 0;
-      for (let n = 0; n < crest.length; n++) { const p = crest[n], d = (p.x - x) ** 2 + (p.y - y) ** 2; if (d < near) { near = d; which = n; } }
-      grid[k] = Math.sqrt(near);
-      across[k] = ends[which];
-    }
-    return grid[k];
-  };
-  const turned = (x, y) => { const i = Math.round((x - b.x0) / GRID), j = Math.round((y - b.y0) / GRID); at(i, j); return across[j * nx + i]; };
-  const off = (x, y) => { const u = (x - b.x0) / GRID, v = (y - b.y0) / GRID, i = Math.floor(u), j = Math.floor(v), a = u - i, c = v - j; return (at(i, j) * (1 - a) + at(i + 1, j) * a) * (1 - c) + (at(i, j + 1) * (1 - a) + at(i + 1, j + 1) * a) * c; };
-  // Along the crest: the way its ribs are told apart, kinking a little as they come down.
-  const along = (x, y, o) => (turned(x, y) ? x : y * 0.99 - x * 0.12) + kinked(o / 6, seed + 21) * 1.5 + kinked(o / 2.3, seed + 22) * 0.5;
-  const bare = (x, y, o, crest) => {
-    const v = along(x, y, o), tall = Math.min(1, crest / HIGHEST), reach = (15 + wave(v / 21, seed + 23) * 13 + wave(v / 6.5, seed + 24) * 9 + wave(v / 2.3, seed + 25) * 3.4) * (0.35 + 0.65 * tall) + 3;
-    const crag = (noise(v / 9, o / 26, seed + 26) - 0.7) * 34 + wave(v / 2.1, seed + 27) * 2.2 + wave(o / 2.7, seed + 28) * 1.6 - Math.max(0, o - 52) * 0.6 - (1 - tall) * 9;
-    return Math.max(reach - o, crag);
-  };
-  return (b.rock = { off, along, bare });
+/** The spurs down one side of it, uneven in breadth: for each `STEP` of the crest, how far it lies from the spur's own line (0) to the gully's (1), below 0 on the one flank of it and above on the other, how broad that flank is, and how `long` the spur is beside the rest. */
+function spursOf(length, seed) {
+  const n = Math.ceil(length / STEP) + 1, at = new Float32Array(n), wide = new Float32Array(n), long = new Float32Array(n);
+  let from = -8, k = 0;
+  while (from < length) {
+    const to = from + 10 + hash(k, seed, 61) ** 1.4 * 32, spur = from + (to - from) * (0.28 + hash(k, seed, 62) * 0.44), far = 0.62 + hash(k, seed, 64) * 0.36 + Math.min(1, (to - from) / 30) * 0.24;
+    for (let i = Math.max(0, Math.ceil(from / STEP)); i < n && i * STEP < to; i++) { const s = i * STEP; wide[i] = s < spur ? spur - from : to - spur; at[i] = (s - spur) / wide[i]; long[i] = far; }
+    from = to;
+    k++;
+  }
+  return { at, wide, long };
 }
 
-/** The ground on it, a texel a unit, for the soft ground under everything: grey under its rock, the green and dun of scrub down the slope. */
-export function ridgeTop(b) {
-  const across = b.x1 - b.x0, down = b.y1 - b.y0, soft = new Uint8ClampedArray(across * down * 4), rock = rockOf(b), grey = RAMPS.lime.map(rgb), dun = RAMPS.garrigue.map(rgb), green = RAMPS.maquis.map(rgb), sand = RAMPS.beach.map(rgb);
-  for (let j = 0, n = 0; j < down; j++) for (let i = 0; i < across; i++, n += 4) {
-    const x = b.x0 + i + 0.5, y = b.y0 + j + 0.5, g = b.at(x, y);
-    if (g.d < 0) {
-      // The sand the wind has heaped against the foot of its face, all along the far side.
-      const thick = ease((27 + noise(x / 9, y / 15, b.seed + 34) * 13 - rock.off(x, y)) / 9) * ease((g.crest - 9) / 12);
-      if (thick > 0.02) { for (let q = 0; q < 3; q++) soft[n + q] = sand[3][q]; soft[n + 3] = 235 * thick; }
-      continue;
+/** All that's worked out of a ridge before any of it is painted, once for each: the line of its crest, and `lie`, where a point lies by it. */
+function crestOf(b) {
+  if (b.crested) return b.crested;
+  const pts = b.edge.filter((p) => p.h > 1.5), n = pts.length, { seed } = b, line = pts.map((_, k) => {
+    let x = 0, y = 0, m = 0;
+    const w = Math.min(SMOOTH, k, n - 1 - k); // (no wider than there's as much of it either way, so it runs right out to its ends)
+    for (let i = k - w; i <= k + w; i++) { x += pts[i].x; y += pts[i].y; m++; }
+    return { x: x / m, y: y / m };
+  });
+  let s = 0;
+  line.forEach((p, k) => { const a = line[Math.max(0, k - 1)], c = line[Math.min(n - 1, k + 1)], l = Math.hypot(c.x - a.x, c.y - a.y) || 1; if (k) s += Math.hypot(p.x - a.x, p.y - a.y); Object.assign(p, { s, tx: (c.x - a.x) / l, ty: (c.y - a.y) / l }); });
+  // How far to the side of that line the crest itself breaks, and how high it stands, for each step along it.
+  const steps = Math.ceil(s / STEP) + 1, out = new Float32Array(steps), tall = new Float32Array(steps);
+  for (let i = 0, k = 0; i < steps; i++) {
+    while (k < n - 2 && line[k + 1].s < i * STEP) k++;
+    const p = line[k], q = pts[k], f = Math.min(1, pts[k].h / HIGHEST);
+    out[i] = -(q.x - p.x) * p.ty + (q.y - p.y) * p.tx + (wave((i * STEP) / 2.1, seed + 2) * 0.9 + wave((i * STEP) / 0.8, seed + 3) * 0.35) * f;
+    tall[i] = f;
+  }
+  // Its corners' own places by the line, and between them as they'd be drawn: but where two stretches of it are as near as each other, as in the crook of it, whichever has the most of the square.
+  const nx = Math.ceil((b.x1 - b.x0) / CELL) + 1, ny = Math.ceil((b.y1 - b.y0) / CELL) + 1, S = new Float32Array(nx * ny), O = new Float32Array(nx * ny), K = new Int16Array(nx * ny).fill(-1), LAST = pts.length - 1;
+  const px = Float64Array.from(line, (p) => p.x), py = Float64Array.from(line, (p) => p.y);
+  for (let j = 0; j < ny; j++) for (let i = 0; i < nx; i++) {
+    const x = b.x0 + i * CELL, y = b.y0 + j * CELL, n = j * nx + i;
+    let best = (WOODS + 8) ** 2, k = -1;
+    for (let m = 0; m <= LAST; m += 3) { const dx = px[m] - x, dy = py[m] - y, d = dx * dx + dy * dy; if (d < best) { best = d; k = m; } }
+    if (k < 0) continue;
+    // (Then the nearest point of the line itself, either side of that.)
+    let at = 0, near = Infinity, seg = 0;
+    for (let m = Math.max(0, k - 4); m < Math.min(LAST, k + 4); m++) {
+      const ex = px[m + 1] - px[m], ey = py[m + 1] - py[m], l = ex * ex + ey * ey || 1, t = Math.max(0, Math.min(1, ((x - px[m]) * ex + (y - py[m]) * ey) / l)), dx = x - px[m] - ex * t, dy = y - py[m] - ey * t, d = dx * dx + dy * dy;
+      if (d < near) { near = d; at = line[m].s + (line[m + 1].s - line[m].s) * t; seg = m; }
     }
-    if (g.h < 0.6) continue;
-    const o = rock.off(x, y), stony = ease((rock.bare(x, y, o, g.crest) + 1.5) / 4), wood = ease((noise(x / 19, y / 13, b.seed + 31) - 0.3) * 2.2) * 0.45;
-    for (let q = 0; q < 3; q++) soft[n + q] = (dun[1][q] * (1 - wood) + green[3][q] * wood) * (1 - stony) + grey[3][q] * stony;
-    soft[n + 3] = 245 * ease((g.h - 7 + noise(x / 8, y / 8, b.seed + 35) * 9) / 9);
+    const p = line[seg], q = line[seg + 1];
+    S[n] = at; K[n] = seg; O[n] = Math.sqrt(near) * (-(x - p.x) * (q.y - p.y) + (y - p.y) * (q.x - p.x) < 0 ? -1 : 1);
+  }
+  // Whether each square lies near enough to it (0 if not), and whether its corners' places along it, and from it, may be drawn together.
+  const how = new Uint8Array(nx * ny), alike = (V, n) => Math.max(V[n], V[n + 1], V[n + nx], V[n + nx + 1]) - Math.min(V[n], V[n + 1], V[n + nx], V[n + nx + 1]) < 7;
+  for (let j = 0; j < ny - 1; j++) for (let i = 0; i < nx - 1; i++) { const n = j * nx + i; if (K[n] >= 0 && K[n + 1] >= 0 && K[n + nx] >= 0 && K[n + nx + 1] >= 0) how[n] = 1 | (alike(S, n) ? 2 : 0) | (alike(O, n) ? 4 : 0); }
+  /** Where a point lies, into `L`: `s` along the crest, `o` from it (below 0 on the sheer side), how `tall` it is there (0 to 1), and `k`, the nearest of the line. False if it's nowhere near. */
+  const L = { s: 0, o: 0, tall: 0, k: 0 };
+  const lie = (x, y) => {
+    const u = (x - b.x0) / CELL, t = (y - b.y0) / CELL, i = Math.floor(u), j = Math.floor(t);
+    if (i < 0 || j < 0 || i >= nx - 1 || j >= ny - 1) return false;
+    const n = j * nx + i, as = how[n];
+    if (!as) return false;
+    const m = n + nx, f = u - i, g = t - j, h = (g < 0.5 ? n : m) + (f < 0.5 ? 0 : 1);
+    let at = S[h], off = O[h];
+    if (as & 2) at = (S[n] * (1 - f) + S[n + 1] * f) * (1 - g) + (S[m] * (1 - f) + S[m + 1] * f) * g;
+    if (as & 4) off = (O[n] * (1 - f) + O[n + 1] * f) * (1 - g) + (O[m] * (1 - f) + O[m + 1] * f) * g;
+    const step = Math.round(at / STEP);
+    L.s = at; L.k = K[h]; L.tall = tall[step]; L.o = off - out[step];
+    return at > 0.01 && at < s - 0.01; // (nothing past the ends of it)
+  };
+  return (b.crested = { lie, L, line, steps, sides: [spursOf(s, seed + 5), spursOf(s, seed + 6)] });
+}
+
+/**
+ * Its rock at the point last found (`L`): its tone, or -1 where it's bare no longer. The spurs lean and wind as they come down, and lesser ribs run off each of them slantwise to the gully, so that they fork as water would cut them.
+ */
+function rockAt({ L, line, steps, sides }) {
+  const sheer = L.o < 0, o = Math.abs(L.o), most = (sheer ? SHEER : REACH) * (0.25 + 0.75 * L.tall);
+  if (o > most * 1.45 || L.tall < 0.05) return -1;
+  const v = L.s + (noise(L.s / 17 + (sheer ? 31 : 0), o / 11) - 0.5) * 15 * Math.min(1, o / 14) + (noise(L.s / 4, o / 3.2 + 9) - 0.5) * 2.6, { at, wide, long } = sides[sheer ? 1 : 0], i = Math.max(0, Math.min(steps - 1, Math.round(v / STEP))), f = at[i], g = Math.abs(f), w = wide[i];
+  // The rock comes furthest down along the spurs, and the scrub furthest up the gullies.
+  if (o > most * (sheer ? 0.85 + 0.15 * long[i] - g * g * 0.24 : long[i] * (1.08 - g * g * 0.55)) + (noise(v / 2.2, o / 2.6 + 40) - 0.5) * 7) return -1;
+  const p = line[L.k], down = sheer ? -1 : 1, deep = Math.min(1, o / 7);
+  // The way it falls (the crest's own way out), and the way that flank of the spur looks, each against the sun.
+  const fall = down * (-p.ty * SX + p.tx * SY), flank = (f < 0 ? -1 : 1) * (p.tx * SX + p.ty * SY);
+  let lit = fall * 0.95 + flank * deep * (0.55 + 0.4 * g);
+  // The lesser ribs, slantwise down each flank, and lesser yet on those.
+  const q = (o - g * w * 0.9) / 5.6 + noise(v / 5, o / 5 + 20) * 0.9, r = q - Math.floor(q), rib = Math.floor(q);
+  lit += (r < 0.36 ? -0.42 : 0.2) * (0.35 + g * 0.8) * deep * (flank > 0 ? 1 : 1.15) + (hash(rib, i >> 5, 63) - 0.5) * 0.34;
+  if (g > 0.93 && o > 6) lit -= 0.5; // (the bed of the gully)
+  let tone = (sheer ? 1.9 : 1.5) + lit * 1.6 + (grain(Math.floor(v * 2.4), Math.floor(o / 1.7)) - 0.5) * 0.9;
+  if (o < 0.5 && !sheer) tone = 5; else if (o < 1.4) tone += sheer ? -0.7 : 0.7; // (the crest itself catches the sun, with the shade close behind)
+  return Math.max(0, Math.min(5, tone));
+}
+
+/** How thick the scrub stands at the point last found: 0 none, 1 all it can. */
+function scrubAt(b, { L }, x, y) {
+  const o = Math.abs(L.o), t = L.tall;
+  if (L.o < 0) return o > SHEER * 0.55 * t && o < SHEER * 1.7 ? 0.3 * ease((noise(x / 9, y / 12) - 0.42) * 5) : 0;
+  const low = 1 - ease((o - WOODS * (0.5 + 0.42 * noise(x / 21, y / 27))) / 15);
+  return low * ease(t * 5) * (0.78 + 0.5 * (noise(x / 8 + 7, y / 10) - 0.4));
+}
+
+/** The ground on it, a texel a unit, for the soft ground under everything and what's seen of it far out: its rock, its dark scrub, and the sand against its foot. */
+export function ridgeTop(b, works = []) {
+  const across = b.x1 - b.x0, down = b.y1 - b.y0, soft = new Uint8ClampedArray(across * down * 4), c = crestOf(b), lime = RAMPS.lime.map(rgb), green = RAMPS.maquis.map(rgb), sand = RAMPS.beach.map(rgb);
+  for (let j = 0, n = 0; j < down; j++) for (let i = 0; i < across; i++, n += 4) {
+    const x = b.x0 + i + 0.5, y = b.y0 + j + 0.5;
+    if (!c.lie(x, y) || works.some((w) => w.under(x, y) > -2)) continue;
+    const tone = rockAt(c), { o, tall } = c.L;
+    if (tone >= 0) { const at = lime[Math.round(tone)]; for (let q = 0; q < 3; q++) soft[n + q] = at[q]; soft[n + 3] = 255; continue; }
+    if (o < 0) {
+      const thick = ease((SHEER + 13 + noise(x / 9, y / 15) * 14 + o) / 9) * ease(tall * 3 - 0.4);
+      for (let q = 0; q < 3; q++) soft[n + q] = sand[3][q];
+      soft[n + 3] = 235 * thick;
+    } else {
+      for (let q = 0; q < 3; q++) soft[n + q] = green[2][q];
+      soft[n + 3] = 215 * ease((scrubAt(b, c, x, y) - 0.12) * 1.8);
+    }
   }
   return { cv: canvasOf(soft, across, down), x0: b.x0, y0: b.y0 };
 }
 
-/** What trees, beasts and small things keep off of it: its face, and its bare rock. */
+/** The box its picture lies in: what's outside it needn't wait for it. (The land it slopes away over, which `b`'s own box holds, is much more: a whole town may lie on that.) */
+export function boxOfRidge(b) {
+  const { lie, L } = crestOf(b);
+  let x0 = Infinity, y0 = Infinity, x1 = -Infinity, y1 = -Infinity;
+  for (let y = b.y0; y < b.y1; y += 4) for (let x = b.x0; x < b.x1; x += 4) if (lie(x, y) && L.tall > 0.05 && L.o < WOODS && L.o > -SHEER * 1.8) { x0 = Math.min(x0, x); y0 = Math.min(y0, y); x1 = Math.max(x1, x); y1 = Math.max(y1, y); }
+  return { x0: x0 - 6, y0: y0 - 6, x1: x1 + 6, y1: y1 + 6 };
+}
+
+/** What trees, beasts and small things keep off of it: its rock, and the thick of its scrub. */
 export const rockyOf = (b) => ({ cx: (b.x0 + b.x1) / 2, cy: (b.y0 + b.y1) / 2, r: Math.hypot(b.x1 - b.x0, b.y1 - b.y0) / 2, edge: (x, y) => {
-  if (x < b.x0 || y < b.y0 || x > b.x1 || y > b.y1) return -9;
-  const g = b.at(x, y);
-  if (g.crest < 0.8) return -9;
-  const rock = rockOf(b), o = rock.off(x, y);
-  return g.d < 0 ? 11 - o : Math.max(3 - o, rock.bare(x, y, o, g.crest) + 1);
+  const c = crestOf(b);
+  if (!c.lie(x, y) || c.L.tall < 0.05) return -9;
+  return (c.L.o < 0 ? SHEER : REACH + 14) * (0.25 + 0.75 * c.L.tall) - Math.abs(c.L.o);
 } });
+
+/** A few bushes to stamp it with, each its pixels as `[i, j, tone]`: a ragged crown lit from the upper left, darkest underneath. */
+const BUSHES = Array.from({ length: 10 }, (_, k) => {
+  const r = 3 + k * 0.62, px = [];
+  for (let j = -Math.ceil(r); j <= r + 1; j++) for (let i = -Math.ceil(r); i <= r + 1; i++) {
+    const a = Math.atan2(j, i), edge = r * (0.86 + 0.2 * hash(Math.round(a * 2.2) + 9, k, 71)), d = Math.hypot(i, j * 1.12);
+    if (d <= edge) { const up = -(i + j * 1.2) / r; px.push([i, j, Math.max(0, Math.min(4, 1.7 + up * 1.25 + (hash(i >> 1, j >> 1, 72 + k) - 0.5) * 1.5))]); } else if (d < edge + 1.6 && i + j > r * 0.6) px.push([i, j, 0]);
+  }
+  return px;
+});
 
 /** Its crisp picture, as areas of the land's rock (land.js, `drawArea`). `pace` lets a frame in between one stretch of the work and the next. */
 export async function paintRidge(b, pace, works = []) {
-  const { seed } = b, X = b.x0, Y = b.y0, across = b.x1 - X, down = b.y1 - Y, W = across * U, H = TALL * U, rock = rockOf(b), edgeAt = rockyOf(b).edge, areas = [];
-  const inks = Object.fromEntries(['lime', 'maquis'].map((k) => [k, RAMPS[k].map(rgb)])), ink = (ramp, tone) => inks[ramp][Math.max(0, Math.min(inks[ramp].length - 1, Math.round(tone)))];
-  const dim = 1 - Math.min(...rgb(SHADE)) / 255, dark = rgb(SHADE).map((v) => Math.max(0, (190 * (v / 255) - 190 * (1 - dim)) / dim)); // (as multiplying by SHADE does to pale ground, near enough)
-  // Each point of the crest, and where the foot of the face lies below it (`paintBluff`).
-  const edge = b.edge.map((p) => { const deep = (((BACK + (LIFT - BACK) * ease((p.ny + 0.35) / 1.35)) * p.h) / RAISED.step / U) * (1 + wave(p.s / 5.2, seed + 2) * 0.22); return { ...p, fx: p.x + p.nx * deep, fy: p.y + p.ny * deep }; });
+  const { seed } = b, X = b.x0, Y = b.y0, c = crestOf(b), edge = rockyOf(b).edge, areas = [], words = (ramp) => RAMPS[ramp].map((v) => { const [r, g, l] = rgb(v); return ((255 << 24) | (l << 16) | (g << 8) | r) >>> 0; }), lime = words('lime'), green = words('maquis');
   const built = (x, y) => works.some((w) => w.under(x, y) > -1.5);
-
-  /** One facet of its rock, of those about `long` units broad that lie side by side along the crest, each breaking into lengths as it comes down: a number to know it by, and whether the point is on the line where two of them meet. */
-  const facet = (v, o, long, k) => {
-    const edgeOf = (i) => (i + (hash(i, k, 51) - 0.5) * 0.85 + kinked(o / (long * 2.2), i * 7 + k) * 0.42) * long;
-    let i = Math.floor(v / long);
-    while (v < edgeOf(i)) i--;
-    while (v >= edgeOf(i + 1)) i++;
-    const len = long * (2.2 + hash(i, k, 52) * 3), j = Math.floor((o + hash(i, k, 53) * len + (v - edgeOf(i)) * (hash(i, k, 54) - 0.5) * 1.6) / len);
-    return { n: hash(i * 31 + j, k, 55), line: v - edgeOf(i) < 0.2 };
-  };
-  /** The tone of its rock at a point `o` behind the crest and `within` the edge of it: ribs with the sun on them and gullies between, broken into smaller facets. */
-  const ribs = (x, y, o, within) => {
-    const v = rock.along(x, y, o), big = facet(v, o, 6.4, seed + 1), small = facet(v, o, 2.3, seed + 2), tiny = facet(v, o, 0.95, seed + 3);
-    let tone = 2.05 + big.n * 1.9 + (small.n - 0.5) * 1.3 + (tiny.n > 0.86 ? 0.8 : tiny.n < 0.1 ? -0.8 : 0) + (o < 5 ? 0.5 : 0);
-    if (big.line && big.n < 0.6) tone -= 1.1;
-    if (within < 0.3 && o > 1) tone = tone > 3 ? 4.2 : 1.4; // (its edge, lit or dark)
-    return tone;
-  };
-  const scrub = (x, y) => {
-    const G = 3.6, a = Math.floor(x / G), c = Math.floor(y / G);
-    if (hash(a, c, 31) > 0.24 + noise(a / 5, c / 4, seed + 32) * 0.62) return null;
-    const cx = (a + 0.25 + hash(a, c, 33) * 0.5) * G, cy = (c + 0.25 + hash(a, c, 34) * 0.5) * G, r = 0.5 + hash(a, c, 32) * 0.75, dx = x - cx, dy = y - cy, ragged = r * (0.8 + hash(Math.floor(x * U), Math.floor(y * U), 35) * 0.4);
-    if (dx * dx + dy * dy * 1.4 > ragged * ragged) return null;
-    const g = b.at(cx, cy), o = rock.off(cx, cy);
-    if (g.h < 0.8 || g.d < 4 || o < 3 || hash(a, c, 38) > (g.h - 1 + noise(a / 3, c / 3, seed + 33) * 9) / 14 || rock.bare(cx, cy, o, g.crest) > (hash(a, c, 37) < 0.3 ? 9 : -0.9) || built(cx, cy)) return null; // (a few grow in the clefts of it)
-    const tone = 2 - ((dx + dy) / r) * 1.2;
-    return hash(a, c, 36) < 0.13 ? -Math.max(1, tone + 1.6) : Math.max(0.01, tone);
-  };
-
-  for (let from = 0; from < down; from += TALL) {
-    const im = new Uint8ClampedArray(W * H * 4), put = (n, c, a = 255) => { im[n * 4] = c[0]; im[n * 4 + 1] = c[1]; im[n * 4 + 2] = c[2]; im[n * 4 + 3] = a; };
-    for (let j = 0; j < H; j++) {
-      if (j % 6 === 0) await pace();
-      const y = Y + from + (j + 0.5) / U;
-      for (let i = 0; i < W; i++) {
-        const x = X + (i + 0.5) / U, n = j * W + i;
-        if (i % 22 === 0) { const g = b.at(x + 2, y); if (g.crest < 0.3 || g.d < -HIGHEST) { i += 21; continue; } }
-        const g = b.at(x, y);
-        if (g.d < 0) {
-          // Low ground in its shadow, which is as long as the crest toward the sun is high.
-          if (g.crest < 1.5 || g.d < -HIGHEST * CAST - 2) continue;
-          for (let t = 1; t < HIGHEST * CAST; t += 0.7) { const q = b.at(x + SX * t, y + SY * t); if (q.d > 0 && q.h > t / CAST) { put(n, dark, 255 * dim); break; } }
-          continue;
+  // Its scrub, bush by bush: thick where the rock ends, thinning down the slope, and a few in the clefts of the rock.
+  const G = 1.75, bushes = [];
+  for (let j = 0; j * G < b.y1 - Y; j++) for (let i = 0; i * G < b.x1 - X; i++) {
+    const n = hash(i, j, seed + 81), x = X + (i + hash(i, j, 82)) * G, y = Y + (j + hash(i, j, 83)) * G;
+    if (n > 0.95 || !c.lie(x, y)) continue;
+    const thick = scrubAt(b, c, x, y);
+    if (n > (rockAt(c) >= 0 ? thick * 0.07 : thick) || (works.length && built(x, y))) continue;
+    bushes.push({ i: Math.round((x - X) * U), j: Math.round((y - Y) * U), px: BUSHES[Math.floor(hash(i, j, 84) ** 1.5 * BUSHES.length)], up: hash(i, j, 85) < 0.18 ? 1 : 0 });
+  }
+  await pace();
+  const wide = Math.round(PIECE * U), high = Math.round(TALL * U);
+  for (let j0 = 0; j0 < (b.y1 - Y) * U; j0 += high) {
+    const rows = bushes.filter((t) => t.j > j0 - 12 && t.j < j0 + high + 12);
+    for (let i0 = 0; i0 < (b.x1 - X) * U; i0 += wide) {
+      const im = new Uint32Array(wide * high), CP = 11; // (pixels a side of a square of it: `CELL` units)
+      let any = false;
+      for (let v = 0; v < high; v += CP) for (let u = 0; u < wide; u += CP) {
+        if (!c.lie(X + (i0 + u + 5.5) / U, Y + (j0 + v + 5.5) / U) || c.L.o > REACH * 1.32 + 6 || c.L.o < -SHEER - 8) continue;
+        for (let j = v; j < Math.min(high, v + CP); j++) for (let i = u; i < Math.min(wide, u + CP); i++) {
+          if (!c.lie(X + (i0 + i + 0.5) / U, Y + (j0 + j + 0.5) / U)) continue;
+          const tone = rockAt(c);
+          if (tone >= 0) { im[j * wide + i] = lime[Math.round(tone)]; any = true; }
         }
-        if (g.h < 1) continue;
-        const o = rock.off(x, y), within = rock.bare(x, y, o, g.crest);
-        if (within > 0 && !built(x, y)) {
-          const brow = (0.9 + wave(rock.along(x, y, o) / 3, seed + 47) * 0.6) * Math.min(1, g.crest / 8);
-          put(n, ink('lime', o < brow ? 5 : ribs(x, y, o, within)));
-        }
-        const tuft = scrub(x, y);
-        if (tuft !== null) put(n, ink(tuft < 0 ? 'lime' : 'maquis', Math.abs(tuft)));
       }
-    }
-    // Its face, piece by piece, each hung between two points of the crest and their feet.
-    for (let k = 0; k < edge.length - 1; k++) {
-      const p = edge[k], q = edge[k + 1];
-      if ((p.h < 3 && q.h < 3) || Math.max(p.y, q.y) < Y + from - FOOT || Math.min(p.y, q.y) > Y + from + TALL + FOOT) continue;
-      const to = (x, y, e, f) => [(x - X) * U, (y - Y - from) * U, [f, e.s, e.h, e.nx * SX + e.ny * SY]], quad = [to(p.x, p.y, p, 0), to(q.x, q.y, q, 0), to(q.fx, q.fy, q, 1), to(p.fx, p.fy, p, 1)];
-      for (const tri of [[quad[0], quad[1], quad[2]], [quad[0], quad[2], quad[3]]]) fill(tri, W, H, (n, [f, s, tall, sun]) => put(n, ink('lime', sheer(f, s, tall, sun, seed))));
-    }
-    // Cut into pieces, each no bigger than what there is of it.
-    const wide = PIECE * U;
-    for (let i0 = 0; i0 < W; i0 += wide) {
-      const w = Math.min(wide, W - i0);
-      let j0 = H, j1 = 0;
-      for (let j = 0; j < H; j++) for (let i = i0; i < i0 + w; i++) if (im[(j * W + i) * 4 + 3]) { j0 = Math.min(j0, j); j1 = j + 1; break; }
-      if (j0 >= j1) continue;
-      j0 = 11 * Math.floor(j0 / 11);
-      const h = Math.min(H - j0, 2 * Math.ceil((j1 - j0) / 2)), part = new Uint8ClampedArray(w * h * 4);
-      for (let j = 0; j < h; j++) part.set(im.subarray(((j0 + j) * W + i0) * 4, ((j0 + j) * W + i0 + w) * 4), j * w * 4);
-      const cv = canvasOf(part, w, h), { cv: plain, g } = paperOf(w >> 1, h >> 1), x0 = X + i0 / U, y0 = Y + from + j0 / U;
-      g.drawImage(cv, 0, 0, w >> 1, h >> 1);
-      areas.push({ cv, plain, x0, y0, w, h, cx: x0 + w / U / 2, cy: y0 + h / U / 2, r: Math.hypot(w, h) / U / 2, edge: edgeAt });
+      for (const t of rows) {
+        if (t.i < i0 - 12 || t.i > i0 + wide + 12) continue;
+        for (const [di, dj, tone] of t.px) { const i = t.i + di - i0, j = t.j + dj - j0; if (i >= 0 && j >= 0 && i < wide && j < high) { im[j * wide + i] = green[Math.round(tone) + (tone > 0.5 ? t.up : 0)]; any = true; } }
+      }
       await pace();
+      if (!any) continue;
+      // (No more of it kept than there's anything in.)
+      let a0 = wide, a1 = 0, b0 = high, b1 = 0;
+      for (let j = 0, n = 0; j < high; j++) for (let i = 0; i < wide; i++, n++) if (im[n]) { if (i < a0) a0 = i; if (i >= a1) a1 = i + 1; if (j < b0) b0 = j; b1 = j + 1; }
+      a0 = 11 * Math.floor(a0 / 11); b0 = 11 * Math.floor(b0 / 11);
+      const w = Math.min(wide - a0, 2 * Math.ceil((a1 - a0) / 2)), h = Math.min(high - b0, 2 * Math.ceil((b1 - b0) / 2)), part = new Uint32Array(w * h);
+      for (let j = 0; j < h; j++) part.set(im.subarray((b0 + j) * wide + a0, (b0 + j) * wide + a0 + w), j * w);
+      const cv = canvasOf(part, w, h), { cv: plain, g } = paperOf(w >> 1, h >> 1), x0 = X + (i0 + a0) / U, y0 = Y + (j0 + b0) / U;
+      g.drawImage(cv, 0, 0, w >> 1, h >> 1);
+      areas.push({ cv, plain, x0, y0, w, h, cx: x0 + w / U / 2, cy: y0 + h / U / 2, r: Math.hypot(w, h) / U / 2, edge });
     }
   }
   return areas;
-}
-
-/** The tone of its face, `f` of the way down from the crest and `s` along it, where it's `tall`: buttresses one before another, split by clefts from the top, with a broken ledge or two and fallen stone along the foot. */
-function sheer(f, s, tall, sun, seed) {
-  const up = tall * (1 - f), lean = s + up * 0.1;
-  let tone = 2.3 + sun * 1.5 + wave(lean / 7.5, seed + 3) * 0.8 + wave(lean / 2.6, seed + 4) * 0.6 + wave(lean / 0.9, seed + 5) * 0.3;
-  for (const [at, k] of [[0.34, 0], [0.7, 1]]) {
-    const over = up - tall * at + wave(s / 9, seed + 7 + k) * 4 + wave(s / 2.4, seed + 11 + k), wide = 1.6 * wave(s / 6, seed + 13 + k) * ease((tall - 10) / 8);
-    if (over > 0 && over < wide * 1.6) tone = 3.7 + sun * 0.9; else if (over <= 0 && over > -wide * 2.4) tone -= 1.2;
-  }
-  const c = Math.floor(lean / 3.1);
-  if (lean / 3.1 - c < 0.13 && hash(c, seed, 25) < 0.6 && f < 0.25 + hash(c, seed, 26) * 0.7) tone -= 1.2;
-  const low = up / Math.min(9, tall * 0.4 + 0.3);
-  if (low < 1) { const lump = hash(Math.floor(s / 0.9), Math.floor(up / 2.2), seed + 27); if (lump > 0.4 + low * 0.7) tone += 1.2; else if (lump < 0.22) tone -= 0.6; }
-  return f < 0.03 ? Math.max(tone, 4) : tone;
 }
