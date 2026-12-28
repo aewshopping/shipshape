@@ -20,23 +20,24 @@ export const STAIRS = { half: 2.6, deep: 4.6, out: 3.6, steps: 9 };
 /** Where a point lies by a flight of steps: `out` from the quay's edge, and `along` it from the middle of them. */
 export const byStairs = (s, x, y) => ({ out: (x - s.x) * s.c + (y - s.y) * s.s, along: (y - s.y) * s.c - (x - s.x) * s.s });
 
-const FEET = { mole: 3, quay: 2.4, seawall: 1.5, castle: 6, walls: 3.5 }; // units about its walls that belong to them: their foot leans out so far, and boulders are tipped along the castle's
+const ROUND = 16; // sides to a round tower, to the rules
+const FEET = { tower: 2.4, mole: 3, quay: 2.4, seawall: 1.5, castle: 6, walls: 3.5 }; // units about its walls that belong to them: their foot leans out so far, and boulders are tipped along the castle's
 
 const TOWER = { castle: 10.5, walls: 7 }; // ...and about each corner of the castle and the town, where a bastion or a tower stands out
 
 /** Half the room a heap of goods on a quay takes up, across the screen and down it, units: a man goes round it. */
 const GOODS_ROOM = [2.2, 1.1];
-/** Half the length and breadth of what stands along a harbour's quays (`dockside` of a town's plan), units; the length of a shed or a ship on the stocks is its own. */
-export const DOCKSIDE = { shed: [0, 3.2], crane: [1.7, 1.7], light: [1.9, 1.9], ship: [0, 5.2] };
+/** Half the length and breadth of what stands along a harbour's quays (`dockside` of a town's plan), units; the length of a shed, a ropewalk, a storehouse (`hall`) or a ship on the stocks (`ship`, or a `liner`) is its own. */
+export const DOCKSIDE = { shed: [0, 3.2], crane: [1.7, 1.7], light: [1.9, 1.9], ship: [0, 5.2], rope: [0, 3.4], hall: [0, 4.6], liner: [0, 6.5] };
 /** Where a point lies in the frame of one of them: along it and across, and how far within its edge. */
 export const byDockside = (d, x, y) => { const [hu, hv] = DOCKSIDE[d.what], u = (x - d.x) * d.c + (y - d.y) * d.s, v = (y - d.y) * d.c - (x - d.x) * d.s; return { u, v, in: Math.min((hu || d.long / 2) - Math.abs(u), hv - Math.abs(v)) }; };
 
 export class Town {
-  /** `plan` is the town of a port's recipe, in the frame of the land: `walls` (or those of each of its `wards`), `castle`, `mole` and each of its `quays` a ring of points, and `seawall` a line of them (or `seawalls`, a line for each of several moles). Any but its walls it may be without. */
+  /** `plan` is the town of a port's recipe, in the frame of the land: `walls` (or those of each of its `wards`), `castle`, a round `tower`, `mole` and each of its `quays` a ring of points, and `seawall` a line of them (or `seawalls`, a line for each of several moles). Any but its walls it may be without. */
   constructor(plan) {
     this.plan = plan;
     const part = (k, high, of, ring = plan[k]) => ({ name: k, ring, high, of, feet: (k === 'quay' && plan.sheer) || FEET[k], box: boxOf(ring), near: boxOf(ring, FEET[k] + 8), towers: TOWER[k] });
-    this.parts = [...(plan.castle ? [part('castle', TERRAIN.keep, 'sandstone')] : []), ...(plan.wards ?? [plan]).map((w) => part('walls', TERRAIN.house, 'tufa', w.walls)), ...(plan.seawall ? [part('seawall', TERRAIN.house, 'tufa', wallRing(plan.seawall))] : []), ...(plan.seawalls ?? []).map((line) => part('seawall', TERRAIN.house, 'lime', wallRing(line))), ...(plan.mole ? [part('mole', TERRAIN.mole, 'tufa')] : []), ...plan.quays.map((ring) => part('quay', TERRAIN.mole, 'tufa', ring))];
+    this.parts = [...(plan.castle ? [part('castle', TERRAIN.keep, 'sandstone')] : []), ...(plan.tower ? [part('tower', TERRAIN.keep, 'lime', Array.from({ length: ROUND }, (_, k) => [plan.tower.x + plan.tower.r * Math.cos((k * 2 * Math.PI) / ROUND), plan.tower.y + plan.tower.r * Math.sin((k * 2 * Math.PI) / ROUND)]))] : []), ...(plan.wards ?? [plan]).map((w) => part('walls', TERRAIN.house, 'tufa', w.walls)), ...(plan.seawall ? [part('seawall', TERRAIN.house, 'tufa', wallRing(plan.seawall))] : []), ...(plan.seawalls ?? []).map((line) => part('seawall', TERRAIN.house, 'lime', wallRing(line))), ...(plan.mole ? [part('mole', TERRAIN.mole, 'tufa')] : []), ...plan.quays.map((ring) => part('quay', TERRAIN.mole, 'tufa', ring))];
     this.box = boxOf(this.parts.flatMap((p) => p.ring), 10);
   }
 

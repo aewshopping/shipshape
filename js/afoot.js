@@ -60,7 +60,7 @@ export function footing(survey, x, y) {
       if (p.name === 'walls' ? d > -1 : d > 0) {
         // In the town he keeps to its streets and its market, and goes in and out by the gates.
         if (p.name === 'walls' && (streets.some((s) => offRun(s, x, y) < STREET) || Math.hypot(x - market[0], y - market[1]) < market[2])) return 0;
-        if (p.name === 'castle' || p.name === 'seawall' || p.name === 'walls') return null;
+        if (p.name === 'castle' || p.name === 'tower' || p.name === 'seawall' || p.name === 'walls') return null;
         return town.housed(x, y) ? null : 0; // along a quay, or the mole
       }
     }

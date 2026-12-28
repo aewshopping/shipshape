@@ -95,8 +95,7 @@ export const PLACES = {
   barbary: { name: 'Barbary Shore', at: [22, 16], enemy: ships(['frigate', 'Alceste'], ['galley', 'Hydre']), neutral: ships(['fluyt', 'Zwarte Ruiter']), wind: true },
   gibraltar: { name: 'Gibraltar', at: [10, 18], port: true, map: 'gibraltar', holds: 'player', lies: 'The harbour, under the Rock' },
   lisbon: { name: 'Lisbon', at: [3, 13], port: true, enemy: ships(['frigate', 'Minerve'], ['sloop', 'Cigale']), neutral: ships(['whaler', 'Potvis']) },
-  toulon: { name: 'Toulon', at: [25, 6], port: true,
-    enemy: ships(['line', 'Tonnant'], ['frigate', 'Junon'], ['bastion', 'Grosse Tour'], ['battery', 'Fort Lamalgue'], ['bomb', 'Volcan']) },
+  toulon: { name: 'Toulon', at: [25, 6], port: true, map: 'toulon', lies: 'The arsenal, behind its two roads', enemy: [...ships(['line', 'Tonnant'], ['frigate', 'Junon'], ['bomb', 'Volcan']), ...garrisonOf('toulon')] },
 };
 /** A place as it's spoken of: "Malta", "the Gulf of Sirte". */
 export const called = (place) => PLACES[place].name.replace(/^(The )?(?=.*(Shore|Nile|Porte|Cyclades|Isles|Gulf))/, 'the ');

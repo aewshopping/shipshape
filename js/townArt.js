@@ -1,4 +1,4 @@
-// Paints a port's town (its plan in ports.js, and what stands on it house by house in `barbary.js`, `knights.js` for Malta's or `garrison.js` for Gibraltar's): the light, the tilt, the shadows, the courses of the stone, and where its people may walk. It's kept not as a picture but as
+// Paints a port's town (its plan in ports.js, and what stands on it house by house in `barbary.js`, `knights.js` for Malta's or `garrison.js` for Gibraltar's, `provence.js` for Toulon's): the light, the tilt, the shadows, the courses of the stone, and where its people may walk. It's kept not as a picture but as
 // the number of each pixel's colour, a byte apiece, in squares with the empty ones left out (about 2 MB for Tripoli, against 32), and read out into the land's own tiles as they're painted (land.js). The numbers say
 // nothing of the light, so one painting does for day and night. It takes some seconds, so it's done by a hand below (`townWorker.js`), or here between frames where there's none to be had.
 // `node lab/town-check.mjs` proves it sound.
@@ -7,12 +7,13 @@ import { OF, townOf as barbary } from './barbary.js';
 import { townOf as garrison } from './garrison.js';
 import { townOf as maltese } from './knights.js';
 import { townOf as outworks } from './outworks.js';
+import { townOf as provencal } from './provence.js';
 import { ART_UNIT as U, freshContext, hash } from './pixels.js';
 import { RAMPS, SHADE, paletteEpoch } from './palette.js';
 import { inBox } from './util.js';
 
 /** What stands in a town, by the `style` of its plan: the Barbary Coast's, unless it says. */
-const townOf = (plan) => ({ maltese, garrison, outworks }[plan.style] ?? barbary)(plan);
+const townOf = (plan) => ({ maltese, garrison, provencal, outworks }[plan.style] ?? barbary)(plan);
 
 const ISO = 0.35, CAST = 0.45, SX = -0.6, SY = -0.8; // as land.js has them
 const CLOTHS = ['red', 'blue', 'tan', 'gold', 'green'];
@@ -48,6 +49,14 @@ const GATEWAYS = {
     if (f < arch(u, 2.3, 4.6, 5)) return [ramp, base + (Math.floor(f < 5 ? f / 2 : Math.atan2(f - 4, u * 5.5) * 2.4 + 9) % 2 ? 1.4 : 0.5)];
     if (f === 11) return [ramp, base + 1.4];
     return a < 0.9 && f > 12 && f < 17 ? (a < 0.5 && f > 12 && f < 16 ? ['gold', 1] : [ramp, base + 1.6]) : null;
+  },
+  // Toulon's: an arch between pairs of rusticated pillars, a deep cornice, and a tall attic over the middle with the King's sun chipped off it and nothing yet put in its place.
+  porte(u, f, ramp, base) {
+    const a = Math.abs(u);
+    if (f < arch(u, 1.3, 6, 3.4)) return ['ink', f < 3 ? 1 : 0];
+    if (f === 12 || f === 13) return [ramp, base + 1.5 - (f === 12 ? 1.8 : 0)];
+    if (f < 12) return a > 1.8 && (a < 2.5 || (a > 3 && a < 3.8)) ? [ramp, base + (f % 3 ? 1.1 : -0.4)] : f < arch(u, 1.8, 6.4, 4.6) ? [ramp, base + 1.2] : null;
+    return a < 1 && f > 14 && f < 18 ? [ramp, base - 0.9] : null;
   },
 };
 const UP = 56, DOWN = 48;       // rows to the north whose shadows may reach a row, and to the south whose roofs may
@@ -113,7 +122,7 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
     for (const side of [-1, 1]) if (row(j).at[i + side]?.m !== p.m) return 0;
     for (let t = 1; t < DOWN; t++) if (Math.round(row(j + t).high[i] * ISO * U) >= t + lift) return 0;
     // Right under a house's wall there's a door to go in at.
-    return kind === LANE && j > 3 && row(j - 3).at[i].m === 'house' ? DOOR : kind;
+    return kind === LANE && j > 3 && (row(j - 3).at[i].m === 'house' || row(j - 3).at[i].look === 'shutters') ? DOOR : kind;
   }
 
 
@@ -172,7 +181,7 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
         // Its face to the south, down to whatever stands before it: the paler the more it looks to the west, and darkest at its foot.
         const low = Math.round(after.high[i] * ISO * U), tall = up - low;
         if (tall < 1) continue;
-        const bent = round && tall < 7, side = tall > 3 && !bent ? looks(i, j, (p.h + after.high[i]) / 2) : 0, base = p.m === 'awning' ? 1 : bent ? tone - (p.slope ? 0 : 0.3) : Math.min(p.tone, 4.4) - 1.2 - side * 0.9;
+        const bent = round && tall < 7, side = tall > 3 && !bent ? looks(i, j, (p.h + after.high[i]) / 2) : 0, base = p.m === 'awning' ? 1 : bent ? tone - (p.slope ? 0 : 0.3) : Math.min(p.pale ?? p.tone, 4.4) - 1.2 - side * 0.9;
         for (let t = 1; t <= tall; t++) {
           let r = p.face ?? ramp, k = base - (t === tall && tall > 4 && after.at[i].m ? 0.7 : 0);
           const f = tall - t; // rows above its foot
@@ -185,6 +194,32 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
             // A rendered front: a pale course under the eaves, rows of sash windows each between its green shutters, and a door in the street with a pale surround.
             const at = i + Math.abs(p.k) * 5, c = ((at % 9) + 9) % 9, n = Math.floor(at / 9), lit = (t > 2 && t < 6) || (t > 7 && t < 11 && f > 1);
             if (t === 1) k += 0.9; else if (c > 2 && c < 5 && f < 4 && low === 0 && hash(n, p.k, 8) < 0.5) { r = f === 3 ? 'white' : 'wood'; k = f === 3 ? 4 : c === 3 ? 1 : 0; } else if (lit && c > 1 && c < 6 && hash(n, p.k, 7) < 0.9) { r = c === 2 || c === 5 ? 'fern' : 'ink'; k = c === 2 || c === 5 ? 3 : t % 5 === 3 ? 0 : 1; }
+          } else if (p.look === 'shutters' && tall > 5) {
+            // A tall Provençal front, only a room or two broad: a course of tiles under the eaves, windows floor by floor between shutters all of the house's own colour, some of them shut, and at the foot a door and a shop.
+            const wide = Math.max(8, Math.round(p.w * U)), many = wide > 20 ? 3 : 2, c = Math.floor(p.u * U), n = Math.floor((c * many) / wide), b = c - Math.round(((n + 0.5) * wide) / many) + 3, row = Math.floor((t - 3) / 5), z = (t - 3) % 5, own = [['blue', 3], ['fern', 3], ['white', 1], ['fern', 4], ['red', 0], ['blue', 2], ['wood', 2], ['pond', 2]][Math.abs(p.k) % 8];
+            if (t === 1) { r = 'canal'; k = 1.6; } else if (t === 2) k += 0.8; else if (f < 5 && low === 0) {
+              if (b > 0 && b < 6 && f < 4) { const shop = hash(n, p.k, 8) < 0.45; r = shop ? (f === 3 ? own[0] : 'ink') : b === 1 || b === 5 ? ramp : 'wood'; k = shop ? (f === 3 ? own[1] : b % 4 ? 0 : 1) : b === 1 || b === 5 ? base + 0.6 : b === 2 ? 1 : 0; }
+            } else if (row >= 0 && z < 4 && z > 0 && b > -1 && b < 6) { const shut = hash(n + row * 5, p.k, 7) < 0.22; if (b > 1 && b < 4 && !shut) { r = 'ink'; k = z === 1 ? 0 : 1; } else { r = own[0]; k = own[1] - (shut && z === 3 ? 0.6 : 0) - (b > 3 ? 0.5 : 0); } }
+          } else if (p.look === 'mairie' && tall > 12) {
+            // The town hall: tall windows in pale frames, a deep cornice, and in the middle a balcony on the backs of two stone giants, either side of the door.
+            const c = Math.round(p.u * U), a = Math.abs(c), at = ((c % 8) + 8) % 8, mid = a < 14, up = f - 7;
+            if (t < 3) k += t === 1 ? 1 : -0.4; else if (mid && f > 6 && f < 9) { r = f === 8 ? 'iron' : ramp; k = f === 8 ? (c % 2 ? 1 : 3) : base + 1.2; } else if (mid && f < 7) { if (a < 4) { r = 'wood'; k = f === 6 ? 3 : c === 0 ? 0 : 1; } else if (a > 5 && a < 10) { r = 'lime'; k = (a === 6 || a === 9 ? 1 : 3) + (f > 4 && a > 6 && a < 9 ? 1.4 : 0) - (f < 2 ? 1 : 0); } } else if (f === 8) k += 1; else if ((f > 1 && f < 7) || (up > 2 && up < 8) || (up > 9 && up < 13)) { if (at > 1 && at < 6) { r = at > 2 && at < 5 ? 'ink' : ramp; k = r === 'ink' ? 1 : base + 1.2; } }
+          } else if (p.look === 'nef' && tall > 6) {
+            // A nave: round windows high up in it, each in a ring of pale stone.
+            const c = Math.round((((p.u + 43.95) % 4.4) - 2.2) * U), o = Math.hypot(c, t - 7); if (t === 1) k += 0.9; else if (o < 2.2) { r = 'ink'; k = o < 1 ? 1 : 0; } else if (o < 3.2) k += 1;
+          } else if (p.look === 'clocher' && tall > 10) {
+            // A Provençal bell tower: a pair of tall openings for the bells, courses, and a clock on the great one.
+            const c = Math.round(p.u * U), a = Math.abs(c), o = Math.hypot(c, t - 19);
+            if (t === 1 || t === 13 || t === 26) k += 1; else if (t === 2 || t === 14) k -= 0.6; else if (t > 3 && t < 11 && (tall > 24 ? a > 1 && a < 7 : a < 3) && !(t === 4 && (a === 2 || a === 6))) { r = 'ink'; k = t < 6 ? 0 : 1; } else if (tall > 24 && o < 3.6) { r = o > 2.6 ? 'gold' : (c === 0 && t < 20 && t > 16) || (t === 19 && c > 0 && c < 3) ? 'ink' : 'white'; k = r === 'gold' ? 1 : r === 'ink' ? 0 : 5; }
+          } else if (p.look === 'corderie' && tall > 10) {
+            // The ropewalk and the stores: round arches all along the ground, a course over them, and square windows above.
+            const c = ((Math.round(p.u * U) % 9) + 9) % 9 - 4; if (t === 1) k += 0.9; else if (f < arch(c / U, 0.6, 5, 3)) { r = 'ink'; k = f < 3 ? 1 : 0; } else if (f === 9) k += 1; else if (Math.abs(c) < 2 && t % 6 > 2 && f > 10) { r = t % 6 === 3 ? 'ink' : 'blue'; k = t % 6 === 3 ? 0 : 1; }
+          } else if (p.look === 'poupe' && tall > 10) {
+            // The stern of a ship of the line: two rows of windows with their quarter galleries, gilt between, and her bare planks below.
+            const c = Math.round(p.u * U), a = Math.abs(c); if (t === 1 || t === 7) { r = 'gold'; k = 1; } else if (t < 13 && t > 2 && t !== 8) { r = a % 4 === 1 || t === 6 || t === 12 ? 'wood' : 'ink'; k = r === 'wood' ? 4 : 1; } else if (t === 13) { r = 'gold'; k = 0; } else k = base - (t % 3 === 0 ? 0.8 : 0) - (a > 18 ? 1 : 0);
+          } else if (p.look === 'grosse' && tall > 12) {
+            // The Grosse Tour: courses of great blocks, a band under the guns, and an opening for a gun low down here and there.
+            const n = Math.floor(t / 4), c = Math.floor(i / 9 + (n % 2) / 2); if (t === 5 || t === 6) k += t === 5 ? 1 : -0.7; else if (f > 5 && f < 9 && i % 14 < 3) { r = 'ink'; k = 0; } else if (t % 4 === 0) k -= 0.35; else if (hash(c, n, 41) < 0.2) k += hash(c, n, 42) < 0.5 ? 0.6 : -0.6;
           } else if (p.look === 'gallery' && tall > 8) {
             // A barrack: a gallery to every floor, dark behind pale posts and a rail.
             const row = t % 5; if (t < 2) k += 0.8; else if (row && i % 7) { r = row === 4 ? 'fern' : 'ink'; k = row === 4 ? 2 : 1; } else k += 0.5;

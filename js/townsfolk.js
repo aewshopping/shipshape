@@ -163,9 +163,49 @@ export const GARRISON = {
   'garrison merchant': { ...TOWNSFOLK.merchant, name: 'Merchant from Barbary', share: 3 },
   'garrison sentry': { ...MALTESE['maltese sentry'], name: 'Redcoat on guard', ink: { ...MALTESE['maltese sentry'].ink, c: ['red', 2], C: ['red', 1], r: ['white', 5] } },
 };
-const EVERYBODY = { ...TOWNSFOLK, ...MALTESE, ...GARRISON };
+/** The people of Toulon in 1798: sailors of the Republic and convicts from the hulks, who built its ships, more than anybody; soldiers in blue; and the Provençaux, the women in their broad black hats over a white cap. */
+export const PROVENCAL = {
+  'toulon sailor': {
+    name: 'Sailor of the Republic', where: [LANE, DOOR, QUAY], share: 24, does: 'dances a step of the farandole', pace: 1.9, beat: 2, plays: [0, 1, 0, 1, 2, 2], mid: 3,
+    ink: { h: ['ink', 0], c: ['red', 2], a: ['hair', 0], f: ['skin', 3], j: ['blue', 1], J: ['blue', 0], v: ['red', 2], s: ['white', 5], t: ['white', 5], T: ['blue', 3], k: ['ink', 0] },
+    up: ['..hhc..', '.hhhhh.', '..aff..', '..fff..', '.jvsvJ.', '.jsvsf.', '.JvsvJ.'],
+    legs: [['..tTt..', '..tTt..', '..k.k..'], ['..tTt..', '.tT.Tt.', '.k...k.'], ['..tTt..', '..tTt..', '..kk...']],
+    act: [['f.hhc..', 'jhhhhh.', 'j.aff..', '..fff..', '..vsvJ.', '..svsJf', '..vsvJ.', '..tTt..', '.tT.Tt.', '.k...k.'], ['..hhc.f', '.hhhhhj', '..aff.j', '..fff..', '.jvsv..', 'fjsvs..', '.jvsv..', '..tTt..', '..tTTk.', '..k....'], ['..hhc..', '.hhhhh.', '..aff..', '..fff..', '.jvsvJ.', 'fjsvsJf', '.JvsvJ.', '..tTt..', '..tTt..', '..k.k..']],
+    rest: [['..hhc..', '.hhhhh.', '..aff..', '..fff..', '.jvsvJ.', '.JsvfJ.', '.tTtTkk']],
+  },
+  'toulon convict': {
+    name: 'Convict from the hulks', where: [QUAY, LANE], share: 14, does: 'eases the iron on his leg', pace: 1.2, beat: 0.8, plays: [0, 0, 1, 1, 0], mid: 3,
+    ink: { h: ['red', 1], H: ['red', 0], f: ['skin', 2], a: ['hair', 0], r: ['red', 1], R: ['red', 0], s: ['canvas', 1], y: ['gold', 1], Y: ['gold', 0], m: ['iron', 2], k: ['wood', 0] },
+    up: ['..hh...', '..hhH..', '..aff..', '..fff..', '.rrsrR.', '.rrsrR.', '.frrrRf'],
+    legs: [['..yyY..', '..y.Y..', '..k.mm.'], ['..yyY..', '.yy.YY.', '.k...mm'], ['..yyY..', '..yYY..', '..kmm..']],
+    act: [['..hh...', '..hhH..', '..aff..', '..fff..', '.rrsrR.', '.rrsrRf', '.frrrR.', '..yyY..', '..y.Y..', '..k.mm.'], ['.......', '..hh...', '..hhH..', '..aff..', '..fff..', '.rrsrR.', '.rrsrrR', '..yyYrf', '..yyYf.', '..k.mm.']],
+    rest: [['..hh...', '..hhH..', '..aff..', '..fff..', '.rrsrR.', '.rfsfR.', '.yyYYmm']],
+  },
+  'toulon soldier': { ...GARRISON['garrison soldier'], name: 'Soldier of the line', share: 14, ink: { ...GARRISON['garrison soldier'].ink, r: ['blue', 1], R: ['blue', 0], b: ['white', 5], g: ['white', 3], w: ['hair', 0] } },
+  'toulon woman': {
+    name: 'Woman of the town', where: [LANE, DOOR], share: 19, does: 'shifts her basket to the other arm', pace: 1.7, beat: 0.6, plays: [0, 0, 0, 1, 1, 1, 1], mid: 3, sheds: 'ob', drop: ['.....o.', 'bb..o..', 'bbbo..o'],
+    ink: { h: ['ink', 1], c: ['white', 5], f: ['skin', 3], w: ['white', 5], b: ['wood', 3], o: ['maquis', 5], j: ['tan', 1], r: ['red', 2], R: ['canvas', 3], k: ['ink', 0] },
+    up: ['...h...', 'hhhhhhh', '..cfc..', '..fff..', '.jwwwj.', '.jjwffo', '..jj.bb'],
+    legs: [['.rRrRr.', '.rRrRr.', '..k.k..'], ['.rRrRr.', 'rrRrRrr', '.k...k.'], ['.rRrRr.', '.rRrRr.', '..kk...']],
+    act: [['...h...', 'hhhhhhh', '..cfc..', '..fff..', '.jwwwj.', 'offwjj.', 'bb.jj..', '.rRrRr.', '.rRrRr.', '..k.k..'], ['...h...', 'hhhhhhh', '..cfc..', '..fff..', '.jwwwj.', '.jjwffo', '..jj.bb', '.rRrRr.', '.rRrRr.', '..k.k..']],
+    rest: [['...h...', 'hhhhhhh', '..cfc..', '..fff..', '.jwwwj.', '.jjwfoo', 'rRrRrbb']],
+  },
+  'toulon fishwife': {
+    name: 'Fishwife', where: [LANE, DOOR, QUAY], share: 9, does: 'cries her fish', pace: 1.8, beat: 1.4, plays: [0, 1, 1, 0], mid: 4, sheds: 'bs', drop: ['..s....', 'bbb.s..', 'bbbb..s'],
+    ink: { b: ['wood', 4], s: ['iron', 4], c: ['white', 5], f: ['skin', 2], w: ['ochre', 5], j: ['blue', 1], r: ['blue', 2], R: ['blue', 0], a: ['white', 5], k: ['skin', 1] },
+    up: ['.sssss.', '.bbbbb.', '..cccf.', '..cffj.', '..fff..', '.jwwwj.', '.fjwjj.'],
+    legs: [['..raaR.', '..raaR.', '..k.k..'], ['..raaR.', '.rraaRR', '.k...k.'], ['..raaR.', '..raaR.', '..kk...']],
+    act: [['.sssss.', '.bbbbb.', '..cccf.', '..cffj.', 'f.fff..', 'jjwwwj.', '..jwjj.', '..raaR.', '..raaR.', '..k.k..'], ['.sssss.', '.bbbbb.', '..cccf.', '..cffj.', '..fff..', '.jwwwj.', '.fjwjj.', '..raaR.', '..raaR.', '..k.k..']],
+    rest: [['..ccc..', '..cff..', '..fff..', '.jwwwj.', '.jfwfjs', 'rraaRbb']],
+  },
+  'toulon citizen': { ...MALTESE['maltese gentleman'], name: 'Citizen', share: 8, ink: { ...MALTESE['maltese gentleman'].ink, g: ['red', 2], w: ['hair', 1], c: ['fern', 2], C: ['fern', 1], v: ['red', 3], b: ['ochre', 4] } },
+  'toulon child': { ...TOWNSFOLK.child, share: 9, ink: { ...TOWNSFOLK.child.ink, h: ['red', 2], f: ['skin', 3], s: ['white', 5], S: ['blue', 1] } },
+  'toulon donkey': { ...TOWNSFOLK.donkey, name: 'Boy and his donkey, laden with lavender', share: 3, ink: { ...TOWNSFOLK.donkey.ink, h: ['wood', 4], f: ['skin', 3], p: ['thyme', 1], P: ['thyme', 0], g: ['maquis', 5] } },
+  'toulon sentry': { ...MALTESE['maltese sentry'], name: 'Grenadier on guard', ink: { ...MALTESE['maltese sentry'].ink, c: ['blue', 1], C: ['blue', 0], r: ['white', 5], g: ['red', 2] } },
+};
+const EVERYBODY = { ...TOWNSFOLK, ...MALTESE, ...GARRISON, ...PROVENCAL };
 /** Who lives in a town, by its `style`. */
-export const peopleOf = (style) => ({ maltese: MALTESE, garrison: GARRISON }[style] ?? TOWNSFOLK);
+export const peopleOf = (style) => ({ maltese: MALTESE, garrison: GARRISON, provencal: PROVENCAL }[style] ?? TOWNSFOLK);
 const isGuard = (kind) => kind.endsWith('sentry');
 Object.assign(KINDS, EVERYBODY); // (so the painter of the folk ashore has them on his sheet)
 

@@ -72,6 +72,8 @@ export const DAY = Object.freeze({
   wheat: ['#a87f33', '#c69c45', '#dcb75c', '#ecce7d', '#f7e3a4'],
   tufa:  ['#6b4c30', '#936c43', '#b78f5c', '#d1ae78', '#e5ca99', '#f4e2ba'],  // honey-coloured stone
   tile:  ['#6a2f22', '#8c4230', '#ab5840', '#c5725a', '#da937a', '#ecb8a0'],  // red roof tiles
+  canal: ['#6f3324', '#96482c', '#b8623a', '#d07f50', '#e29f72', '#f0c19a'],  // the round tiles of Provence, warmer
+  slate: ['#2c3345', '#434d63', '#5d6a82', '#7b89a0', '#a1aec0', '#c6d0dc'],  // slates
   ochre: ['#8a6434', '#b08548', '#cfa561', '#e3c07f', '#f0d7a2', '#faebc8'],  // render on a wall: ochre...
   rosy:  ['#8a5a4c', '#b07c69', '#cf9e88', '#e4bda8', '#f1d6c6', '#faeae0'],  // ...and rose
   silt:  ['#574d3f', '#756a55', '#948870', '#b1a68b', '#cbc2a7', '#e1dac2'],  // a delta's grey mud and sand
