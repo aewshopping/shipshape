@@ -1646,7 +1646,7 @@ export class Land {
   }
 
   /** The painted maps of its islands, those that are ready, each with where it lies. */
-  get maps() { return this.isles.flatMap(({ dx, dy, key }) => { const b = built.get(key); return b ? [{ dx, dy, map: b.map, tiles: b.tiles }] : []; }); }
+  get maps() { return this.isles.flatMap(({ dx, dy, key }) => { const b = built.get(key); return b ? [{ dx, dy, map: b.map }] : []; }); }
 
   /** The lights that burn ashore by night, in the world: `up`, how high each hangs, and `reach`, how far it throws, in units. */
   get lamps() {
