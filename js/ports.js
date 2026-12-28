@@ -25,7 +25,7 @@ const CLEAR = 88;    // units to seaward of its outermost bank that a port is ch
 
 /**
  * The ports. `source` is the plate; `land` the shore, a ring of points with the land inside it; `rock` bare rock standing on it or out of the sea (its middle,
- * half its length and breadth, and the degrees it's turned); `bluffs` ground that stands high (`Bluff`: the points of its edge, each with how high it is there, the low ground on its left hand; `back` in units); `banks` what lies under water, each a ring with its depth (`DRAUGHT`: 0.04 floats
+ * half its length and breadth, and the degrees it's turned); `bluffs` ground that stands high (`Bluff`: the points of its edge, each with how high it is there, the low ground on its left hand; `back` in units), or a mountain (`Mountain`: its `foot`, a ring, and its `crest`); `banks` what lies under water, each a ring with its depth (`DRAUGHT`: 0.04 floats
  * a gunboat, 0.1 a brig, 0.18 anything), the deepest first; `awash` and `skerries` single rocks; `palms` clumps of trees, with how many.
  * `isles` are islands lying in it, each a ring as `land` is; and `shelf` how much steeper than a beach's its bottom falls away. `strip` is how far from the water its ground is worked out and planted, units: past it all's plain, as nobody looks there.
  * `town` is its town (`town.js`, `barbary.js`): its `walls`, `castle` and `mole`, each a ring; the middle of its `mosques`, with their length and breadth in units; the middle of the castle's `yard`; `lanes`, the way its lanes lie; `quay`, the way the mole runs out; its `stairs`, flights of steps up from boats, each with the way it goes down to the water, in degrees; its `quays`, each a ring, and the `seawall` that shuts in the outer one; its main `streets`, broader than the lanes, and its `market` square, with its breadth from the middle in units; its `gates`, with the way each looks out; and the `roads` that lead away from them.
@@ -218,8 +218,10 @@ export const PORTS = {
     bluffs: [
       // Windmill Hill, over the bay's southern end.
       { seed: 57, back: 44, rim: [[1630, 1880, 0], [1631, 1900, 0], [1625, 1911, 2], [1616, 1905, 9], [1606, 1890, 17], [1601, 1862, 18], [1599, 1836, 17], [1594, 1806, 9], [1586, 1780, 0]] },
-      // The Rock: its north face, up from the lines to the corner over the sands, then all down the crest, sheer to the east, nearly to Europa.
-      { seed: 31, back: 110, ridge: true, rim: [[1588, 1790, 0], [1584, 1740, 0], [1578, 1660, 0], [1577, 1560, 0], [1579, 1490, 0], [1587, 1456, 0], [1600, 1449, 12], [1616, 1450, 26], [1632, 1454, 36], [1645, 1462, 42], [1650, 1474, 44], [1645, 1492, 45], [1638, 1522, 46], [1631, 1560, 44], [1630, 1610, 47], [1632, 1660, 48], [1640, 1710, 46], [1645, 1760, 38], [1648, 1800, 30], [1651, 1840, 27], [1647, 1878, 23], [1636, 1904, 12], [1622, 1916, 0], [1602, 1908, 0], [1588, 1872, 0], [1587, 1800, 0]] },
+      // The Rock: one mass, blunt at the north end, its crest over the sheer east side from the lines to the back of Windmill Hill.
+      { seed: 31,
+        foot: [[1590, 1474], [1602, 1458], [1619, 1448], [1643, 1450], [1664, 1464], [1674, 1488], [1669, 1520], [1659, 1552], [1653, 1590], [1653, 1630], [1658, 1670], [1665, 1710], [1668, 1750], [1667, 1788], [1663, 1826], [1656, 1858], [1653, 1890], [1647, 1901], [1640, 1892], [1633, 1856], [1623, 1812], [1610, 1778], [1598, 1740], [1590, 1690], [1587, 1640], [1587, 1590], [1586, 1540], [1587, 1500]],
+        crest: [[1590, 1474, 0], [1603, 1463, 18], [1620, 1455, 36], [1640, 1459, 42], [1656, 1471, 44], [1662, 1490, 43], [1656, 1520, 43], [1645, 1552, 46], [1639, 1590, 48], [1639, 1630, 48], [1644, 1670, 47], [1651, 1710, 44], [1654, 1750, 39], [1654, 1788, 34], [1650, 1822, 32], [1647, 1852, 30], [1646, 1874, 27], [1646, 1890, 18], [1647, 1901, 0]] },
     ],
     town: {
       style: 'garrison',
@@ -349,7 +351,7 @@ export function portRecipe(name, seed, make) {
     land: ring(port.land), isles: (port.isles ?? []).map(ring), shelf: port.shelf ?? 1, banks: port.banks.map(({ deep, at }) => ({ deep, at: ring(at) })),
     outcrops: port.rock.map(([x, y, long, broad, turn]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, rx: long * scale, ry: broad * scale, ...turnOf(bearingOf(port, turn)) }; }),
     clumps: port.palms.map(([x, y, palms], k) => { const [px, py] = placed(port, x, y); return { x: px, y: py, palms: Math.round(palms * [0, 0.4, 1, 1.6, 2.2][make.green]), wide: 9 + palms, seed: seedOf(k) }; }).filter((c) => c.palms),
-    bluffs: (port.bluffs ?? []).map((b) => ({ ...b, rim: b.rim.map(([x, y, h]) => [...placed(port, x, y), h]) })),
+    bluffs: (port.bluffs ?? []).map((b) => ({ ...b, ...Object.fromEntries(['rim', 'foot', 'crest'].filter((k) => b[k]).map((k) => [k, b[k].map(([x, y, h]) => [...placed(port, x, y), h])])) })),
     plinths: port.posts.map(([x, y, turn, fort]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, ...turnOf(bearingOf(port, turn)), ...fort, way: ring(fort.way) }; }),
     town: port.town && layTown(port),
     gullies: [], spits: [], stacks: [],

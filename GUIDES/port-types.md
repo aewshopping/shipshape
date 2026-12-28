@@ -344,7 +344,7 @@ What a port may now have, or do without:
 * **Several walled towns** (`wards`), and a town with no castle, mole or seawall. It must still have `quays`, `streets`, a `market`, `gates`, `roads` and `stairs`.
 * **A style of its own**: `style` in its `town`, a file beside `barbary.js` that answers `townOf` alike (`knights.js`), chosen in `townArt.js`, which the workers go by too; and its people's dress in `townsfolk.js` (`MALTESE`).
 
-* **A mountain** (Gibraltar's Rock): a bluff marked `ridge`, painted by `ridgeArt.js` as one long crest, and shown on the small charts too (`ridges` in `sketch.js`, `HELD.ridge` for what it holds: 11 MB). It takes about 0.6 s of the painting, and nothing but the squares it lies in waits for it (`boxOfRidge`); see `TERRAIN.md`, section 6, for how it's drawn.
+* **A mountain** (Gibraltar's Rock): an entry in `bluffs` with a `foot` and a `crest` in place of a `rim` (`Mountain`), painted by `mountainArt.js`, and shown on the small charts too (`mountains` in `sketch.js`, `HELD.mountain` for what it holds). It takes about a second of the painting, and nothing but the squares it lies in waits for it. Trace its outline whole from the air first, as one shape. It shelters what's behind it from the sea, so `port-check` must be run after moving it: ended where the real one ends, it left Windmill Hill's back open, so it runs on further south.
 * **Moles, jetties and a dockyard** (`isles` for a mole that stands alone, `seawalls`, `sheer`, `dockside`: `js/ports.js` says what each is). Only for the look of it but where they stop shot and hulls, as any quay does. Its cliffs are to face away from the sun, so what's on the other side of it is its slope.
 * **The player holding it in the campaign**: `holds: 'player'` on its place, and no batteries in its `enemy`; `battleAt` gives him its `garrisonOf` when the Armament comes, and it's fought there, not at sea off it. Sailors he's put into a battery are counted his again afterwards (`#reckonUp`, by `c.ship`).
 
@@ -418,9 +418,11 @@ The owner's, and not to be reopened without a reason:
 * **Few townspeople, about the gates and the main ways.** 90 all over was too many.
 * **As much as can be is worked out, not stored**, and no scan of a plate goes in the repository.
 
-* **Gibraltar is a British garrison town**, not a Spanish one, with its batteries where history had them, under the Rock drawn as one great grey ridge. Its first drawing, a quay on an open bay, was turned down: it's to look and feel like a port, with harbour walls, and be known for Gibraltar at sight. The Rock is drawn from how it looks from the air.
+* **Gibraltar is a British garrison town**, not a Spanish one, with its batteries where history had them, under the Rock, one single mountain with the look of the bluffs' cliffs. Its first drawing, a quay on an open bay, was turned down: it's to look and feel like a port, with harbour walls, and be known for Gibraltar at sight. The Rock is drawn from how it looks from the air.
 * **A port takes no longer to paint than the ones before it**, unless there's more to see for it. Gibraltar's first took a third longer than Tripoli's, most of it on the Rock; now they're about even (`Land.cost`).
 
 Ideas that came to nothing: batteries out on the reef and the shoals; a longer reach alone; a town kept as one picture.
 
-Still open: whether the owner passes the Rock as it's now drawn, and Gibraltar's moles.
+* **Gibraltar keeps its later moles.**
+
+Still open: which of the four ways of painting the Rock the owner chooses (`ROCKS` in `mountainArt.js`). Then the other three go, and the choice with them.
