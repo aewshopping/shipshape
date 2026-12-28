@@ -67,7 +67,10 @@ export class Bluff {
     const { x0, y0 } = this, g = (this.#lie ??= this.#survey());
     const u = Math.max(0, Math.min(g.nx - 1.01, (x - x0) / GRID)), t = Math.max(0, Math.min(g.ny - 1.01, (y - y0) / GRID)), i = Math.floor(u), j = Math.floor(t), n = j * g.nx + i, a = u - i, b = t - j;
     const read = (v) => (v[n] * (1 - a) + v[n + 1] * a) * (1 - b) + (v[n + g.nx] * (1 - a) + v[n + g.nx + 1] * a) * b;
-    const d = read(g.ds), crest = read(g.cs);
+    const crest = read(g.cs), four = [g.ds[n], g.ds[n + 1], g.ds[n + g.nx], g.ds[n + g.nx + 1]];
+    // (Off past an end of the edge, what lies far behind it is next to what lies far before it, and there's no high ground between the two.)
+    if (Math.max(...four) - Math.min(...four) > GRID * 4) return { d: -this.back, crest, h: 0 };
+    const d = read(g.ds);
     return { d, crest, h: d < 0 ? 0 : crest * (1 - ease((d - FULL) / (this.back - FULL))) };
   }
 
