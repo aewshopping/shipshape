@@ -245,6 +245,8 @@ export class Approach extends Ground {
       // Some way inside the shallows, or against a hull: the nearest open water from there.
       let best = -1, least = Infinity;
       for (let j = -12; j <= 12; j++) for (let i = -12; i <= 12; i++) { const q = k + j * this.n + i, d = i * i + j * j; if (q >= 0 && q < this.kind.length && this.kind[q] === WET && this.cost[q] < Infinity && d < least) { least = d; best = q; } }
+      // (Or, with a whole neck of land between, the nearest there is on any side of it: she has that to pull round first.)
+      if (best < 0) for (let q = 0; q < this.kind.length; q++) if (this.kind[q] === WET && this.cost[q] < Infinity) { const i = (q % this.n) - (k % this.n), j = Math.floor(q / this.n) - Math.floor(k / this.n), d = i * i + j * j; if (d < least) { least = d; best = q; } }
       if (best < 0) return null;
       k = best;
     }

@@ -18,7 +18,7 @@ import { carryOf, tooSteep } from '../js/bluffs.js';
 import { Approach, walk } from '../js/afoot.js';
 import { DRAUGHT, GUNS, HULLS, MAP, RAISED, TURN_TIME, arcOf } from '../js/config.js';
 import { layField } from '../js/fleet.js';
-import { PORTS, garrisonOf, placed } from '../js/ports.js';
+import { PORTS, garrisonOf, onPlate, placed } from '../js/ports.js';
 import { Ship, inArc } from '../js/ship.js';
 import { designOf, fit, shipOptions } from '../js/shipyard.js';
 
@@ -140,8 +140,8 @@ function wayIn(wet, hot, from, to) {
 }
 
 /** Whether a point lies in the water inside the port (`inner`). */
-function inside({ plan, inner = [] }, wx, wy) {
-  const x = wx / plan.scale + plan.x, y = wy / plan.scale + plan.y;
+function inside(port, wx, wy) {
+  const [x, y] = onPlate(port, wx, wy), { inner = [] } = port;
   return inner.reduce((yes, [ax, ay], k) => { const [bx, by] = inner.at(k - 1); return (ay > y) !== (by > y) && x < ((bx - ax) * (y - ay)) / (by - ay) + ax ? !yes : yes; }, false);
 }
 
@@ -207,7 +207,7 @@ for (const name of ports) {
   // Each must have a way up to it on foot, from water a boat can come to: that's how it's stormed, and how its people get away.
   console.log('  The way up to each, for men landed from boats lying in the road:');
   forts.forEach((f, k) => {
-    const way = new Approach(land, f).by({ x: road[0], y: road[1] }), on = (p) => [p.x / port.plan.scale + port.plan.x, p.y / port.plan.scale + port.plan.y].map(Math.round).join(',');
+    const way = new Approach(land, f).by({ x: road[0], y: road[1] }), on = (p) => onPlate(port, p.x, p.y).map(Math.round).join(',');
     if (!way) { wrong.push(`${f.name} has no way up to it for men landed from boats`); return; }
     console.log(`    ${k + 1}. ${f.name}: ashore at ${on(way)}, and ${Math.round(way.path.reduce((d, p, i, all) => d + (i ? Math.hypot(p.x - all[i - 1].x, p.y - all[i - 1].y) : 0), 0))} units on foot by ${way.path.slice(1).map(on).join('  ')}`);
   });
@@ -231,7 +231,7 @@ for (const name of ports) {
     else if (found.units < CELL) wrong.push(`${who} can come in without passing under any guns`);
     else if (found.turns < LEAST && over < ROAD) wrong.push(`${who} is under fire for only ${turns(found.turns)} on the cheapest way in, and then lies in the road with fewer than ${ROAD} batteries on her: it should be about ${LEAST}`);
   }
-  const seen = ways.deep?.way.filter((_, k, all) => k % 8 === 0 || k === all.length - 1).map((k) => `${Math.round(mid(k % N) / port.plan.scale + port.plan.x)},${Math.round(mid(Math.floor(k / N)) / port.plan.scale + port.plan.y)}${hot[k] ? '!' : ''}`);
+  const seen = ways.deep?.way.filter((_, k, all) => k % 8 === 0 || k === all.length - 1).map((k) => `${onPlate(port, mid(k % N), mid(Math.floor(k / N))).map(Math.round).join(',')}${hot[k] ? '!' : ''}`);
   if (seen) console.log(`  A frigate's cheapest way in, on the plate (! under fire): ${seen.join('  ')}`);
   if (args.includes('--map')) console.log(plan(land, hot, ways.deep?.way, forts, to));
   for (const w of wrong) console.log(`  AMISS: ${w}`);

@@ -16,7 +16,7 @@ import { MAPS } from './atlas.js';
 import { commandFromUV, commandToward, followPath, holdSpeedU, maxTurnFor, pivots, poseAt, samplePath, speedAt, speedWindow, steerFactor, trackPose, windowOn } from './movement.js';
 import { hullGap, hullsApart } from './hitbox.js';
 import { portLand, sounding } from './chart.js';
-import { PORTS, garrisonOf, placed } from './ports.js';
+import { PORTS, bearingOf, garrisonOf, placed } from './ports.js';
 import { clamp, clamp01, lerp, streamOf, wrapAngle } from './util.js';
 
 /**
@@ -653,7 +653,7 @@ function layHarbour({ neutral, ...sides }, chart) {
   const laid = [...attack];
   const lay = (ship, [px, py, degrees]) => {
     const [x, y] = placed(port, px, py);
-    const heading = wrapAngle((degrees * Math.PI) / 180), on = ship.fort ? land.fortAt(x, y)?.seat(ship.plan) ?? 0 : 0; // (a battery's walls along the front of the fort it's part of)
+    const heading = wrapAngle((bearingOf(port, degrees) * Math.PI) / 180), on = ship.fort ? land.fortAt(x, y)?.seat(ship.plan) ?? 0 : 0; // (a battery's walls along the front of the fort it's part of)
     Object.assign(ship, { x: x + on * Math.cos(heading), y: y + on * Math.sin(heading), heading, inLine: false, riding: true, posted: !!ship.fort }); // (a battery's part of the port: its captain can't shift it as he deploys)
   };
   const fits = (s) => clearOf(s, laid) && (s.fort || (afloat(s, land) && land.clearance(s.x, s.y, s.draught) > s.plan.length * 0.6));

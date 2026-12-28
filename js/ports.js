@@ -107,13 +107,84 @@ export const PORTS = {
     inner: [[256, 436], [280, 437], [310, 430], [341, 476], [357, 489], [341, 552], [300, 540], [250, 500]],
     enter: { side: 'north', off: 160, along: 60, width: 420 },
   },
+  // (The plate has the sea at its foot. It was traced upside down, and `turn` then lays true north at the top, by where its forts really stand. The coast past the plate's
+  // east edge is ours, by how it truly runs; and the harbour lies to one side of the map, so that more than half of it is the open sea she must be brought in from.)
+  malta: {
+    name: 'Malta', source: 'Joseph Roux, Recueil des principaux plans des ports et des rades de la Mer Méditerranée, 1764, plate 56, turned upside down',
+    plan: { scale: 1.5, x: 909, y: 284, turn: 36 }, shelf: 2.6,
+    land: [
+      [-100, 272], [-90, 262], [315, 264], [365, 273], [373, 280], [367, 299], [378, 337], [390, 339], [416, 324], [436, 331], [442, 339], [436, 365], [462, 379], [489, 358], [530, 357], [544, 322],
+      [535, 301], [543, 289], [613, 311], [658, 300], [725, 303], [734, 324], [718, 344], [718, 366], [678, 370], [650, 409], [609, 423], [587, 462], [586, 501], [562, 535], [577, 567], [634, 562],
+      [649, 594], [634, 628], [579, 679], [578, 692], [609, 707], [646, 694], [683, 744], [714, 720], [685, 679], [682, 657], [706, 636], [694, 594], [723, 554], [721, 534], [744, 500], [752, 466],
+      [746, 418], [754, 406], [774, 400], [794, 371], [788, 340], [825, 324], [844, 329], [857, 351], [856, 391], [884, 425], [881, 466], [851, 498], [856, 534], [851, 549], [879, 577], [863, 603],
+      [888, 634], [858, 671], [862, 694], [844, 714], [851, 753], [828, 769], [802, 811], [834, 846], [850, 818], [884, 807], [901, 811], [903, 856], [941, 884], [974, 859], [1001, 855], [1017, 842],
+      [1014, 826], [991, 821], [977, 801], [998, 776], [998, 752], [989, 735], [994, 724], [1060, 727], [1088, 718], [1108, 728], [1125, 764], [1149, 776], [1184, 758], [1160, 712], [1148, 706], [1116, 701],
+      [1085, 709], [1060, 698], [988, 700], [968, 690], [958, 667], [973, 654], [978, 629], [1077, 637], [1098, 645], [1129, 634], [1163, 655], [1188, 658], [1212, 643], [1173, 601], [1139, 609], [978, 604],
+      [961, 594], [956, 556], [990, 541], [1102, 540], [1156, 554], [1172, 537], [1168, 518], [1141, 500], [1099, 493], [1055, 502], [1016, 492], [1013, 481], [1030, 446], [1088, 440], [1095, 425], [1053, 398],
+      [1020, 400], [998, 382], [978, 382], [947, 346], [953, 328], [986, 315], [1024, 327], [1038, 343], [1091, 349], [1124, 342], [1171, 359], [1219, 348], [1242, 317], [1291, 337], [1310, 305], [1325, 298],
+      [1344, 305], [1365, 293], [1402, 325], [1469, 319], [1494, 329], [1529, 323], [1554, 335], [1618, 317], [1650, 328], [1690, 323], [1722, 338], [1995, 331], [1999, 1295], [-95, 1299],
+    ],
+    // Fort Manoel's island, in the middle of Marsamxett.
+    isles: [[[617, 504], [626, 510], [664, 496], [688, 495], [691, 463], [684, 450], [657, 449], [644, 459], [620, 462], [615, 473]]],
+    rock: [[600, 311, 12, 5, 0], [655, 306, 13, 5, 0], [558, 300, 14, 6, 10], [1062, 350, 16, 5, 0], [1128, 351, 14, 5, 5], [1180, 362, 13, 5, 0], [1245, 327, 13, 6, 10], [1330, 308, 14, 7, 0], [742, 495, 7, 5, 60], [700, 595, 9, 6, 80], [1036, 455, 9, 6, 90], [995, 735, 9, 6, 80]], // the low ledges of the shore, where it isn't walled
+    banks: [
+      { deep: 0.3, at: [[330, 245], [560, 262], [740, 282], [830, 300], [980, 290], [1250, 290], [1380, 262], [1720, 278], [1720, 420], [900, 380], [330, 420]] }, // a shelf along the coast, that anything floats over
+      { deep: 0.14, at: [[600, 500], [640, 520], [700, 560], [720, 600], [700, 760], [560, 720], [540, 560]] }, // the head of Marsamxett, two fathoms and three
+      { deep: 0.14, at: [[850, 768], [900, 758], [990, 755], [1040, 800], [1030, 880], [780, 880], [790, 780]] }, // and of the harbour
+      { deep: 0.05, at: [[515, 292], [520, 272], [550, 266], [575, 272], [592, 290], [585, 310], [540, 310]] }, // the rocks off St Julian's tower
+      { deep: 0.03, at: [[586, 455], [597, 470], [597, 520], [590, 540], [600, 566], [580, 580], [550, 540], [575, 480]] }, // the strands of it all, where the plate has them dotted
+      { deep: 0.03, at: [[636, 618], [628, 650], [616, 672], [620, 690], [630, 715], [590, 715], [565, 685], [600, 640]] },
+      { deep: 0.03, at: [[686, 712], [706, 704], [720, 715], [715, 740], [685, 755], [668, 738]] },
+      { deep: 0.03, at: [[820, 788], [835, 805], [846, 822], [846, 850], [825, 855], [795, 815]] },
+      { deep: 0.03, at: [[907, 808], [918, 840], [936, 850], [940, 890], [890, 860], [890, 820]] },
+      { deep: 0.03, at: [[952, 890], [955, 850], [985, 838], [1000, 815], [1025, 820], [1025, 860], [960, 880]] },
+      { deep: 0.03, at: [[1033, 396], [1050, 416], [1070, 430], [1085, 442], [1110, 435], [1100, 410], [1060, 392]] },
+      { deep: 0.03, at: [[1142, 500], [1147, 530], [1140, 555], [1170, 565], [1185, 530], [1165, 500]] },
+      { deep: 0.03, at: [[1158, 602], [1180, 622], [1185, 660], [1225, 650], [1210, 620], [1180, 595]] },
+      { deep: 0.03, at: [[1155, 708], [1155, 735], [1118, 746], [1130, 780], [1195, 775], [1190, 740], [1170, 705]] },
+    ],
+    skerries: [[527, 282], [553, 278], [572, 286]],
+    awash: [[390, 261], [540, 283], [562, 283], [640, 306], [612, 306], [1092, 350], [1160, 352], [1285, 329], [1342, 303]],
+    palms: [[640, 345, 4], [600, 350, 5], [660, 350, 3], [560, 420, 5], [520, 520, 5], [1080, 470, 4], [1060, 380, 3], [1150, 420, 5], [1230, 480, 5], [1060, 760, 5], [900, 850, 3], [760, 790, 5], [1240, 720, 5]],
+    garrison: ['Fort St Elmo', 'St Elmo Bastion', 'Ricasoli Point', 'Fort Ricasoli', 'Fort St Angelo', 'Barrakka Battery'].map((name) => ['bastion', name, { extra: 1, crew: 24 }]),
+    posts: [
+      [804, 350, -98, { high: 9, shape: 'point', of: 'tufa', way: [[806, 376], [818, 396]] }],
+      [844, 353, -86, { high: 9, shape: 'point', of: 'tufa', way: [[842, 378], [830, 396]] }],
+      [966, 345, -95, { high: 9, shape: 'point', of: 'tufa', way: [[968, 364], [982, 374], [1000, 384]] }],
+      [1022, 357, -98, { high: 9, shape: 'point', of: 'tufa', way: [[1026, 378], [1040, 392]] }],
+      [968, 566, -165, { high: 9, shape: 'point', of: 'tufa', way: [[988, 574], [1010, 578]] }],
+      [866, 575, 0, { high: 9, shape: 'point', of: 'tufa', way: [[850, 575], [838, 575]] }],
+    ],
+    moorings: [[925, 520, -100], [930, 600, -95], [915, 660, -100], [940, 710, -90], [900, 560, -95], [930, 455, -110], [905, 735, -90], [955, 735, -90]],
+    traders: [[720, 455, -60], [700, 510, -80], [740, 395, -50], [665, 545, -70]],
+    road: [922, 560],
+    inner: [[728, 328], [780, 345], [790, 356], [860, 356], [866, 340], [945, 335], [990, 350], [1060, 365], [1130, 420], [1240, 520], [1240, 900], [780, 900], [780, 480], [700, 760], [540, 720], [540, 480], [600, 380], [690, 335]],
+    enter: { side: 'north', off: 100, along: 260, width: 420 },
+  },
 };
 
 /** The batteries of `map`'s port, a design each with its name: whoever holds it has them all, always. None, if it's no port. */
 export const garrisonOf = (map) => (PORTS[MAPS[map]?.port]?.garrison ?? []).map(([hull, name, changes]) => ({ ...fit(designOf(hull, changes)), name }));
 
 /** A point of a port's plate, in the world's units. */
-export const placed = ({ plan }, x, y) => [(x - plan.x) * plan.scale, (y - plan.y) * plan.scale];
+export function placed({ plan }, x, y) {
+  const dx = (x - plan.x) * plan.scale, dy = (y - plan.y) * plan.scale;
+  if (!plan.turn) return [dx, dy];
+  const { c, s } = turnOf(plan.turn);
+  return [dx * c - dy * s, dx * s + dy * c];
+}
+
+/** A point of the world, in the pixels of a port's plate: `placed` the other way about. */
+export function onPlate({ plan }, x, y) {
+  const { c, s } = turnOf(plan.turn ?? 0);
+  return [(x * c + y * s) / plan.scale + plan.x, (y * c - x * s) / plan.scale + plan.y];
+}
+
+/** A bearing on a port's plate, in degrees, as it lies in the world. */
+export const bearingOf = ({ plan }, degrees) => {
+  const d = degrees + (plan.turn ?? 0);
+  return d > 180 ? d - 360 : d < -180 ? d + 360 : d;
+};
 
 /** A turn of so many degrees, as its cosine and sine, worked out with products alone, so it's the same in every browser. */
 function turnOf(degrees) {
@@ -125,7 +196,7 @@ function turnOf(degrees) {
 
 /** Where its chart begins to the north, if it's the sea that lies there: a little beyond the furthest of its banks, on a whole square of the painter's. */
 function seaward(port) {
-  const [, top] = placed(port, 0, Math.min(...port.banks.flatMap(({ at }) => at.map(([, y]) => y))));
+  const top = Math.min(...port.banks.flatMap(({ at }) => at.map(([x, y]) => placed(port, x, y)[1])));
   return { minY: port.enter.side === 'north' ? Math.max(-FRAME, Math.floor((top - CLEAR) / 8) * 8) : -FRAME };
 }
 
@@ -138,12 +209,12 @@ export function portRecipe(name, seed, make) {
   const { look, stone, soil } = CLIMES[make.clime], seedOf = (k) => 1 + Math.floor(hash(seed, k, 71) * 90000);
   return {
     code: seed, make, coast: true, port: name, look, stone, soil, grown: make.green, scrub: [0, 0.4, 1, 2.2, 4][make.green],
-    land: ring(port.land), banks: port.banks.map(({ deep, at }) => ({ deep, at: ring(at) })),
-    outcrops: port.rock.map(([x, y, long, broad, turn]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, rx: long * scale, ry: broad * scale, ...turnOf(turn) }; }),
+    land: ring(port.land), isles: (port.isles ?? []).map(ring), shelf: port.shelf ?? 1, banks: port.banks.map(({ deep, at }) => ({ deep, at: ring(at) })),
+    outcrops: port.rock.map(([x, y, long, broad, turn]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, rx: long * scale, ry: broad * scale, ...turnOf(bearingOf(port, turn)) }; }),
     clumps: port.palms.map(([x, y, palms], k) => { const [px, py] = placed(port, x, y); return { x: px, y: py, palms: Math.round(palms * [0, 0.4, 1, 1.6, 2.2][make.green]), wide: 9 + palms, seed: seedOf(k) }; }).filter((c) => c.palms),
     bluffs: (port.bluffs ?? []).map((b) => ({ ...b, rim: b.rim.map(([x, y, h]) => [...placed(port, x, y), h]) })),
-    plinths: port.posts.map(([x, y, turn, fort]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, ...turnOf(turn), ...fort, way: ring(fort.way) }; }),
-    town: port.town && { ...port.town, ...Object.fromEntries(['walls', 'castle', 'mole', 'seawall'].map((k) => [k, ring(port.town[k])])), quays: port.town.quays.map(ring), stairs: port.town.stairs.map(([x, y, t]) => { const [a, b] = placed(port, x, y); return { x: a, y: b, ...turnOf(t) }; }), yard: placed(port, ...port.town.yard), roads: port.town.roads.map(ring), streets: port.town.streets.map(ring), market: [...placed(port, ...port.town.market), port.town.market[2]], gates: port.town.gates.map(([x, y, way]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, ...turnOf(way) }; }), mosques: port.town.mosques.map(([x, y, w, h]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, w, h }; }) },
+    plinths: port.posts.map(([x, y, turn, fort]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, ...turnOf(bearingOf(port, turn)), ...fort, way: ring(fort.way) }; }),
+    town: port.town && { ...port.town, ...Object.fromEntries(['walls', 'castle', 'mole', 'seawall'].map((k) => [k, ring(port.town[k])])), quays: port.town.quays.map(ring), stairs: port.town.stairs.map(([x, y, t]) => { const [a, b] = placed(port, x, y); return { x: a, y: b, ...turnOf(bearingOf(port, t)) }; }), yard: placed(port, ...port.town.yard), roads: port.town.roads.map(ring), streets: port.town.streets.map(ring), market: [...placed(port, ...port.town.market), port.town.market[2]], gates: port.town.gates.map(([x, y, way]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, ...turnOf(bearingOf(port, way)) }; }), mosques: port.town.mosques.map(([x, y, w, h]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, w, h }; }) },
     gullies: [], spits: [], stacks: [],
     // (The noise that shapes the shore itself is always the same.)
     dunes: 4177, rough: 612, coral: 9341, awash: { seed: 77, coral: 0.72 }, paint: { wet: seedOf(90), ripples: seedOf(91), scrub: seedOf(92) },
@@ -189,7 +260,11 @@ export class PortLie {
 
   /** How far inland of the waterline each square of it lies (below 0, out to sea). */
   get far() {
-    return (this.#far ??= within(this.recipe.land, Infinity, FRAME));
+    if (this.#far) return this.#far;
+    const { land, isles } = this.recipe, far = within(land, Infinity, FRAME);
+    // (An island in it is land as the shore is: whichever a point is the further within, or the nearer to.)
+    for (const isle of isles) { const F = within(isle, Infinity, FRAME); for (let j = 0, k = 0; j < far.ny; j++) for (let i = 0; i < far.nx; i++, k++) far.v[k] = Math.max(far.v[k], F.at(far.x0 + i * FELT, far.y0 + j * FELT)); }
+    return (this.#far = far);
   }
 
   /** Its banks, each with how far within it a point lies. */
@@ -198,9 +273,9 @@ export class PortLie {
   }
 
   height(x, y) {
-    const { rough, dunes } = this.recipe, off = this.far.at(x, y);
+    const { rough, dunes, shelf } = this.recipe, off = this.far.at(x, y);
     const wander = Math.abs(off) < 120 || off < 0 ? ROUGH.amp * 2 * (fbm(x / ROUGH.scale, y / ROUGH.scale, rough, 3) - 0.5) : 0;
-    let h = off > -90 ? profile(off + wander) : DEEP;
+    let h = off > -90 ? profile(off + wander < 0 ? (off + wander) * shelf : off + wander) : DEEP;
     if (h < 0) for (const { deep, in: b } of this.banks) {
       if (x < b.x0 || y < b.y0 || x > b.x1 || y > b.y1) continue;
       const d = b.at(x, y) + wander, floor = -deep + 0.05 * deep * (fbm(x / 30, y / 30, rough + 5, 2) - 0.5);
