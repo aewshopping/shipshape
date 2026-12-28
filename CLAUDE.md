@@ -667,6 +667,7 @@ code is expected to match it.
   * Its shape is its plan's to tell (`covers`, `wallAt`, `embrasureAt`, `entry`, `levelOf`, `viaLadder`...), never `FORT`'s x and y.
   * A bastion's two walls are its `port` and `starboard` batteries, each `plan.splay` off its bow, not abeam: pass the plan to `facingOf`, `arcOf` and `nearestOf`, and use `sideNormal`, never ±90°. A straight one is `bowOnly`.
   * A shot its walls stop is `walled` and hurts nobody; `board.letsIn` is the share that would get in, for the AI. Its own shot sets out from within the wall and is stopped by it likewise (`#intoOwnWall`: a `hit` with `by` the battery itself), and its embrasures are cut to `FORT.arcHalf`, so it can be fired on wherever it can fire.
+  * Guns fired on one are each laid on a gun of its that still stands (`Combat.#chooseGun`, `mark`), never on the walls at large; `#chooseAim` is for ships, and for one with no guns left.
   * Heated shot (`AMMO.hot`) and cold are both round: use `isRound` and `servesFor`, never `ammo === 'round'`.
   * Its people may be sent only to another battery they can walk to (`maySendTo`, `walk` in `afoot.js`; mode `foot`), but a man who came off a ship (`c.ship`, kept by `#signOn`) may always go back to her, and to no other. One taken is held or spiked, never sailed.
   * It needs nobody (the owner's): `minCrewOf` is 0, it never strikes for want of hands, and emptied it's its side's till an enemy is `entered`, but keeps nobody in the fight (`#inTheFight`).

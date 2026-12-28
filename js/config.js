@@ -399,6 +399,7 @@ export const FORT = Object.freeze({
   // both ways as fast as the gun trains (`arcHalf`): so a gun fires clear of the wall right across its arc, and whatever
   // it can fire on can fire back in at it. (With the guns `pitch` apart they all but meet at the outer face.)
   embrasure: Object.freeze({ neck: 0.55, at: 6.4 }),
+  laid: 0.4,            // units behind the neck of its embrasure, on its barrel, that a gun of a battery's is aimed at
   // But a medium ball from close aboard smashes clean through a wall this often (a heavier one, or a nearer, the
   // oftener; grape and musket balls never).
   through: Object.freeze({ stone: 0, wood: 0.3 }),

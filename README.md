@@ -318,7 +318,9 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   which of your batteries bear on her; tap her again to put them away. The settings can show every ship's and battery's arcs at once, or none.
 * **Aim.** Each gun captain picks a spot along the enemy's hull the other guns haven't just hit, so a broadside is
   spread along her length (chain shot goes for a standing mast instead). He leads a moving target by her present
-  course and speed, so a turn or change of speed can still make him miss.
+  course and speed, so a turn or change of speed can still make him miss. Against a battery he aims at one of its guns
+  still standing, through the gap it fires by if he can see in: close to (within about 50 units) that soon silences it, but from
+  further off the shot scatters and most of it strikes the wall.
 * **Hold steady.** Firing in a hard turn scatters the shot, and shot spreads more at long range. Close shot hits
   lower, smashes further across the deck and kills more men. Balls fall into the sea just past maximum range.
 * **Ammunition.** Each side has its own shot button, port on the left (**A**), starboard on the right (**D**) (on a
