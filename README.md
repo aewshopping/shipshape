@@ -53,7 +53,8 @@ Controls work with touch, mouse or pen.
   colour), at any heading. On the Shoals map there's nearly always a shoal between the zones, and there may be some in
   them, where no ship can be placed that would lie aground. Neither side sees where the other has placed his until the
   battle begins: against the computer, it deploys before you do; two players each deploy behind the handover screen.
-  At a port the side attacking comes in from the sea, from a zone the whole length of one side of the map; the defenders' ships may
+  At a port the side attacking comes in from the sea, from a zone the whole length of one side of the map and reaching in to a little
+  way (100 units) outside the range of the furthest battery; the defenders' ships may
   lie anywhere else, and their batteries, which stay at their posts, are shown to both.
   With more than one ship a side, they start in line ahead. A fleet formed while deploying falls into line astern of
   its flagship at once, the whole line moved to fit in your zone if it must, all at one speed.

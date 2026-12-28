@@ -32,8 +32,8 @@ const CLEAR = 88;    // units to seaward of its outermost bank that a port is ch
  * One of several towns together has `wards` instead of `walls` (`knights.js`, Malta's `style`): each its own `walls`, the way its `lanes` lie, in degrees, the `axis` its blocks are laid out from, where its main streets cross, and what `great` building or square fills any of them (counted along the lanes and across, 0 the first beyond the axis, -1 the first before it; `old` if its cross lanes don't meet). It needn't have a castle, a mole or a seawall.
  * `posts` are where its batteries stand and the way they face, in degrees clockwise from east, and the fort each is the front of (`Plinth`, bluffs.js: how `high` it's built up, its `shape`, the ramp of its stone (`of`) if it isn't
  * the honey-coloured sort, and the `way` out of it, that its people run by); `moorings` where its ships ride at
- * anchor and `traders` where any neutrals do; `road` the middle of the anchorage, which its batteries are there to keep an attacker from, and `inner` the water inside the port, a ring, that none comes to but past their guns (only `lab/port-check.mjs` asks for either); `left` any draught with a way in under no guns, left so on purpose (that check lets it pass); and `enter` the side of the map an attacker comes in by, with how far in from it his zone begins (`off`), how far along
- * it the zone's middle lies, and its length, units.
+ * anchor and `traders` where any neutrals do; `road` the middle of the anchorage, which its batteries are there to keep an attacker from, and `inner` the water inside the port, a ring, that none comes to but past their guns (only `lab/port-check.mjs` asks for either); `left` any draught with a way in under no guns, left so on purpose (that check lets it pass); and `enter` the side of the map an attacker comes in by, with how far along it the middle of where his ships are
+ * laid to begin with lies, and its length, units (how far in his zone comes, the reach of its batteries settles: `layHarbour`).
  */
 export const PORTS = {
   tripoli: {
@@ -107,7 +107,7 @@ export const PORTS = {
     traders: [[384, 590, 80], [560, 590, 20], [600, 560, 200], [470, 600, 100]],
     road: [400, 500],
     inner: [[256, 436], [280, 437], [310, 430], [341, 476], [357, 489], [341, 552], [300, 540], [250, 500]],
-    enter: { side: 'north', off: 160, along: 60, width: 420 },
+    enter: { side: 'north', along: 360, width: 420 },
   },
   // (The plate has the sea at its foot. It was traced upside down, and `turn` then lays true north at the top, by where its forts really stand. The coast past the plate's
   // east edge is ours, by how it truly runs; and the harbour lies to one side of the map, so that more than half of it is the open sea she must be brought in from.)
@@ -185,7 +185,7 @@ export const PORTS = {
     traders: [[720, 455, -60], [700, 510, -80], [740, 395, -50], [665, 545, -70]],
     road: [922, 560],
     inner: [[728, 328], [780, 345], [790, 356], [860, 356], [866, 340], [945, 335], [990, 350], [1060, 365], [1130, 420], [1240, 520], [1240, 900], [780, 900], [780, 480], [700, 760], [540, 720], [540, 480], [600, 380], [690, 335]],
-    enter: { side: 'north', off: 100, along: 260, width: 420 },
+    enter: { side: 'north', along: 260, width: 420 },
   },
 };
 
