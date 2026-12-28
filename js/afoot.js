@@ -15,6 +15,7 @@ const STEP = 1.6;      // ...and the most he'll step up or down at once: not on 
 const FOOT = 3.5;      // units from the end of one over which it comes down to the ground
 const GATE = 6;        // units about the middle of a gate that are open: through it, and the trodden ground before it and behind
 const KERB = 1.2;      // how far in from the back edge of a fort that's built up its kerb is
+const SHEER = 3.6;     // units from a wall that rises sheer from the water, with no foot to it, that are up against it all the same: enough that no square slips between
 const LANDING = 3;     // seconds it's worth to a boat not to have to land her men and begin over again: it's why she looks no further than she must
 const ROUND = 240;     // units of ground beyond the outermost of a land's batteries that a way between two of them may take
 const NONE = 0, WET = 1, LAND = 2, EDGE = 3, UNSEEN = 4; // where nobody and nothing goes; water for a boat; ground; and the water's edge, waded from a boat to the ground, or a flight of steps; and ground nobody's looked at yet
@@ -71,7 +72,7 @@ export function footing(survey, x, y) {
 }
 
 /** Whether a point is on something built, or up against it: a wall's foot in the sea is no place to wade. */
-const built = (survey, x, y) => survey.works.some((w) => w.under(x, y) > 0) || (survey.town?.under(x, y) ?? -1) > 0;
+const built = (survey, x, y) => survey.works.some((w) => w.under(x, y) > (w.recipe.sheer ? -SHEER : 0)) || (survey.town?.under(x, y) ?? -99) > (survey.town?.plan.sheer ? -SHEER : 0);
 
 /** Whether a point is by the foot of a flight of steps up a quay or a mole: the only way up one from a boat. */
 const stairs = (survey, x, y) => !!survey.town?.plan.stairs.some((s) => { const { out, along } = byStairs(s, x, y); return Math.abs(along) < STAIRS.half && out > -STAIRS.deep && out < HOP; });
@@ -208,7 +209,7 @@ export class Approach extends Ground {
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const x = this.x0 + i * CELL, y = this.y0 + j * CELL, k = j * n + i, h = footing(survey, x - land.dx, y - land.dy);
       if (h != null) { kind[k] = LAND; high[k] = h; }
-      else if (land.clearance(x, y) > TERRAIN.boatRoom) kind[k] = WET;
+      else if (land.clearance(x, y) > TERRAIN.boatRoom && (!built(survey, x - land.dx, y - land.dy) || stairs(survey, x - land.dx, y - land.dy))) kind[k] = WET;
       else if ((land.height(x, y) <= 0 && !built(survey, x - land.dx, y - land.dy)) || stairs(survey, x - land.dx, y - land.dy)) kind[k] = EDGE;
     }
     this.door = this.shut(fort);

@@ -5,6 +5,7 @@
 import { LANTERN, OUT, ball, cypress, foot, joint, none, offLine, speck, wallTop } from './barbary.js';
 import { eight, rampart } from './knights.js';
 import { ART_UNIT as U, hash } from './pixels.js';
+import { GOODS } from './quayArt.js';
 import { STAIRS, byDockside, byStairs, wallRing } from './town.js';
 import { boxOf, inBox, inRing } from './util.js';
 
@@ -72,23 +73,9 @@ function market(u, v, hu, hv, x, y) {
 }
 // ---------------------------------------------------------------- what stands along the harbour (`dockside`), `u` along it and `v` across, `d` within its edge
 const HEAD = 1.7; // how high the quays lie
+const BERTH = 15; // units from one bollard to the next
 /** A storehouse on a mole: blind stone walls with doors to the quay, under a red tiled roof. */
 const shed = (u, v, d, x, y) => pitched(Math.abs(v), 3.2, d, HEAD + 3.4, 'store', 'doors', x, y);
-/** A treadwheel crane: a timber house on a round stone foot, its jib reaching out over the water (`u`) with the fall hanging from the end of it. */
-function crane(u, v) {
-  const r = Math.hypot(u, v), a = Math.abs(v);
-  if (u > 0.6 && u < 7.4 && a < 0.3) return { h: HEAD + 4 + u * 0.55, m: 'timber', tone: 4 };
-  if (u > 7 && u < 7.6 && a < 0.6) return { h: HEAD + 7.4, m: 'timber', tone: 1 };
-  if (Math.max(Math.abs(u), a) < 1.5) return { h: HEAD + 4.6 - Math.abs(v) * 0.7, m: 'roof', tone: v < 0 ? 3 : 2, slope: true };
-  return r < 2.3 ? { h: HEAD + 0.5, m: 'slab', tone: 5 } : null;
-}
-/** A harbour light at a mole's end: a round white tower with a gallery about it, and the lantern over that. */
-function light(u, v) {
-  const r = Math.hypot(u, v);
-  if (r < 0.75) return { h: HEAD + 9.4 - r * 0.8, m: 'house', r: r < 0.4 ? 'gold' : 'iron', tone: r < 0.4 ? 3 : 1 };
-  if (r < 1.5) return { h: HEAD + 7, m: 'house', r: 'white', tone: r > 1.2 ? 5 : 3 };
-  return r < 2.5 ? { h: HEAD + 0.6, m: 'slab', tone: 5 } : null;
-}
 /** A ship on the stocks, her stern to the water (below 0): her keel and frames all set up, planked as far as the turn of the bilge, shores along either side of her and the ways running down before her. */
 function stocks(u, v, long) {
   const f = u / long + 0.5, a = Math.abs(v), half = 4.3 * Math.min(1, 0.72 + f * 1.6) * Math.sqrt(Math.max(0, 1 - Math.max(0, (f - 0.55) / 0.45) ** 2.2));
@@ -102,9 +89,6 @@ function stocks(u, v, long) {
   }
   return a < half + 1.5 && ((u % 3) + 3) % 3 < 0.45 ? { h: HEAD + 3.6 * (1 - (a - half) / 1.6), m: 'timber', tone: 3 } : null;
 }
-/** Baulks of timber stacked to season. */
-const stack = (u, v, d) => (d < 0 ? null : { h: HEAD + 1.5 + (Math.abs(v) < 1.2 ? 0.7 : 0), m: 'timber', tone: ((v % 0.72) + 0.72) % 0.72 < 0.2 ? 1 : 3 + (Math.floor(v / 0.72) % 2 ? 0.6 : 0) });
-
 const GREAT = { church, convent, barracks, stores, market };
 
 /** The Moors' castle, `d` within its outer walls and `along` them: battlements about a bare yard, and at the head of it the great square keep (`u`, `v` from the middle of that), its old tapia walls patched and pitted by two sieges' shot. */
@@ -144,30 +128,20 @@ export function townOf(plan) {
   const QUAYS = plan.quays.map((ring) => ({ ring, box: boxOf(ring) })), KEEP = plan.castle ? { ring: plan.castle, box: boxOf(plan.castle, 2) } : null;
   const [keepX, keepY] = plan.castle ? [KEEP.box.x1 - 11, KEEP.box.y0 + 13] : [0, 0];
 
-  const CLEAR = [...[...GATES, ...plan.stairs].map((s) => [s.x, s.y]), ...plan.roads.map(([at]) => at)]; // (where people come and go)
+  const BUILT = DOCKS.filter((s) => s.what === 'shed' || s.what === 'ship'); // (the cranes and lights are drawn by hand, with the goods)
+  /** What stands on its quays and moles at a point. */
   const onQuay = (x, y) => {
     for (const { ring, box: near } of MOLES) if (inBox(near, x, y)) { const { d, along } = inRing(ring, x, y); if (d > 0) return rampart(HEAD + 3.6, d, along); }
-    let clear = true; // (no goods lie against anything that stands there)
-    for (const s of DOCKS) {
+    for (const s of BUILT) {
       if (!inBox(s.box, x, y)) continue;
-      const { u, v, in: d } = byDockside(s, x, y), at = s.what === 'shed' ? shed(u, v, d, x, y) : s.what === 'crane' ? crane(u, v) : s.what === 'light' ? light(u, v) : s.what === 'ship' ? stocks(u, v, s.long) : stack(u, v, d);
+      const { u, v, in: d } = byDockside(s, x, y), at = s.what === 'shed' ? shed(u, v, d, x, y) : stocks(u, v, s.long);
       if (at) return at;
-      if (d > -4) clear = false;
     }
     let q = OUT;
     for (const { ring, box: near } of QUAYS) if (inBox(near, x, y)) { const o = inRing(ring, x, y); if (o.d > q.d) q = o; }
-    const { d, along } = q;
+    const { d } = q;
     if (d <= 0) return none;
     if (d < 1.2) return { h: 1.9, m: 'quay', tone: 5 };
-    if (d > 1.5 && d < 2.4 && ((along % 13) + 13) % 13 < 0.9) return { h: 2.8, m: 'timber', tone: 1 };
-    // Casks, shot in piles and spare spars, here and there along it, out of the way of the gates and the steps.
-    const n = Math.floor(along / 9.6), a = along - (n + 0.5) * 9.6, w = hash(n, 5, 64);
-    if (clear && d > 2.8 && d < 6 && !CLEAR.some(([a, b]) => Math.hypot(x - a, y - b) < 13)) {
-      const i = Math.floor(a / 2.4), o = Math.hypot(a - (i + 0.5) * 2.4, d - 4.3);
-      if (w < 0.16 && Math.abs(a) < 3.6 && o < 1.1) return { h: 3.4, m: 'timber', tone: o < 0.7 ? 4 : 2 };
-      if (w > 0.16 && w < 0.26) { const s = Math.max(Math.abs(a) - 0.7, Math.abs(d - 4.3)); if (s < 1.2) return { h: 1.9 + (1.2 - s) * 1.1, m: 'shot', tone: Math.floor(along / 0.55) % 2 ? 1 : 2, slope: true }; }
-      if (w > 0.26 && w < 0.38 && Math.abs(a) < 4.2 && d > 3.2 && d < 5.4 && (d - 3.2) % 0.75 < 0.55) return { h: 2.3, m: 'timber', tone: 3 };
-    }
     return { h: 1.7, m: 'quay', tone: joint(x + 900, y + 900, 3.4, 2.2) ? 2 : 3 };
   };
 
@@ -223,7 +197,7 @@ export function townOf(plan) {
   // The water, beach and country about it with nothing of it anywhere near, marked once, a square of `SQ_OPEN` units at a time, as `barbary.js` does: all but a little of the picture lies there.
   const about = boxOf([...plan.wards.flatMap((w) => w.walls), ...plan.quays.flat(), ...(plan.castle ?? [])], STRAYS + 2), across = Math.ceil((about.x1 - about.x0) / SQ_OPEN);
   const square = (at, by) => at.map(({ x, y }) => [[[x - by, y - by], [x + by, y - by], [x + by, y + by], [x - by, y + by]], 0]);
-  const RINGS = [...plan.wards.map((w) => [w.walls, w.plain ? 2 : STRAYS]), ...(KEEP ? [[KEEP.ring, 2]] : []), ...plan.quays.map((q) => [q, 0.1]), ...square(DOCKS.filter((s) => s.what === 'crane'), 8), ...square(plan.stairs, 6), ...square(GATES, 8)];
+  const RINGS = [...plan.wards.map((w) => [w.walls, w.plain ? 2 : STRAYS]), ...(KEEP ? [[KEEP.ring, 2]] : []), ...plan.quays.map((q) => [q, 0.1]), ...square(plan.stairs, 6), ...square(GATES, 8)];
   const middleOf = (k) => [about.x0 + ((k % across) + 0.5) * SQ_OPEN, about.y0 + (Math.floor(k / across) + 0.5) * SQ_OPEN];
   const OPEN = Uint8Array.from({ length: across * Math.ceil((about.y1 - about.y0) / SQ_OPEN) }, (_, k) => { const [x, y] = middleOf(k); return RINGS.every(([ring, strays]) => inRing(ring, x, y).d < -(strays + SQ_OPEN * 0.71)) ? 1 : 0; });
   // And which of them lie wholly among a ward's houses, clear of its walls, gates and steps: its number and one, or 0. There nothing has to be asked but what the blocks hold.
@@ -274,10 +248,18 @@ export function townOf(plan) {
       if (n < 0.2 && standing(x, y).m === 'beds') put(x, y, 0.5, 7, 3, spires[Math.floor(n * 97) % 3]);
     }
     for (const { x, y } of posts) put(x, y, 0, 1.4, 1, LANTERN);
+    // And all that stands about on the quays.
+    const set = (what, x, y) => all.push({ ...GOODS[what], i: Math.round((x - X0) * U), j: Math.round((y - Y0) * U), up: Math.round(HEAD * ISO * U), h: HEAD });
+    for (const s of DOCKS) if (GOODS[s.what]) set(s.what === 'crane' && s.c > 0 ? 'craneRight' : s.what, s.x, s.y);
+    for (const { what, x, y } of plan.goods ?? []) set(what, x, y);
+    for (const line of plan.bollards ?? []) for (let k = 0; k < line.length - 1; k++) {
+      const [ax, ay] = line[k], ex = line[k + 1][0] - ax, ey = line[k + 1][1] - ay, long = Math.sqrt(ex * ex + ey * ey), n = Math.max(1, Math.round(long / BERTH));
+      for (let m = 0; m <= n; m++) if (m || !k) set('bollard', ax + (ex * m) / n, ay + (ey * m) / n);
+    }
     return all.sort((p, q) => p.j - q.j);
   };
   // By night a lantern burns either side of each gate, in the market, before the church, the Convent and each of the barracks, and at the head of the steps where the boats come.
   const LIT = { market: [3, 3], church: [-9, 8.8], convent: [11, 4.4], barracks: [4, 0] };
-  const lamps = [...posts.map((p) => ({ ...p, up: 4.4, reach: 9 })), ...WARDS.flatMap((w) => [...w.great.flatMap((g) => (LIT[g.what] ? [{ ...inWorld(w, g.u + LIT[g.what][0], g.v + LIT[g.what][1]), up: 3.4, reach: 12 }] : [])), ...(w.barracks ? [{ ...inWorld(w, 0, 2), up: 3.4, reach: 14 }] : [])]), ...plan.stairs.map((s) => ({ x: s.x - s.c * 6, y: s.y - s.s * 6, up: 3.4, reach: 12 })), ...DOCKS.filter((s) => s.what === 'light').map((s) => ({ x: s.x, y: s.y, up: HEAD + 9, reach: 26 }))];
+  const lamps = [...posts.map((p) => ({ ...p, up: 4.4, reach: 9 })), ...WARDS.flatMap((w) => [...w.great.flatMap((g) => (LIT[g.what] ? [{ ...inWorld(w, g.u + LIT[g.what][0], g.v + LIT[g.what][1]), up: 3.4, reach: 12 }] : [])), ...(w.barracks ? [{ ...inWorld(w, 0, 2), up: 3.4, reach: 14 }] : [])]), ...plan.stairs.map((s) => ({ x: s.x - s.c * 6, y: s.y - s.s * 6, up: 3.4, reach: 12 })), ...DOCKS.filter((s) => s.what === 'light').map((s) => ({ x: s.x, y: s.y, up: HEAD + 19, reach: 26 }))];
   return { standing, open, planted, style: STYLE, lamps, keeps: () => false, box: about };
 }

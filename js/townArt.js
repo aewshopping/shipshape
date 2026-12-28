@@ -63,9 +63,17 @@ const ROUND = new Set(['dome', 'tiles', 'shed', 'sacks', 'leaves', 'rock', 'hedg
 const BARE = { h: 0, m: null };
 /** Whether a point is a fort's, or right by its foot, where the town keeps off, all but the castle's own walls (`keeps`), and the quay its ramp comes down to. */
 const kept = (clear, keeps, x, y) => clear.some((p) => (p.causeway ? p.under(x, y) > -0.8 : p.rise(x, y) || p.skirts(x, y))) && !keeps(x, y);
-/** The same where a harbour is built quays all round (`sheer`): the paving runs right in among the boulders, but nobody leaves goods against them. */
+/** The same where a harbour is built quays all round (`sheer`): the paving runs right up to the foot of a fort, and so does any wall that runs into it, but nobody leaves goods against it. */
+const FORT_CAST = 3.4; // units the shadow of a fort's walls reaches across the paving they stand on
 const SLAB = { h: 1.7, m: 'quay', tone: 3 };
-const paved = (clear, p, x, y) => clear.some((f) => f.under(x, y) > 0.7) ? BARE : p.m === 'quay' && p.h < 2 ? p : SLAB;
+const paved = (clear, p, x, y) => {
+  if (clear.some((f) => f.under(x, y) > 0.7)) return BARE;
+  if (p.m === 'wall') return p;
+  const q = p.m === 'quay' && p.h < 2 ? p : SLAB;
+  // (A fort's walls throw their shadow on it. They're no part of the town's own picture, so they're asked here.)
+  for (let t = 0.4; t < FORT_CAST; t += 0.5) if (clear.some((f) => f.holds(x + SX * t, y + SY * t))) return { ...q, dim: true };
+  return q;
+};
 
 /** How far each step toward the sun takes a shadow across the picture, and up it. */
 const SUNWARD = Array.from({ length: UP }, (_, t) => [Math.round(SX * t), Math.round(SY * t)]);
@@ -94,7 +102,7 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
     return c;
   };
   /** A tree's leaves, hiding what's behind and shading what's under. */
-  const under = (i, j) => trees.some((t) => Math.abs(t.i - i) < 9 && j < t.j + 3 && j > t.j - 34);
+  const under = (i, j) => trees.some((t) => Math.abs(t.i - i) < (t.wide ? t.wide + 3 : 9) && j < t.j + 3 && j > t.j - (t.wide ? t.high + 4 : 34));
 
   /** What the ground is to walk on at a pixel of the picture: nothing (0) where something hides it, or there's no room to stand. */
   function footing(i, j, row) {
@@ -158,7 +166,7 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
         // What's round is lit by how it leans to the sun; the flat keeps the tone it was given, but for grit underfoot.
         if (round) tone += sunOn(i, j) * (p.slope ? 1.6 : 2.6);
         else if (p.m === 'lane' || p.m === 'soil') tone += hash(i, j, 8) > 0.95 ? -1 : 0;
-        const dim = j - up < b && shaded(i, j, p.h);
+        const dim = j - up < b && (p.dim || shaded(i, j, p.h));
         put(i, j - up, ramp, tone, dim);
         // Its face to the south, down to whatever stands before it: the paler the more it looks to the west, and darkest at its foot.
         const low = Math.round(after.high[i] * ISO * U), tall = up - low;
@@ -226,8 +234,8 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
         const p = at(x, y);
         if (p.m) { r.at[i] = p; r.high[i] = p.h; r.full[Math.floor(i / BIT)] = 1; }
       }
-      r.cast = r.high.slice(); // (and the trees as they shade the ground: a head on a stem)
-      for (const t of trees) if (Math.abs(t.j - j) <= t.r) { const w = Math.round(Math.sqrt(t.r * t.r - (t.j - j) ** 2)); for (let i = Math.max(0, t.i - w); i <= Math.min(W - 1, t.i + w); i++) r.cast[i] = Math.max(r.cast[i], t.h + t.tall); }
+      r.cast = r.high.slice(); // (and the trees as they shade the ground: a head on a stem; and the goods on the quays, `wide`, square to the ground)
+      for (const t of trees) if (t.wide ? j <= t.j && j > t.j - t.deep : Math.abs(t.j - j) <= t.r) { const w = t.wide ? 0 : Math.round(Math.sqrt(t.r * t.r - (t.j - j) ** 2)), [from, to] = t.wide ? [t.from, t.to] : [-w, w]; for (let i = Math.max(0, t.i + from); i <= Math.min(W - 1, t.i + to); i++) r.cast[i] = Math.max(r.cast[i], t.h + t.tall); }
       for (let i = 0; i < W; i++) { const k = Math.floor(i / BIT); if (r.cast[i] > r.tall[k]) r.tall[k] = r.cast[i]; }
       rows.set(j, r);
     }

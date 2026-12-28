@@ -129,19 +129,21 @@ road, and then lies in it. A gunboat used to be able to reach it untouched over 
 Another covers 58% or more of the water about each, and a frigate is under fire for 3.5 turns by the quickest way to the road, where two bear on her. Fort Tigné isn't there: it was built in 1793, and nobody could walk from it to any other. So Marsamxett, the western harbour, has only
 St Elmo's guns at its mouth and none within.
 
-**Gibraltar has eight**, six guns and 24 hands each, in stone, at the owner's asking where the real ones stood in the siege (Faden's plan of 1783). They're one long chain facing west, on the moles, down the town's front and on past it:
+**Gibraltar has six**, six guns and 24 hands each, in stone, every one with a **furnace** for hot shot (the owner's choice), about where the real ones stood in the siege (Faden's plan of 1783). They're one long chain facing west, on the moles and down the town's front:
 
 | | Where, on the plate | Shape | Stands on |
 | --- | --- | --- | --- |
-| 1 Devil's Tongue | 1436,1442 | pointed | the elbow of the North Mole, beside the northern way in |
-| 2 Orange Bastion | 1511,1464 | straight | the quay under the Line Wall |
-| 3 King's Bastion, 4 South Bastion | 1511,1512 and 1511,1584 | pointed | the same |
-| 5 Jumper's Bastion | 1520,1648 | straight | the beach south of the town |
-| 6 New Mole Fort | 1472,1658 | pointed | the head of the South Mole, beside the southern way in |
-| 7 Rosia Battery | 1545,1800 | pointed | the shore of Rosia bay |
-| 8 Windmill Hill | 1609,1862 | straight | a bluff at the south end, watching the way round Europa Point |
+| 1 Devil's Tongue | 1438,1449 | pointed | the head of the North Mole's elbow, beside the northern way in |
+| 2 Orange Bastion | 1514,1464 | straight | the Line Wall |
+| 3 King's Bastion, 4 South Bastion | 1514,1512 and 1514,1583 | pointed | the same |
+| 5 Mole Head Battery | 1463,1665 | pointed | the South Mole near its head, beside the southern way in |
+| 6 New Mole Fort | 1511,1727 | pointed | the dockyard's sea wall, where the New Mole had its fort |
 
-All but the last are built up a level. Another covers 70% or more of the water about each but the Devil's Tongue, furthest out, with about half. A frigate is under fire for 2.6 turns by the quickest way to the road (it was 1.0 before the moles shut the harbour in), and then lies in it under two of them.
+All are built up a level. Another covers 79% or more of the water about each but the Devil's Tongue, furthest out, with 60%. A frigate is under fire for 2.3 turns by the quickest way to the road, and then lies in it under two of them. It had eight at first: the owner took out the two straight ones to the south
+(Jumper's Bastion, Windmill Hill) as doing nothing for its defence, and the one at Rosia, left with no other to cover it, came into the dockyard's wall.
+
+**They're part of the harbour's own walls** (the owner's; Tripoli's are the model). At first each stood on the quay as if set down there. Now the Line Wall runs from the back corner of one to the next, and a mole's parapet into its fort, in the same stone at the same height, with their fronts standing out into the water: `sheer` on the post, and
+`seawalls` ended inside the fort, not short of it.
 
 **Its three moles are of a later day**, the one thing in any port that is. The bay had only the stump of an Old Mole and a New in 1783, and drawn so the owner saw "just a coastline with batteries on it". The North Mole with its elbow, the Detached Mole and the South Mole, finished in the 1900s, are what anyone knows Gibraltar's harbour by, so they're there (traced from the air), with the two moles' forts moved out to their heads. The two ways in are about 80 units wide: any narrower, and the computer's captains (`NAV.room`) won't try them.
 
@@ -296,8 +298,11 @@ doors, run indoors from a gun, and are never drawn where a roof would hide them 
 
 * **A shore with batteries on it isn't a harbour.** Gibraltar's first drawing had quays and an open bay, and the owner could see no harbour in it. What makes one, seen from above, is water shut in: walls standing out in it with a way in between, a parapet to seaward, and along the inside what a harbour is for: jetties, sheds,
   cranes, lights, a ship on the stocks (`seawalls`, `dockside`). Settle that shape first, and hold it up beside the real one.
-* **A mole drawn as land has a beach round it.** Draw the shore a little within the quay's edge, and give the town `sheer`, so it rises straight from deep water.
-* **What stands on a quay can stop a way out**, or hang over the water: a crane did both. `town-check` finds either.
+* **A mole drawn as land has a beach round it.** Leave it out of `land` altogether: its `quays` are ground enough, and the town's `sheer` makes them rise straight from deep water.
+* **What stands on a quay can stop a way out**, or hang over the water: a crane did both. `town-check` finds either, the `goods` too.
+* **Things as small as a cask can't be worked out point by point as a building is.** Gibraltar's were at first, and the owner saw barrels split in half, black rectangles, brown squares and planks laid out one by one. Draw them by hand, upright on the screen as a sailor is (`GOODS` in `quayArt.js`, kept for any port), and set
+  each down on purpose where there's a use for it (`goods`, `bollards`): cargo on the jetties, guns, anchors, boats and timber in the dockyard, always in heaps of a kind and never scattered.
+* **A quay with no foot to it can be stepped onto from a boat anywhere**, unless the rules are told otherwise (`SHEER` in `afoot.js`): there must be water a man would have to swim, or a wall, all along it but at its `stairs`.
 
 **In the town**
 
@@ -344,8 +349,8 @@ What a port may now have, or do without:
 * **Several walled towns** (`wards`), and a town with no castle, mole or seawall. It must still have `quays`, `streets`, a `market`, `gates`, `roads` and `stairs`.
 * **A style of its own**: `style` in its `town`, a file beside `barbary.js` that answers `townOf` alike (`knights.js`), chosen in `townArt.js`, which the workers go by too; and its people's dress in `townsfolk.js` (`MALTESE`).
 
-* **A mountain** (Gibraltar's Rock): an entry in `bluffs` with a `foot` and a `crest` in place of a `rim` (`Mountain`), painted by `mountainArt.js`, and shown on the small charts too (`mountains` in `sketch.js`, `HELD.mountain` for what it holds). It takes about a second of the painting, and nothing but the squares it lies in waits for it. Trace its outline whole from the air first, as one shape. It shelters what's behind it from the sea, so `port-check` must be run after moving it: ended where the real one ends, it left Windmill Hill's back open, so it runs on further south.
-* **Moles, jetties and a dockyard** (`isles` for a mole that stands alone, `seawalls`, `sheer`, `dockside`: `js/ports.js` says what each is). Only for the look of it but where they stop shot and hulls, as any quay does. Its cliffs are to face away from the sun, so what's on the other side of it is its slope.
+* **A mountain** (Gibraltar's Rock): an entry in `bluffs` with a `foot` and a `crest` in place of a `rim` (`Mountain`), painted by `mountainArt.js`, and shown on the small charts too (`mountains` in `sketch.js`, `HELD.mountain` for what it holds). It takes about a second of the painting, and nothing but the squares it lies in waits for it. Trace its outline whole from the air first, as one shape. It shelters what's behind it from the sea, so `port-check` must be run after moving it: ended where the real one ends, it left open the back of a battery there was then at Windmill Hill, so it runs on further south.
+* **Moles, jetties and a dockyard** (`quays`, `seawalls`, `sheer`, `dockside`, `goods`, `bollards`: `js/ports.js` says what each is). Only for the look of it but where they stop shot and hulls, as any quay does. Its cliffs are to face away from the sun, so what's on the other side of it is its slope.
 * **The player holding it in the campaign**: `holds: 'player'` on its place, and no batteries in its `enemy`; `battleAt` gives him its `garrisonOf` when the Armament comes, and it's fought there, not at sea off it. Sailors he's put into a battery are counted his again afterwards (`#reckonUp`, by `c.ship`).
 
 And what's still to run into. Nothing here is hard, but none of it will tell you it's missing:
@@ -423,6 +428,6 @@ The owner's, and not to be reopened without a reason:
 
 Ideas that came to nothing: batteries out on the reef and the shoals; a longer reach alone; a town kept as one picture.
 
-* **Gibraltar keeps its later moles.**
+* **Gibraltar keeps its later moles**, and has six batteries, not eight, all with furnaces and all built into its walls.
 
 * **The Rock is plain warm stone**: a broad even slope toward the town, a dark sheer side to the east, a sharp crest, and green coming up at its foot. The real one has no gullies down its western side. Pines, oaks and bushes stand loosely on the ground to the west of it and as thickly on the lower part of that side, thinning as it climbs, with none on the crest or the dark side.

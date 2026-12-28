@@ -157,7 +157,7 @@ export class Mountain {
  * pointed for a bastion (`shape` 'point') and square for a straight battery ('line'), its parapet running on from theirs round the flanks, a yard behind, and a gate, where a way out leads down from it, by which its
  * people run if it's to be blown up. Built up `high` units where there's no high ground to be had, on a reef, a shoal or a mole's head, it's raised ground to the rules as a bluff is (`rise`); on the ground (0),
  * it's nothing to them. `x`, `y` is the battery's middle and `c`, `s` the way it faces; `of` the ramp of its stone; `gate` the side its way out is on, 'back', 'right' or 'left'; and `way` the points that leads by, the first
- * `built` of them along a causeway.
+ * `built` of them along a causeway. `sheer`: it's part of a quay or a mole (Gibraltar's), its walls rising clean from the water or the paving with no boulders about them, and its yard paved as that is.
  */
 export class Plinth {
   #edges;
@@ -224,8 +224,8 @@ export class Plinth {
   /** Where a point lies on its way out, or null: `d`, how far within its edge, `along` it, `h`, how high it is there, and whether it's the ramp. */
   onWay(x, y) {
     if (!this.high || !inBox(this.near, x, y)) return null;
-    const F = RAISED.fort, G = this.side, [u, v] = this.local(x, y), a = (u - G.u) * G.du + (v - G.v) * G.dv, b = Math.abs((u - G.u) * G.dv - (v - G.v) * G.du), r = Math.min(a, this.ramp - a + 0.01, F.path - b);
-    if (r > -1.5 && a > 0 && a <= this.ramp) return { d: F.path - b, along: a, h: this.high + (F.low - this.high) * (a / this.ramp), ramp: true };
+    const F = RAISED.fort, G = this.side, [u, v] = this.local(x, y), a = (u - G.u) * G.du + (v - G.v) * G.dv, b = Math.abs((u - G.u) * G.dv - (v - G.v) * G.du), r = Math.min(a, this.ramp - a + 0.01, F.path - b); // (it begins right at the gate, with no crack between them to stop a man)
+    if (r > -1.5 && a > -0.01 && a <= this.ramp) return { d: F.path - b, along: a, h: this.high + (F.low - this.high) * (a / this.ramp), ramp: true };
     if (!this.causeway) return null;
     let d = -Infinity, along = 0, run = 0;
     for (let k = 0; k < this.causeway.length - 1; k++) {
@@ -260,6 +260,7 @@ export class Plinth {
   under(x, y) {
     if (!inBox(this.near, x, y)) return -Infinity;
     const { d, wide } = this.face(x, y), w = this.onWay(x, y);
+    if (this.recipe.sheer) return Math.max(d + wide - 0.5, w ? w.d : -Infinity); // (nothing's tipped about one that's all of a piece with a quay)
     return Math.max(this.high ? d + wide + RUBBLE : d + 1, w ? w.d + 1.6 : -Infinity);
   }
 

@@ -24,8 +24,10 @@ const FEET = { mole: 3, quay: 2.4, seawall: 1.5, castle: 6, walls: 3.5 }; // uni
 
 const TOWER = { castle: 10.5, walls: 7 }; // ...and about each corner of the castle and the town, where a bastion or a tower stands out
 
-/** Half the length and breadth of what stands along a harbour's quays (`dockside` of a town's plan), units; the length of a shed, a ship on the stocks or a stack of timber is its own. */
-export const DOCKSIDE = { shed: [0, 3.2], crane: [1.7, 1.7], light: [1.9, 1.9], ship: [0, 5.2], timber: [0, 2.2] };
+/** Half the room a heap of goods on a quay takes up, across the screen and down it, units: a man goes round it. */
+const GOODS_ROOM = [2.2, 1.1];
+/** Half the length and breadth of what stands along a harbour's quays (`dockside` of a town's plan), units; the length of a shed or a ship on the stocks is its own. */
+export const DOCKSIDE = { shed: [0, 3.2], crane: [1.7, 1.7], light: [1.9, 1.9], ship: [0, 5.2] };
 /** Where a point lies in the frame of one of them: along it and across, and how far within its edge. */
 export const byDockside = (d, x, y) => { const [hu, hv] = DOCKSIDE[d.what], u = (x - d.x) * d.c + (y - d.y) * d.s, v = (y - d.y) * d.c - (x - d.x) * d.s; return { u, v, in: Math.min((hu || d.long / 2) - Math.abs(u), hv - Math.abs(v)) }; };
 
@@ -40,7 +42,7 @@ export class Town {
 
   /** Whether a point is in one of the mole's storehouses, or the harbour light, or anything else that stands along the quays. */
   housed(x, y) {
-    if (this.plan.dockside?.some((d) => byDockside(d, x, y).in > 0)) return true;
+    if (this.plan.dockside?.some((d) => byDockside(d, x, y).in > 0) || this.plan.goods?.some((g) => Math.abs(g.x - x) < GOODS_ROOM[0] && Math.abs(g.y - y) < GOODS_ROOM[1])) return true;
     if (!this.plan.mole) return false;
     const { mole: [[mx, my]], quay: [qx, qy] } = this.plan, l = Math.sqrt(qx * qx + qy * qy);
     const a = ((x - mx) * qx + (y - my) * qy) / l, b = ((y - my) * qx - (x - mx) * qy) / l, n = Math.floor((a - SHEDS.from) / SHEDS.every);
