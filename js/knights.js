@@ -22,7 +22,7 @@ const PU = BLOCK.long - BLOCK.lane, PV = BLOCK.deep - BLOCK.lane;
 const STONE = { m: 'church', tone: 5 };
 
 /** How far a point is from the middle of something eight-sided, to the flat of its nearest side. */
-const eight = (u, v) => { const a = Math.abs(u), b = Math.abs(v); return Math.max(a, b, (a + b) * Math.SQRT1_2); };
+export const eight = (u, v) => { const a = Math.abs(u), b = Math.abs(v); return Math.max(a, b, (a + b) * Math.SQRT1_2); };
 /** A spire of eight sides, `r` across from its middle to a side at its foot, `h` up. */
 const spire = (u, v, r, h, tall) => ({ h: h + (r - eight(u, v)) * (tall / r), m: 'spire', tone: 4, slope: true });
 /** A stone dome of eight sides on a drum with windows in it, ribbed at the corners, and its lantern. */
@@ -120,7 +120,7 @@ function lazaretto(u, v, d) {
   return { h: 0, m: 'court', r: 'beach', tone: joint(u + 90, v + 90, 3.4, 2.2) ? 2 : 3 };
 }
 /** The top of a rampart `d` in from its face: a thick parapet with a broad opening cut in it here and there for a gun, and the walk behind. No battlements. */
-const rampart = (h, d, along) => {
+export const rampart = (h, d, along) => {
   if (d < 1.5) { const n = ((along % 8.5) + 8.5) % 8.5; return { h: n < 1.3 ? h - 0.4 : h + 0.9 - d * 0.25, m: 'wall', tone: n < 1.3 ? 3 : 5 }; }
   return { h: h - 0.7, m: 'wall', tone: joint(along, d, 2.9, 1.5) ? 3 : 4 };
 };

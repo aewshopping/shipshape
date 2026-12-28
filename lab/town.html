@@ -36,14 +36,14 @@ import { portLand } from '../js/chart.js';
 import { RAMPS, relight } from '../js/palette.js';
 import { asMade } from '../js/atlas.js';
 import { PORTS, bearingOf, garrisonOf, placed } from '../js/ports.js';
-import { MALTESE, TOWNSFOLK } from '../js/townsfolk.js';
+import { peopleOf } from '../js/townsfolk.js';
 
 const q = new URLSearchParams(location.search), out = document.getElementById('out');
 const PORT = q.get('port') ?? 'tripoli', port = PORTS[PORT];
 
 /** The people each beside a sailor, `k` screen pixels to a pixel of art: standing, their steps, their business, at rest and in a fright. */
 function sheetOfPeople(k = 5) {
-  const cv = document.createElement('canvas'), g = cv.getContext('2d'), kinds = Object.keys(port.town.style === 'maltese' ? MALTESE : TOWNSFOLK), row = 17, col = 17;
+  const cv = document.createElement('canvas'), g = cv.getContext('2d'), kinds = Object.keys(peopleOf(port.town.style)), row = 17, col = 17;
   cv.width = col * 9 * k; cv.height = kinds.length * row * k;
   g.fillStyle = RAMPS.desert[3]; g.fillRect(0, 0, cv.width, cv.height);
   g.imageSmoothingEnabled = false;
@@ -59,7 +59,17 @@ function sheetOfPeople(k = 5) {
 /** What's shown: a name, the place on the plate, screen pixels to a pixel of art, and any ships by hull, side, place on the plate and heading. */
 const ARMED = q.get('guns'); // (its batteries with another number of guns, to see how they sit in their forts)
 const SHIPS = [...garrisonOf(PORT).map((d, k) => [ARMED ? fit(designOf(d.hull, { extra: d.hull === 'bastion' ? (ARMED - 4) / 2 : ARMED - 4 })) : d, 'enemy', ...port.posts[k]]), ...({ tripoli: [['gunboat', 'enemy', 300, 470, 40], ['frigate', 'player', 392, 470, 250], ['brig', 'player', 420, 560, 200]], malta: [['frigate', 'player', 905, 420, 95], ['brig', 'enemy', 905, 525, -95], ['gunboat', 'enemy', 1010, 617, 180]] }[PORT] ?? [])];
-const SHOWN = { malta: [
+const SHOWN = { gibraltar: [
+  ['The town, the moles and the Rock', 1560, 1560, 0.4],
+  ['The town', 1550, 1518, 0.7],
+  ['The market and St Mary\'s', 1553, 1510, 1],
+  ['The Convent and the barracks', 1554, 1562, 2],
+  ['The Moors\' keep', 1566, 1462, 2],
+  ['The Line Wall', 1524, 1512, 1],
+  ['The Landport and the Old Mole', 1530, 1440, 1],
+  ['The South Barracks and Rosia', 1562, 1772, 1],
+  ['The New Mole', 1518, 1738, 1],
+], malta: [
   ['The harbours', 850, 520, 0.4],
   ['Valletta', 800, 520, 0.7],
   ['The Palace and its square', 800, 527, 1],
@@ -85,7 +95,7 @@ if (q.get('night')) relight('night');
 document.documentElement.style.setProperty('--w', `${q.get('w') ?? 600}px`);
 const W = +(q.get('size') ?? 640), H = W;
 try {
-  if (q.get('only') !== 'none' && !q.get('at')) { const s = document.createElement('section'), h = document.createElement('h2'); h.textContent = 'Its people, each beside a sailor'; s.append(h, sheetOfPeople()); out.append(s); }
+  if (q.get('only') !== 'none' && (!q.get('at') || q.get('people'))) { const s = document.createElement('section'), h = document.createElement('h2'); h.textContent = 'Its people, each beside a sailor'; s.append(h, sheetOfPeople()); out.append(s); }
   const island = portLand(PORT, 7, asMade(PORT)), land = new Land(island), ashore = new Ashore(land, asMade(PORT).fauna, 7), sea = new Sea();
   const views = SHIPS.map(([d, team, a, b, deg], k) => {
     const [x, y] = placed(port, a, b), ship = new Ship({ name: d.name ?? d, team, ...shipOptions(d.hull ? d : designOf(d)), x, y, heading: (bearingOf(port, deg) * Math.PI) / 180, idBase: k * 200 });

@@ -130,7 +130,42 @@ export const MALTESE = {
     rest: [['..hhh.m', '.hhghhm', '..fff.m', '.rcccrm', '.ccrcfW', '.ccrcCW', '.rcrcr.', '..bbb..', '..k.k..']],
   },
 };
-const EVERYBODY = { ...TOWNSFOLK, ...MALTESE };
+/** The people of Gibraltar about 1798: more soldiers and sailors than anybody else, officers' ladies, Genoese and Spaniards who keep the shops and fetch and carry, and a merchant over from Barbary with cattle to sell. */
+export const GARRISON = {
+  'garrison soldier': {
+    name: 'Soldier off duty', where: [LANE, DOOR, QUAY], share: 24, does: 'lights his pipe and blows a cloud', pace: 1.7, beat: 0.6, plays: [0, 1, 1, 0, 0, 1], mid: 3,
+    ink: { h: ['ink', 0], w: ['white', 5], f: ['skin', 3], r: ['red', 2], R: ['red', 1], b: ['white', 4], g: ['white', 3], k: ['ink', 0], p: ['canvas', 3], s: ['white', 2] },
+    up: ['.hhhhh.', '..www..', '..fff..', '.rrwrR.', '.rwrwR.', '.rrwrf.', '.Rr.rR.'],
+    legs: [['..bbg..', '..k.k..', '..k.k..'], ['..bbg..', '.k...k.', '.k...k.'], ['..bbg..', '..kk...', '..k.k..']],
+    act: [['.......', '.hhhhh.', '..www..', '..ffpp.', '.rrwrf.', '.rwrwR.', '.rrwrR.', '.Rr.rR.', '..bbg..', '..k.k..', '..k.k..'], ['.....s.', '.hhhhhs', '..www..', '..fff..', '.rrwrRp', '.rwrwfp', '.rrwrR.', '.Rr.rR.', '..bbg..', '..k.k..', '..k.k..']],
+    rest: [['.hhhhh.', '..www..', '..ffpp.', '.rrwrf.', '.rwrwR.', '.rrwrR.', '.bbbbkk']],
+  },
+  'garrison sailor': {
+    name: 'Sailor ashore', where: [LANE, DOOR, QUAY], share: 22, does: 'waves his hat and does a step of a hornpipe', pace: 1.9, beat: 2.2, plays: [0, 1, 0, 1, 2, 2], mid: 3,
+    ink: { h: ['ink', 0], a: ['hair', 1], f: ['skin', 3], n: ['red', 2], j: ['blue', 1], J: ['blue', 0], s: ['white', 5], t: ['white', 4], T: ['white', 2], k: ['ink', 0] },
+    up: ['..hhh..', '.hhhhh.', '..aff..', '..nnn..', '.jjsjJ.', '.jjsjf.', '.JjsjJ.'],
+    legs: [['..ttT..', '.ttTT..', '..k.k..'], ['..ttT..', '.tt.TT.', '.k...k.'], ['..ttT..', '..tTT..', '..kk...']],
+    act: [['....hhh', '..aff.f', '..nnnj.', '.jjsj..', '.jjsJ..', 'fJjsJ..', '..ttT..', '.tt.TT.', '.k...k.'], ['....hhh', '..aff.f', '..nnnj.', '.jjsj..', '.jjsJ..', 'fJjsJ..', '..ttT..', '..tTTk.', '..k....'], ['..hhh..', '.hhhhh.', '..aff..', '..nnn..', '.jjsjJ.', 'fjjsjJf', '..ttT..', '.ttTT..', '..k.k..']],
+    rest: [['..hhh..', '.hhhhh.', '..aff..', '..nnn..', '.jjsjJ.', '.JjsfJ.', '.tttTkk']],
+  },
+  'garrison lady': {
+    name: 'Officer\'s lady', where: [LANE, DOOR], share: 11, does: 'twirls her parasol', pace: 1.4, beat: 1.6, plays: [0, 1, 0, 1, 0, 0, 0], mid: 3,
+    ink: { u: ['rosy', 4], U: ['rosy', 2], v: ['white', 5], a: ['hair', 1], f: ['skin', 4], g: ['white', 5], G: ['white', 3], b: ['blue', 3], m: ['wood', 1], k: ['ink', 0] },
+    up: ['..uvu..', '.uuvuU.', 'uuUvUUU', '..aam..', '..ffm..', '..ggf..', '..bbG..', '..ggG..'],
+    legs: [['.gggGG.', '.ggGgG.', '..k.k..'], ['.gggGG.', 'gggGgGG', '.k...k.'], ['.gggGG.', '.ggGgG.', '...kk..']],
+    act: [['..vuv..', '.vvuvU.', 'vuUuUvU', '..aam..', '..ffm..', '..ggf..', '..bbG..', '..ggG..', '.gggGG.', '.ggGgG.', '..k.k..'], ['..uvu..', '.uuvuU.', 'uuUvUUU', '..aam..', '..ffm..', '..ggf..', '..bbG..', '..ggG..', '.gggGG.', '.ggGgG.', '..k.k..']],
+    rest: [['..uvu..', '.uuvuU.', 'uuUvUUU', '..aam..', '..ffm..', '..ggf..', '..bbG..', '..ggG..', '.gggGG.', '.ggGgG.', '..k.k..']],
+  },
+  'garrison woman': { ...MALTESE['maltese woman'], name: 'Spanish woman with her basket', share: 13, ink: { ...MALTESE['maltese woman'].ink, h: ['ink', 0], H: ['red', 1], r: ['red', 1], R: ['ink', 1] } },
+  'garrison porter': { ...TOWNSFOLK.porter, name: 'Genoese porter', share: 11, ink: { ...TOWNSFOLK.porter.ink, f: ['skin', 2], s: ['white', 5], t: ['green', 0] } },
+  'garrison child': { ...TOWNSFOLK.child, share: 11, ink: { ...TOWNSFOLK.child.ink, h: ['hair', 1], f: ['skin', 4], s: ['blue', 2], S: ['blue', 1] } },
+  'garrison donkey': { ...TOWNSFOLK.donkey, name: 'Boy and his donkey, laden with water casks', share: 5, ink: { ...TOWNSFOLK.donkey.ink, h: ['wood', 4], f: ['skin', 2], p: ['wood', 3], P: ['wood', 1], g: ['wood', 4] } },
+  'garrison merchant': { ...TOWNSFOLK.merchant, name: 'Merchant from Barbary', share: 3 },
+  'garrison sentry': { ...MALTESE['maltese sentry'], name: 'Redcoat on guard', ink: { ...MALTESE['maltese sentry'].ink, c: ['red', 2], C: ['red', 1], r: ['white', 5] } },
+};
+const EVERYBODY = { ...TOWNSFOLK, ...MALTESE, ...GARRISON };
+/** Who lives in a town, by its `style`. */
+export const peopleOf = (style) => ({ maltese: MALTESE, garrison: GARRISON }[style] ?? TOWNSFOLK);
 const isGuard = (kind) => kind.endsWith('sentry');
 Object.assign(KINDS, EVERYBODY); // (so the painter of the folk ashore has them on his sheet)
 
@@ -157,7 +192,7 @@ export class Crowd {
   constructor(town, many = 90, guards = 8) {
     Object.assign(this, { town, walk: town.walk.slice(), all: [] });
     const haunts = this.#haunts();
-    const spots = { [LANE]: [], [DOOR]: [], [QUAY]: [], [YARD]: [] }, folk = Object.entries(town.plan.style === 'maltese' ? MALTESE : TOWNSFOLK), lot = folk.filter(([k]) => !isGuard(k)).flatMap(([k, b]) => Array(b.share).fill(k));
+    const spots = { [LANE]: [], [DOOR]: [], [QUAY]: [], [YARD]: [] }, folk = Object.entries(peopleOf(town.plan.style)), lot = folk.filter(([k]) => !isGuard(k)).flatMap(([k, b]) => Array(b.share).fill(k));
     this.walk.forEach((g, k) => { if (g) spots[g].push(k); });
     this.haunts = haunts.filter((h) => h.length);
     this.#due = { n: 0, many, all: many + guards, spots, lot, sentry: folk.find(([k]) => isGuard(k))[0] };

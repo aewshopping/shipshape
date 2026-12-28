@@ -355,7 +355,7 @@ function islandRecipe(code, tag, form, bays) {
  * (`desert`, `coast.js`), each charted on its own, though those with land have the first half of the same shoals.
  * (The battle settings' deep sea, with nothing but water, needs no chart till the player puts something in it.)
  */
-export const KINDS = ['shoals', 'island', 'islands', 'desert', 'tripoli', 'malta'];
+export const KINDS = ['shoals', 'island', 'islands', 'desert', 'tripoli', 'malta', 'gibraltar'];
 
 /** A sea of islands: how many, at fewest and at most, and how many islets besides, for a few of them, the usual several, or many. */
 const ISLES = { few: { isles: [2, 2], islets: [2, 2] }, several: { isles: [3, 5], islets: [3, 5] }, many: { isles: [7, 9], islets: [4, 6] } };

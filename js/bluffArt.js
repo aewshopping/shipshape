@@ -19,7 +19,7 @@ const rgb = (c) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const ease = (t) => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 - 2 * k); };
 
 /** Each pixel of a triangle whose corners carry values, with those values there. Its edges are its neighbours' too, so nothing shows between them. */
-function fill([a, b, c], W, H, each) {
+export function fill([a, b, c], W, H, each) {
   const area = (b[0] - a[0]) * (c[1] - a[1]) - (b[1] - a[1]) * (c[0] - a[0]);
   if (Math.abs(area) < 1e-6) return;
   for (let j = Math.max(0, Math.floor(Math.min(a[1], b[1], c[1]) - 0.5)); j <= Math.min(H - 1, Math.ceil(Math.max(a[1], b[1], c[1]))); j++) for (let i = Math.max(0, Math.floor(Math.min(a[0], b[0], c[0]) - 0.5)); i <= Math.min(W - 1, Math.ceil(Math.max(a[0], b[0], c[0]))); i++) {

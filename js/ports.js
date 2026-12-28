@@ -187,6 +187,81 @@ export const PORTS = {
     inner: [[728, 328], [780, 345], [790, 356], [860, 356], [866, 340], [945, 335], [990, 350], [1060, 365], [1130, 420], [1240, 520], [1240, 900], [780, 900], [780, 480], [700, 760], [540, 720], [540, 480], [600, 380], [690, 335]],
     enter: { side: 'north', along: 260, width: 420 },
   },
+  // (True north is near enough at the top of this chart, so it needs no turning. The neutral ground, and the beach either side of it, run off the map's north edge; the bay lies open to the west, where
+  // the attacker comes from, as the great attack of 1782 did.)
+  gibraltar: {
+    name: 'Gibraltar', source: 'Vicente Tofiño, Carta esférica (the Strait and the bay of Algeciras), 1786, every fifth pixel; its batteries from William Faden, A Plan of Gibraltar, 1783',
+    plan: { scale: 1.6, x: 1300, y: 1660 }, shelf: 2.2, strip: 60,
+    land: [
+      [1290, 960], [1290, 1080], [1340, 1105], [1380, 1125], [1410, 1140], [1440, 1155], [1470, 1180], [1488, 1205], [1500, 1235], [1525, 1245], [1550, 1270], [1565, 1300], [1570, 1340], [1575, 1385], // the shore of the bay, down to the neutral ground
+      [1566, 1404], [1544, 1416], [1525, 1424], [1503, 1412], [1494, 1420], [1500, 1430], [1519, 1438], // the Old Mole
+      [1519, 1450], [1519, 1520], [1519, 1597], [1527, 1599], [1529, 1612], [1533, 1640], [1535, 1670], [1540, 1690], [1536, 1716], // under the Line Wall
+      [1516, 1730], [1498, 1716], [1487, 1724], [1494, 1738], [1512, 1754], [1524, 1768], [1535, 1775], // the New Mole
+      [1540, 1790], [1548, 1802], [1553, 1814], [1565, 1830], [1577, 1850], [1585, 1870], [1572, 1890], [1570, 1915], [1572, 1940], [1571, 1958], [1580, 1972], [1610, 1977], [1625, 1965], // Rosia, Camp Bay and Europa Point
+      [1630, 1930], [1645, 1910], [1665, 1890], [1665, 1850], [1683, 1830], [1685, 1760], [1690, 1735], [1698, 1710], [1683, 1690], [1683, 1600], [1690, 1570], [1690, 1520], [1683, 1500], [1690, 1490], [1698, 1470], // the back of the Rock
+      [1705, 1440], [1715, 1400], [1725, 1370], [1735, 1310], [1745, 1270], [1752, 1230], [1757, 1120], [1755, 960],
+    ],
+    rock: [],
+    banks: [
+      { deep: 0.3, at: [[1290, 1100], [1440, 1200], [1490, 1300], [1500, 1400], [1485, 1500], [1490, 1620], [1500, 1700], [1470, 1740], [1530, 1840], [1530, 1960], [1570, 2010], [1640, 2000], [1720, 1880], [1720, 1500], [1780, 1380], [1800, 1100], [1700, 1100], [1650, 1700], [1600, 1700], [1590, 1200], [1400, 1100]] }, // a shelf along it all, that anything floats over
+      { deep: 0.14, at: [[1290, 1092], [1430, 1172], [1470, 1220], [1500, 1270], [1530, 1330], [1540, 1400], [1580, 1400], [1580, 1240], [1480, 1160], [1340, 1090]] }, // two fathoms off the neutral ground
+      { deep: 0.02, at: [[1500, 1250], [1524, 1300], [1520, 1345], [1508, 1378], [1498, 1398], [1496, 1408], [1530, 1425], [1590, 1410], [1590, 1300], [1540, 1240]] }, // and the flats inside that, up to the Old Mole
+      { deep: 0.02, at: [[1540, 1436], [1508, 1438], [1503, 1455], [1503, 1500], [1503, 1590], [1509, 1640], [1516, 1690], [1518, 1716], [1545, 1716]] }, // the shoal ground under the Line Wall, that the plate has dotted
+      { deep: 0.02, at: [[1500, 1738], [1493, 1744], [1504, 1764], [1524, 1784], [1540, 1780], [1520, 1750]] }, // and the rocks at the back of the New Mole
+      { deep: 0.02, at: [[1664, 1880], [1672, 1892], [1652, 1922], [1638, 1938], [1632, 1968], [1620, 1968], [1628, 1930], [1645, 1905]] }, // and about Europa, on the Mediterranean side
+    ],
+    skerries: [], awash: [], palms: [],
+    bluffs: [
+      // Windmill Hill, over the bay's southern end.
+      { seed: 57, back: 44, rim: [[1630, 1880, 0], [1631, 1900, 0], [1625, 1911, 2], [1616, 1905, 9], [1606, 1890, 17], [1601, 1862, 18], [1599, 1836, 17], [1594, 1806, 9], [1586, 1780, 0]] },
+      // The Rock: its north face, up from the lines to the corner over the sands, then all down the crest, sheer to the east, nearly to Europa.
+      { seed: 31, back: 110, ridge: true, rim: [[1588, 1790, 0], [1584, 1740, 0], [1578, 1660, 0], [1577, 1560, 0], [1579, 1490, 0], [1587, 1456, 0], [1600, 1449, 12], [1616, 1450, 26], [1632, 1454, 36], [1645, 1462, 42], [1650, 1474, 44], [1645, 1492, 45], [1638, 1522, 46], [1631, 1560, 44], [1630, 1610, 47], [1632, 1660, 48], [1640, 1710, 46], [1645, 1760, 38], [1648, 1800, 30], [1651, 1840, 27], [1647, 1878, 23], [1636, 1904, 12], [1622, 1916, 0], [1602, 1908, 0], [1588, 1872, 0], [1587, 1800, 0]] },
+    ],
+    town: {
+      style: 'garrison',
+      wards: [
+        { name: 'Gibraltar', lanes: -3.2, axis: [1552.5, 1511], walls: [[1535, 1450], [1549, 1447], [1562, 1447], [1580, 1450], [1581, 1520], [1579, 1587], [1557, 1591], [1535, 1589]],
+          great: { '-1,0': ['market'], '0,-1': ['church'], '-1,2': ['convent', 2], '0,2': ['barracks', 2], '-1,-2': ['stores'], '0,-3': ['stores'], '-1,-4': ['barracks', 2], '1,4': ['stores'] } },
+        { name: 'The South Barracks', lanes: 0, axis: [1567.5, 1762], plain: true, barracks: [24, 26], walls: [[1552, 1745], [1583, 1745], [1583, 1779], [1552, 1779]] },
+      ],
+      castle: [[1563, 1448], [1580, 1450], [1580, 1472], [1564, 1471]], // the Moors' keep, at the head of the town under the Rock
+      quays: [
+        [[1519, 1437], [1536, 1437], [1536, 1597], [1519, 1597]], // the Line Wall, from the Old Mole to Ragged Staff, with the town's own wall behind
+        [[1519, 1422], [1503, 1412], [1494, 1420], [1500, 1430], [1519, 1438]], // the Old Mole
+        [[1540, 1716], [1516, 1730], [1498, 1716], [1487, 1724], [1494, 1738], [1512, 1754], [1524, 1768], [1535, 1773], [1542, 1748]], // the New Mole
+      ],
+      stairs: [[1519, 1490, 180], [1519, 1552, 180], [1527, 1722.5, -118]],
+      market: [1544.7, 1518.2, 7],
+      streets: [[[1548.9, 1447], [1552.5, 1511], [1557, 1591]], [[1535, 1512], [1578, 1509.6]], [[1535, 1463.6], [1549.8, 1462.8]], [[1535, 1584], [1556.6, 1582.8]]],
+      gates: [[1548.9, 1447, -90], [1557, 1590.8, 90], [1535, 1512, 180], [1535, 1463.6, 180], [1535, 1584, 180], [1541, 1739, 15]],
+      roads: [
+        [[1548.9, 1445], [1552, 1436], [1572, 1420], [1592, 1390], [1610, 1330], [1620, 1240], [1622, 1120], [1622, 1060]], // out by the Landport gate, over the neutral ground to Spain
+        [[1536, 1438], [1552, 1436]],
+        [[1557, 1593], [1556, 1610], [1552, 1650], [1553, 1700], [1548, 1735], [1548, 1775], [1558, 1795], [1572, 1815], [1590, 1845]], // south by the Alameda to the New Mole, Rosia and the hill
+        [[1541, 1739], [1548, 1735]],
+        [[1536, 1600], [1545, 1608], [1556, 1610]],
+      ],
+    },
+    // Each looks out over the bay, and its neighbours look along the shore in front of it. Three are straight, laid to throw all they have across the front of the next: off the Old Mole, off the New, and from
+    // the hill over the way round by the south. King's Bastion has the furnace, as it had in 1782.
+    garrison: [
+      ['bastion', "Devil's Tongue", { extra: 1, crew: 24 }], ['battery', 'Orange Bastion', { extra: 2, crew: 24 }], ['bastion', "King's Bastion", { extra: 1, crew: 24, furnace: true }], ['bastion', 'South Bastion', { extra: 1, crew: 24 }],
+      ['battery', "Jumper's Bastion", { extra: 2, crew: 24 }], ['bastion', 'New Mole Fort', { extra: 1, crew: 24 }], ['bastion', 'Rosia Battery', { extra: 1, crew: 24 }], ['battery', 'Windmill Hill', { extra: 2, crew: 24 }],
+    ],
+    posts: [
+      [1503, 1421, -165, { high: 9, of: 'lime', shape: 'point', lodge: 'ridge', way: [[1521, 1426], [1533, 1433]] }],                    // the end of the Old Mole: back along it to the quay
+      [1511, 1463.6, -150, { high: 9, of: 'lime', shape: 'line', lodge: 'ridge', way: [[1526, 1469], [1530, 1460], [1530, 1435]] }],        // on the Line Wall, each with a gate in the town's wall behind it
+      [1511, 1512, 180, { high: 9, of: 'lime', shape: 'point', lodge: 'ridge', way: [[1528, 1512], [1527, 1546]] }],
+      [1511, 1584, 180, { high: 9, of: 'lime', shape: 'point', lodge: 'ridge', way: [[1528, 1584], [1527, 1550]] }],
+      [1520, 1648, 160, { high: 9, of: 'lime', shape: 'line', lodge: 'ridge', way: [[1538, 1642], [1552, 1650]] }],                      // the beach south of the town: straight to the road
+      [1503, 1730, 170, { high: 9, of: 'lime', shape: 'point', lodge: 'ridge', way: [[1518, 1737], [1534, 1742]] }],                      // the New Mole: back along it
+      [1545, 1800, 150, { high: 9, of: 'lime', shape: 'point', lodge: 'ridge', way: [[1562, 1793], [1574, 1816]] }],                      // Rosia
+      [1609, 1862, 175, { of: 'lime', shape: 'line', back: 14, lodge: 'ridge', way: [[1622, 1860], [1616, 1845], [1600, 1822], [1590, 1812], [1572, 1815]] }], // Windmill Hill: round behind it, and down the slope to the road
+    ],
+    moorings: [[1478, 1488, 95], [1476, 1536, 95], [1478, 1610, 95], [1484, 1662, 85], [1458, 1462, 95], [1452, 1512, 95], [1452, 1564, 95], [1456, 1632, 95]], traders: [[1470, 1396, 100], [1462, 1352, 80], [1452, 1690, 85], [1478, 1784, 60]], road: [1455, 1530],
+    inner: [[1498, 1716], [1500, 1680], [1530, 1676], [1550, 1676], [1550, 1740], [1514, 1734]], // the basin within the New Mole
+    enter: { side: 'west', along: -200, width: 420 },
+  },
 };
 
 /** The batteries of `map`'s port, a design each with its name: whoever holds it has them all, always. None, if it's no port. */
@@ -220,10 +295,10 @@ function turnOf(degrees) {
   return { c: c * c - s * s, s: 2 * s * c };
 }
 
-/** Where its chart begins to the north, if it's the sea that lies there: a little beyond the furthest of its banks, on a whole square of the painter's. */
+/** Where its chart begins on the side he comes in by, as it's the sea that lies there: a little beyond the furthest of its banks, on a whole square of the painter's. */
 function seaward(port) {
-  const top = Math.min(...port.banks.flatMap(({ at }) => at.map(([x, y]) => placed(port, x, y)[1])));
-  return { minY: port.enter.side === 'north' ? Math.max(-FRAME, Math.floor((top - CLEAR) / 8) * 8) : -FRAME };
+  const { side } = port.enter, from = (k) => Math.max(-FRAME, Math.floor((Math.min(...port.banks.flatMap(({ at }) => at.map(([x, y]) => placed(port, x, y)[k]))) - CLEAR) / 8) * 8);
+  return { minX: side === 'west' ? from(0) : -FRAME, minY: side === 'north' ? from(1) : -FRAME };
 }
 
 /** A port's town, laid in the world: whatever it has of all that a town may have. */
@@ -258,7 +333,7 @@ export function portRecipe(name, seed, make) {
     gullies: [], spits: [], stacks: [],
     // (The noise that shapes the shore itself is always the same.)
     dunes: 4177, rough: 612, coral: 9341, awash: { seed: 77, coral: 0.72 }, paint: { wet: seedOf(90), ripples: seedOf(91), scrub: seedOf(92) },
-    bounds: { minX: -FRAME, maxX: FRAME, maxY: FRAME, ...seaward(port) },
+    bounds: { ...seaward(port), maxX: FRAME, maxY: FRAME },
   };
 }
 

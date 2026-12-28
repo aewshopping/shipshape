@@ -32,13 +32,14 @@ const FULL = 14;    // units behind its edge that it stands at its full height, 
 
 /**
  * One bluff, from its recipe: `rim`, points along its edge (`[x, y, h]`, `h` how high it stands there, 0 at its ends), the low ground on its left hand as it runs; `back`, how far behind the edge the
- * ground takes to fall away to nothing; and `seed`, for how its edge is broken into buttresses and hollows. In the frame of the land it's on.
+ * ground takes to fall away to nothing; `seed`, for how its edge is broken into buttresses and hollows; and `ridge`, if it's drawn as a great one, rock on both sides of its crest (`ridgeArt.js`). In the frame of the land it's on.
  */
 export class Bluff {
   #lie = null;
 
-  constructor({ rim, back, seed }) {
+  constructor({ rim, back, seed, ridge = false }) {
     this.back = back;
+    this.ridge = ridge;
     this.seed = seed;
     this.edge = edgeOf(rim, seed);
     // All the ground it stands on, and a little more, for its foot.

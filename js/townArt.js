@@ -1,16 +1,17 @@
-// Paints a port's town (its plan in ports.js, and what stands on it house by house in `barbary.js`, or `knights.js` for Malta's): the light, the tilt, the shadows, the courses of the stone, and where its people may walk. It's kept not as a picture but as
+// Paints a port's town (its plan in ports.js, and what stands on it house by house in `barbary.js`, `knights.js` for Malta's or `garrison.js` for Gibraltar's): the light, the tilt, the shadows, the courses of the stone, and where its people may walk. It's kept not as a picture but as
 // the number of each pixel's colour, a byte apiece, in squares with the empty ones left out (about 2 MB for Tripoli, against 32), and read out into the land's own tiles as they're painted (land.js). The numbers say
 // nothing of the light, so one painting does for day and night. It takes some seconds, so it's done by a hand below (`townWorker.js`), or here between frames where there's none to be had.
 // `node lab/town-check.mjs` proves it sound.
 
 import { OF, townOf as barbary } from './barbary.js';
+import { townOf as garrison } from './garrison.js';
 import { townOf as maltese } from './knights.js';
 import { ART_UNIT as U, freshContext, hash } from './pixels.js';
 import { RAMPS, SHADE, paletteEpoch } from './palette.js';
 import { inBox } from './util.js';
 
 /** What stands in a town, by the `style` of its plan: the Barbary Coast's, unless it says. */
-const townOf = (plan) => (plan.style === 'maltese' ? maltese : barbary)(plan);
+const townOf = (plan) => ({ maltese, garrison }[plan.style] ?? barbary)(plan);
 
 const ISO = 0.35, CAST = 0.45, SX = -0.6, SY = -0.8; // as land.js has them
 const CLOTHS = ['red', 'blue', 'tan', 'gold', 'green'];
@@ -38,6 +39,14 @@ const GATEWAYS = {
     if (f < arch(u, 2.1, 6.4, 5.8)) return [ramp, base + (f > 11 && a < 0.4 ? 2 : 1.2)];
     if (f === 13 || f === 14) return [ramp, base + 1.5];
     return f < 13 && ((a > 2.7 && a < 3.4) || (a > 4.5 && a < 5.2)) ? [ramp, base + 0.9] : null;
+  },
+  // Gibraltar's: a low round arch of squared stones, a plain course over it, and the king's arms carved on the stone in the middle of the parapet.
+  sallyport(u, f, ramp, base) {
+    const a = Math.abs(u);
+    if (f < arch(u, 1.3, 4, 3.2)) return ['ink', f < 3 ? 1 : 0];
+    if (f < arch(u, 2.3, 4.6, 5)) return [ramp, base + (Math.floor(f < 5 ? f / 2 : Math.atan2(f - 4, u * 5.5) * 2.4 + 9) % 2 ? 1.4 : 0.5)];
+    if (f === 11) return [ramp, base + 1.4];
+    return a < 0.9 && f > 12 && f < 17 ? (a < 0.5 && f > 12 && f < 16 ? ['gold', 1] : [ramp, base + 1.6]) : null;
   },
 };
 const UP = 56, DOWN = 48;       // rows to the north whose shadows may reach a row, and to the south whose roofs may
@@ -160,6 +169,20 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
             const at = i + Math.abs(p.k) * 5, c = ((at % 7) + 7) % 7, n = Math.floor(at / 7), out = c < 5 && t > 5 && t < 11 && tall > 11 && hash(n, p.k, 6) < 0.24;
             if (t === 2) k -= 0.8; else if (out) { r = ['fern', 'fern', 'red', 'blue', 'wood', 'fern'][Math.abs(p.k) % 6]; k = t === 6 ? 3 : t === 10 ? 0 : c % 2 && t < 9 ? 0 : 1; } else if ((c === 1 || c === 2) && ((t > 3 && t < 7) || (t > 8 && t < 12 && f > 1)) && hash(n, p.k, 7) < 0.85) { r = c === 1 ? 'ink' : 'wood'; k = c === 1 ? 1 : 0; } else if (c > 3 && c < 6 && f < 4 && low === 0 && hash(n, p.k, 8) < 0.35) { r = 'wood'; k = c === 4 ? 1 : 0; }
             if (c < 5 && t > 1 && t < 6 && hash(n, p.k, 6) < 0.5) { r = ['fern', 'fern', 'red', 'blue', 'wood'][Math.abs(p.k) % 5]; k = t === 2 ? 3 : t === 5 ? 0 : c % 2 ? 1 : 2; } else if (c > 6 && c < 9 && t > 2 && t < 6 && hash(n, p.k, 7) < 0.7) { r = 'ink'; k = 1; } else if (c > 8 && c < 12 && f < 4 && low === 0 && hash(n, p.k, 8) < 0.4) { r = f === 3 ? ramp : 'wood'; k = f === 3 ? base + 1 : c === 9 ? 1 : 0; }
+          } else if (p.look === 'sashes' && tall > 5) {
+            // A rendered front: a pale course under the eaves, rows of sash windows each between its green shutters, and a door in the street with a pale surround.
+            const at = i + Math.abs(p.k) * 5, c = ((at % 9) + 9) % 9, n = Math.floor(at / 9), lit = (t > 2 && t < 6) || (t > 7 && t < 11 && f > 1);
+            if (t === 1) k += 0.9; else if (c > 2 && c < 5 && f < 4 && low === 0 && hash(n, p.k, 8) < 0.5) { r = f === 3 ? 'white' : 'wood'; k = f === 3 ? 4 : c === 3 ? 1 : 0; } else if (lit && c > 1 && c < 6 && hash(n, p.k, 7) < 0.9) { r = c === 2 || c === 5 ? 'fern' : 'ink'; k = c === 2 || c === 5 ? 3 : t % 5 === 3 ? 0 : 1; }
+          } else if (p.look === 'gallery' && tall > 8) {
+            // A barrack: a gallery to every floor, dark behind pale posts and a rail.
+            const row = t % 5; if (t < 2) k += 0.8; else if (row && i % 7) { r = row === 4 ? 'fern' : 'ink'; k = row === 4 ? 2 : 1; } else k += 0.5;
+          } else if (p.look === 'clock' && tall > 12) {
+            // The church's tower: the white face of its clock, a pair of round-headed openings for the bells over it, and courses.
+            const c = Math.round(p.u * 5.5), a = Math.abs(c), o = Math.hypot(c, t - 14);
+            if (t === 1 || t === 10 || t === 18) k += 0.9; else if (t > 2 && t < 9 && a > 1 && a < 6 && !(t === 3 && (a === 2 || a === 5))) { r = 'ink'; k = t < 5 ? 0 : 1; } else if (o < 3) { r = c === 0 && t < 15 && t > 11 ? 'ink' : 'white'; k = r === 'ink' ? 0 : 5; }
+          } else if (p.look === 'keep' && tall > 12) {
+            // The Moors' keep: rammed earth in broad bands, a few slits, and the scars of shot.
+            const n = Math.floor(t / 6), h = hash(Math.floor(i / 5), n, 45); if (t % 6 === 0) k -= 0.5; if (h < 0.16) k += h < 0.08 ? -0.9 : 0.7; if (i % 17 === 5 && t % 14 > 7 && t % 14 < 12) { r = 'ink'; k = 1; }
           } else if (GATEWAYS[p.look] && tall > 11) { [r, k] = GATEWAYS[p.look](p.u, f, ramp, base) ?? [r, k]; } else if (p.look === 'house' && tall > 6) {
             const c = (i + Math.abs(p.k) * 3) % 13, n = Math.floor((i + Math.abs(p.k) * 3) / 13);
             if (c < 2 && t > 2 && t < 6 && hash(n, p.k, 6) < 0.55) { r = t === 3 ? ramp : 'ink'; k = t === 3 ? base - 1 : 1; } else if (c > 5 && c < 9 && f < 5 && low === 0 && hash(n, p.k, 7) < 0.5) { r = f === 4 ? ramp : ['wood', 'blue', 'wood', 'green'][Math.abs(p.k) % 4]; k = f === 4 ? base + 1 : c === 6 ? 1 : 0; }
