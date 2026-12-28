@@ -90,7 +90,7 @@ batteries with `--forts=` and another reach with `--reach=` before you change an
 * **Never set a battery on a rock, or behind one.** The rock stands higher than its muzzles, so its captain sees no mark and it never fires. It looks perfect on a plan; the check says so ("the land hides...").
 * **A bastion bears nearly all round its front, but not close under its point** (`GUIDES/battery-types.md`), so a way in that hugs one is half free: have another battery look at that water.
 * **Give it hands enough to hold** against a landing: Tripoli's six have 24 each, four a gun. Whether that's right is to be judged by playing it, not by trials.
-* **The check knows only where the guns bear**, not how hard they hit, nor ships in the port or men in boats. Fight the port before you call it done.
+* **The check knows only where the guns bear**, not how hard they hit, nor ships in the port or men in boats. Play in it before you call it done.
 
 **Tripoli has six**, each a post in `ports.js` (`posts`, in the order of `garrison`). What each stands on and has at its back is what makes it one of a set:
 
@@ -106,7 +106,7 @@ batteries with `--forts=` and another reach with `--reach=` before you change an
 Each has six guns, three to a side, and 24 hands. No sea lies behind any of them, and a neighbour covers 73% or more of the water about each. A ship of any size is under fire for 1.1 turns by the quickest way to the
 road, and then lies in it. A gunboat used to be able to reach it untouched over the reef, left so on purpose; now she gets into the bay that way, but not to the anchorage.
 
-**Malta has six** too, all pointed and all built up a level, with the same guns and hands. True north is at the top of the map, so the harbour opens to the north-east:
+**Malta has six** too, all pointed and all built up a level, with the same guns and hands, but of **timber and earth** (`wall: 'wood'` in its `garrison`; the owner's choice, as every road to the Rock goes by Malta): round shot smashes through them and soon has them down, and they burn. Only the battery is wooden: the fort behind is stone, and the two go well together. True north is at the top of the map, so the harbour opens to the north-east:
 
 | | Where, on the plate | Watches |
 | --- | --- | --- |
@@ -336,7 +336,7 @@ says nothing of the port (the owner's point). What the *place* decides is all in
 | P7 | Every battery looks built into the place, at any number of guns it may have there |
 | P8 | The waterfront is all of a piece, from one end of the harbour to the other |
 
-**And then fight it**, from the campaign and from a custom battle, on a phone's screen. The computer's captains don't land men, so battles they fight say little of how hard a port is for a player: they didn't take Tripoli in three tries, when it had only two batteries.
+**And then play it**, from the campaign and from a custom battle, on a phone's screen: a few turns, looking for errors and for anything hidden or out of place. Don't have the computer fight it to find its odds (the owner's): its captains aren't up to taking a port yet, so the figures mean nothing.
 
 ---
 
@@ -351,6 +351,8 @@ The owner's, and not to be reopened without a reason:
 * **Houses and walls stop shot from low guns only**, and nobody fights in a town.
 * **Batteries are fronts of forts, and the fort is only for the look of it.** All six of Tripoli's are pointed, with six guns, three to a side. Each has a path its people can flee by.
 * **Whoever holds a port always has its batteries, as planned**, in a custom battle too, and chooses only ships besides, or none.
+* **The campaign's battles at Tripoli and Malta are fought in their harbours** (`map` on the place, and its `garrisonOf` among its `enemy`), but the Armament is met at sea off a port, never in it (`battleAt`).
+* **Malta's batteries are wooden**, wherever it's fought for; Tripoli's are stone.
 * **Harbour and town are one**, joined by wall, quay or path.
 * **Tripoli is a white town under a red castle.** Honey stone throughout was turned down there.
 * **Each town's buildings, shapes and colours are its own**, worked out afresh where the game has nothing like them (section 6). Malta was a Christian town, and its first drawing, made over from Tripoli's, was turned down for its Islamic look.
@@ -360,4 +362,4 @@ The owner's, and not to be reopened without a reason:
 
 Ideas that came to nothing: batteries out on the reef and the shoals; a longer reach alone; a town kept as one picture.
 
-Still open: whether the campaign's Malta should be fought in this harbour (it lies on every road to the Rock, so its six batteries would bear on every campaign; for now its battle is off a coast read from the campaign's map, as before); how hard the whole battle is for a fleet as the campaign gives it (nobody has fought Tripoli through since its batteries were drawn in round the anchorage); the player holding a port.
+Still open: the player holding a port in the campaign.

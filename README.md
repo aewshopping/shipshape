@@ -150,7 +150,7 @@ the neutrals, the land about, and whether it's by night or in a wind. **Set Sail
 * **Toulon**, with its own batteries, is the last battle of all, once the Armament is beaten, wherever that was. Lose it then and you may try again with the fleet you had. You can go there sooner and try your luck, as at any other place, but it's
   stronger than nearly any fleet you'll have by then.
 * The land about a battle is what the map shows there, on the same sides. At Tripoli it's the harbour itself, with six batteries of six heavy guns: two on the mole, one under the
-  castle, one on the beach and two on the English Fort's height. All must be taken, blown up or silenced to win it. A deep ship can't come in without passing under their guns; men in boats can storm any of them.
+  castle, one on the beach and two on the English Fort's height. At Malta too, with two batteries on each point of its mouth and two on the anchorage, but these are wooden: round shot breaks them down, and they burn. All must be taken, blown up or silenced to win there. A deep ship can't come in without passing under their guns; men in boats can storm any of them.
 * The game remembers how far you've come. **Start again** (tap it twice) begins a new campaign.
 
 ### Battle settings

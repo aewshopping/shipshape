@@ -171,7 +171,7 @@ export const PORTS = {
         [[1124, 572], [1190, 575], [1260, 600], [1270, 670], [1240, 720]], [[1190, 575], [1215, 500], [1160, 430], [1110, 385], [1060, 385], [1030, 380]], // to Birgu, and on to Ricasoli
       ],
     },
-    garrison: ['Fort St Elmo', 'St Elmo Bastion', 'Ricasoli Point', 'Fort Ricasoli', 'Fort St Angelo', 'Barrakka Battery'].map((name) => ['bastion', name, { extra: 1, crew: 24 }]),
+    garrison: ['Fort St Elmo', 'St Elmo Bastion', 'Ricasoli Point', 'Fort Ricasoli', 'Fort St Angelo', 'Barrakka Battery'].map((name) => ['bastion', name, { extra: 1, crew: 24, wall: 'wood' }]), // (of timber and earth, the owner's choice: they can be battered down, and burnt)
     posts: [
       [804, 350, -98, { high: 9, shape: 'point', of: 'tufa', lodge: 'ridge', way: [[806, 376], [818, 396]] }],
       [844, 353, -86, { high: 9, shape: 'point', of: 'tufa', lodge: 'ridge', way: [[842, 378], [830, 396]] }],

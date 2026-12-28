@@ -70,7 +70,7 @@ const ships = (...list) => list.map(([hull, name, changes]) => ({ ...fit(designO
  * The places: where each lies (`at`, a tile of sea), its `name`, the French there (`enemy`: none at the Rock but the Armament, when it comes) and the
  * `neutral` ships to be had, and what else is settled about a
  * battle there: `night`, `wind`, or choices of its map (`make`) the tiles can't say. `port` is a famous one, with a picture of its own,
- * and `map` its real harbour, if that's been drawn (`ports.js`).
+ * and `map` its real harbour, if that's been drawn (`ports.js`), with how that `lies`, in the page's words. (The Armament's never met in one, but at sea off it, on the land the tiles show.)
  */
 export const PLACES = {
   cyprus: { name: 'Cyprus', at: [60, 20] },
@@ -84,8 +84,8 @@ export const PLACES = {
   ionian: { name: 'Ionian Isles', at: [42, 16], enemy: ships(['brig', 'Hasard']), neutral: ships(['trawler', 'Kabeljauw']) },
   venice: { name: 'Venice', at: [34, 2], port: true, enemy: ships(['galley', 'Bucentaure'], ['gunboat', 'Rialto']), neutral: ships(['fluyt', 'Halve Maen']) },
   sirte: { name: 'Gulf of Sirte', at: [41, 25], enemy: ships(['sloop', 'Mouette'], ['gunboat', 'Frelon']), neutral: ships(['fluyt', 'Koopvaarder']), make: { shoals: 3 } },
-  tripoli: { name: 'Tripoli', at: [36, 23], port: true, map: 'tripoli', enemy: [...ships(['gunboat', 'Scorpion']), ...garrisonOf('tripoli')], neutral: ships(['trawler', 'Garnaal'], ['fluyt', 'Vliegende Vis']) },
-  malta: { name: 'Malta', at: [38, 20], port: true, enemy: ships(['frigate', 'Carthage'], ['gunboat', 'Taon']), neutral: ships(['trawler', 'Bruinvis']) },
+  tripoli: { name: 'Tripoli', at: [36, 23], port: true, map: 'tripoli', lies: 'The harbour, behind its reef and shoals', enemy: [...ships(['gunboat', 'Scorpion']), ...garrisonOf('tripoli')], neutral: ships(['trawler', 'Garnaal'], ['fluyt', 'Vliegende Vis']) },
+  malta: { name: 'Malta', at: [38, 20], port: true, map: 'malta', lies: 'The harbour, behind its narrow mouth', enemy: [...ships(['frigate', 'Carthage'], ['gunboat', 'Taon']), ...garrisonOf('malta')], neutral: ships(['trawler', 'Bruinvis']) },
   naples: { name: 'Naples', at: [36, 10], port: true, enemy: ships(['brig', 'Fortune'], ['brig', 'Sardine'], ['gunboat', 'Puceron']), neutral: ships(['fluyt', 'Goudvink']) },
   bon: { name: 'Cape Bon', at: [32, 18], enemy: ships(['galley', 'Sirène'], ['brig', 'Bécasse'], ['gunboat', 'Fauvette']), neutral: ships(['whaler', 'Walvis']), make: { coast: SIDES_OF_MAP.west } },
   genoa: { name: 'Genoa', at: [29, 4], port: true, enemy: ships(['brig', 'Ligurie'], ['bomb', 'Foudre']), neutral: ships(['fluyt', 'Zilveren Maan']) },
@@ -280,7 +280,7 @@ const BOAT = { ...fit(designOf('rowboat')), name: 'Wren' };
  * (`met`: for the page to tell of it as far as he knows himself.)
  */
 export function battleAt(place, campaign, met = campaign.meets(place)) {
-  const { at, enemy = [], neutral = [], night = false, wind = false, make = {}, map = MAP } = PLACES[place];
+  const { at, enemy = [], neutral = [], night = false, wind = false, make = {} } = PLACES[place], map = (!met && PLACES[place].map) || MAP;
   const garrison = place === ROCK && met ? GARRISON : [], quiet = met || campaign.quiet(place);
   // (A ship he took there is his, and can't be there when he comes again. What else is left of a place's guns and ships from the last time is still to be settled: for now it's all there.)
   const left = enemy.filter((s) => !campaign.fleet.some((o) => o.name === s.name));

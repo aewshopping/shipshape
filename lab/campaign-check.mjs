@@ -48,7 +48,7 @@ function eveOf(key, seed, early = false) {
     const { ships: { enemy, neutral }, men } = battleAt(k, c), sailed = men.flat();
     if (!enemy.length) { c.arrive(k); continue; }
     c.settle(k, { outcome: 'won', lost: [], men: Array.from({ length: Math.ceil((sailed.length + neutral.reduce((n, s) => n + s.crew, 0)) * 0.75) }, (_, i) => ({ captain: !i, admiral: !i })),
-      taken: [...neutral, ...enemy.map((s) => ({ ...s, french: true }))].filter((s) => s.hull !== 'rowboat') });
+      taken: [...neutral, ...enemy.map((s) => ({ ...s, french: true }))].filter((s) => s.hull !== 'rowboat' && !HULLS[s.hull].fort) }); // (a battery taken stays where it is)
   }
   if (place === ROCK) c.turn = COMES - 1;
   if (key === 'sea') c.turn = 7; // (it's off Malta a turn later)
