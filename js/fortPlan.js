@@ -40,6 +40,12 @@ export function behind(g, back, across) {
 /** How thick the walls with guns in them are. */
 const THICK = FORT.front - FORT.parapet;
 
+/** How far a gun's muzzle lies ahead of where it stands: in the neck of its embrasure, about which it's trained, and where its shot sets out from. */
+export const RUN_OUT = FORT.embrasure.at - FORT.gunAt;
+
+/** Half the width of an embrasure `depth` in from the wall's outer face: its neck, and wider either way from there by as much as the gun trains. */
+export const openAt = (depth) => FORT.embrasure.neck + Math.abs(FORT.front - FORT.embrasure.at - depth) * Math.tan(FORT.arcHalf);
+
 /** What every battery's plan has alike: no masts, sails, pumps nor wheel, and nothing under it to fill. */
 const ASHORE = {
   fort: true, guns: [], masts: [], rig: 'none', pumps: [], wheel: false, hold: 100, bowStart: HULL.bowStart, railFrom: 0, railTo: 0,
@@ -194,7 +200,7 @@ export class FortPlan extends DeckPlan {
     const ys = this.bowGuns.map((g) => g.y);
     const x = FORT.parapet - 0.5;
     const edge = this.lines.beam - FORT.wall - 0.5;
-    for (const y of ys) for (const d of [1.6, -1.6, 2.3, -2.3]) if (Math.abs(y + d) <= edge && !this.overOpening(x, y + d)) out.push({ x, y: y + d });
+    for (const y of ys) for (const d of [1.8, -1.8, 2.5]) if (Math.abs(y + d) <= edge && !this.overOpening(x, y + d)) out.push({ x, y: y + d });
     out.sort((p, q) => s * (q.y - p.y));
     for (let ax = 2.6; ax >= FORT.wallTo; ax -= 1.1) if (!this.overOpening(ax, s * edge)) out.push({ x: ax, y: s * edge });
     const rest = this.deckGrid().filter((p) => p.x < 2.4 && Math.abs(p.y) < edge - 0.8).sort((p, q) => q.x - p.x || s * (q.y - p.y));
@@ -251,15 +257,15 @@ export class FortPlan extends DeckPlan {
 
   /** Whether (x, y), in its front wall, is in the open of an embrasure. */
   embrasureAt(x, y) {
-    const { inner, outer } = FORT.embrasure;
-    const half = inner + ((outer - inner) * (x - FORT.parapet)) / (FORT.front - FORT.parapet);
+    const half = openAt(FORT.front - x);
     return this.bowGuns.some((g) => Math.abs(y - g.y) < half);
   }
 
   /**
    * The wall a shot along (dx, dy) runs into as it comes over the edge of it at (x, y), if any: { k, x, y }, the number
    * of the section and where it strikes. `down(k)` tells which are down. Null if its way in is clear: through an
-   * embrasure, over a section that's down, or by the open back.
+   * embrasure, over a section that's down, or by the open back. And likewise its way out, for one of its own fired from
+   * the neck of an embrasure at (x, y).
    */
   wallMet(x, y, dx, dy, down = () => false) {
     for (let t = 0.02; ; t += 0.12) {
@@ -343,7 +349,7 @@ function bastion({ key, n, weight, wall, furnace, top }) {
   }
   const inner = cx + (BASTION.round - BASTION.platform) / COS; // the corner of the yard, under the point
   // Close under the point neither side's guns will bear: from the muzzles of the first of each to where, trained as far round as they go, their fire meets.
-  const [mx, my] = at(1, -0.4, guns[0]);
+  const [mx, my] = at(1, FORT.front - FORT.embrasure.at, guns[0]);
   const blind = { x: mx, y: my, to: mx + my / Math.tan(FORT.arcHalf - BASTION.face) };
   return {
     ...ASHORE,
@@ -469,9 +475,8 @@ export class BastionPlan extends FortPlan {
   }
 
   embrasureAt(x, y) {
-    const { inner, outer } = FORT.embrasure;
     const { depth, along } = this.by(x, y);
-    const half = outer - ((outer - inner) * depth) / THICK;
+    const half = openAt(depth);
     const first = (along - BASTION.first) / BASTION.pitch[this.faceGuns.length / 2];
     const k = Math.max(0, Math.min(this.faceGuns.length / 2 - 1, Math.round(first)));
     return Math.abs(along - BASTION.first - k * BASTION.pitch[this.faceGuns.length / 2]) < half;
@@ -571,7 +576,7 @@ export class BastionPlan extends FortPlan {
       for (let w = 1; w < BASTION.long[n] - 6.5; w += 0.9) {
         const near = Math.min(...Array.from({ length: n }, (_, k) => Math.abs(w - BASTION.first - k * pitch)));
         const [x, y] = pointOf(this.cx, side, THICK + 0.5, w);
-        if (near > 1.5 && !this.overOpening(x, y)) out.push({ x, y, w });
+        if (near > 1.7 && !this.overOpening(x, y)) out.push({ x, y, w });
       }
       return out.sort((p, q) => Math.abs(p.w - last) - Math.abs(q.w - last)).map(({ x, y }) => ({ x, y }));
     };

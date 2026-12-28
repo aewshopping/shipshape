@@ -666,7 +666,7 @@ code is expected to match it.
   * Everything that takes a ship takes one. Ask `ship.fort` or `plan.fort` for what differs: no hold, holes below water, helm, masts, tow, fleet, draught or course, and a mass past giving. Say "it", not "she".
   * Its shape is its plan's to tell (`covers`, `wallAt`, `embrasureAt`, `entry`, `levelOf`, `viaLadder`...), never `FORT`'s x and y.
   * A bastion's two walls are its `port` and `starboard` batteries, each `plan.splay` off its bow, not abeam: pass the plan to `facingOf`, `arcOf` and `nearestOf`, and use `sideNormal`, never ±90°. A straight one is `bowOnly`.
-  * A shot its walls stop is `walled` and hurts nobody; `board.letsIn` is the share that would get in, for the AI.
+  * A shot its walls stop is `walled` and hurts nobody; `board.letsIn` is the share that would get in, for the AI. Its own shot sets out from within the wall and is stopped by it likewise (`#intoOwnWall`: a `hit` with `by` the battery itself), and its embrasures are cut to `FORT.arcHalf`, so it can be fired on wherever it can fire.
   * Heated shot (`AMMO.hot`) and cold are both round: use `isRound` and `servesFor`, never `ammo === 'round'`.
   * Its people may be sent only to another battery they can walk to (`maySendTo`, `walk` in `afoot.js`; mode `foot`), but a man who came off a ship (`c.ship`, kept by `#signOn`) may always go back to her, and to no other. One taken is held or spiked, never sailed.
   * It needs nobody (the owner's): `minCrewOf` is 0, it never strikes for want of hands, and emptied it's its side's till an enemy is `entered`, but keeps nobody in the fight (`#inTheFight`).
@@ -1071,7 +1071,6 @@ There is no test suite for the game as a whole (ships have their trials: `lab/sh
      the weather gauge. A frigate with light guns loses to one with medium about 3 times in 4: the light ball's
      smaller hole decides it (`GUN_WEIGHTS.light.leak` 0.5); at 0.8, with a 0.8 reload, it's 15 to 22, but sloop
      duels shorten to 21 turns;
-   * the gun batteries: `GUIDES/battery-types.md`, section 8;
    * the bomb ship (AI against AI, a heavy mortar unless said): a medium one's shell kills and lights about a third as many
      as a heavy one's, but falls every turn; alone against a brig or frigate she wins about 1 in 10 with it (undecided 1 in 6) and 1 in 7 with a heavy (84 duels each). At 200 units about 19% of shells hit a frigate at once, 28% after she's lain still two
      turns and 42% after four, much the same whether he lies still or holds a course at 18; learning his range shell by

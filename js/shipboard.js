@@ -662,6 +662,12 @@ export class Shipboard {
     return this.plan.wallMet(x, y, dx, dy, (k) => this.walls[k].down);
   }
 
+  /** What comes of a shot of a battery's own fired from (x, y) along (dx, dy), if its wall stops it, with where (`x`, `y`); null if it flies clear. (Glancing off the cheek of an embrasure, it doesn't wear the wall.) */
+  ownWall({ x, y, dx, dy, ammo }) {
+    const met = this.wallMet(x, y, dx, dy);
+    return met && { ...this.#walled({ dx, dy, from: { x, y }, ammo }, met, null), x: met.x, y: met.y };
+  }
+
   /** How much of a volley from far off along (dx, dy) gets in past a battery's walls as they stand, 0 to 1: kept, to the nearest few degrees, till a section comes down. */
   letsIn(dx, dy) {
     const down = this.walls.filter((w) => w.down).length;

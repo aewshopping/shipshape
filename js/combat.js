@@ -13,6 +13,7 @@ import { burst, damped, debrisReach } from './fire.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
 import { Boarding, entered, muster, predictMeeting } from './boarding.js';
 import { TOW_HAND } from './shipboard.js';
+import { RUN_OUT } from './fortPlan.js';
 import { Tow, hindrance, lies } from './tow.js';
 
 let ballId = 1;
@@ -131,13 +132,12 @@ function neverBears(ox, oy, beamAngle, target, v, arc, range) {
   return Math.abs(Math.atan2(Math.sin(rel), Math.cos(rel))) - Math.asin(about / d) > arc + 1e-6;
 }
 
-/** Where a gun at local (gx, gy) on `side` fires from, in world space: over her side, or a bow gun's run out over her bow. */
+/** Where a gun at local (gx, gy) on `side` fires from, in world space: over her side, or a bow gun's run out over her bow; a battery's, from the neck of its embrasure, within the wall. */
 function muzzle(ship, side, gx, gy = 0) {
-  if (side === BOW) return toWorld(ship, ship.fort ? FORT.front + 0.4 : gx + 1.3, gy);
+  if (side === BOW) return toWorld(ship, gx + (ship.fort ? RUN_OUT : 1.3), gy);
   if (ship.plan.splay) {
     const a = facingOf(side, ship.plan);
-    const out = FORT.front + 0.4 - FORT.gunAt;
-    return toWorld(ship, gx + Math.cos(a) * out, gy + Math.sin(a) * out);
+    return toWorld(ship, gx + Math.cos(a) * RUN_OUT, gy + Math.sin(a) * RUN_OUT);
   }
   const f = ship.forward;
   const n = ship.sideNormal(side);
@@ -1007,6 +1007,7 @@ export class Combat {
       // Vertical speed so that the ball is at hAim when it reaches the aim point;
       // it then carries on until it strikes something, falls in or is spent.
       const vh = (hk - h0 + 0.5 * GUNS.gravity * tAim * tAim) / tAim;
+      if (ship.fort && this.#intoOwnWall(ship, ammo, ox, oy, a)) continue;
       this.balls.push({
         id: ballId++,
         owner: ship,
@@ -1032,6 +1033,18 @@ export class Combat {
     }
     // The flash and smoke go the way she was laid, not square out of her side.
     this.events.push({ type: 'shot', ship, side, ammo, x: ox, y: oy, h: GUNS.muzzleHeight, dirX: Math.cos(ang), dirY: Math.sin(ang), slot });
+  }
+
+  /**
+   * Whether a ball fired from a battery's gun at (ox, oy) along `a` strikes its own wall on the way out, laid as far
+   * round as the gun goes and flying wide, or at the edge of a fan of grape: there it stops, and leaves its mark.
+   */
+  #intoOwnWall(ship, ammo, ox, oy, a) {
+    const { x, y } = toLocal(ship, ox, oy);
+    const res = ship.board.ownWall({ x, y, dx: Math.cos(a - ship.heading), dy: Math.sin(a - ship.heading), ammo });
+    if (!res) return false;
+    this.events.push({ type: 'hit', by: ship, ammo, face: 'bow', h: GUNS.muzzleHeight, vx: Math.cos(a) * GUNS.ballSpeed, vy: Math.sin(a) * GUNS.ballSpeed, ...res, ship, ...toWorld(ship, res.x, res.y) });
+    return true;
   }
 
   /**

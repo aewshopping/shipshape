@@ -256,7 +256,8 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   enemy; there it stays. Its heavy guns fire ahead only (45° either way). It has no sails, helm, pumps or hold, and nothing fills or
   shifts it. It has no captain either, so its people fight without the heart one gives (see **Boarding**). It has walls to the front and sides, and its back is open. In a port it stands on the shore. A shot gets in only if its path takes it through one of the
   gaps the guns fire through, or by the back; there it can kill men and dismount guns. **Stone** stops everything that hits the wall itself, and won't burn;
-  **wood** lets some smash through. The more slantwise a shot comes at the front, the fewer find a gap. The walls are in sections, one before each gun
+  **wood** lets some smash through. The gaps are splayed as wide as the guns bear, so wherever they can fire on you, you can fire back in at them. Its own shot can't pass its walls
+  either: with the guns trained right round, about half of a load of grape strikes the edge of the gap. The walls are in sections, one before each gun
   and two down each side, and every ball they stop wears one down, the sides sooner than the front: a wooden one falls in a few good broadsides, a stone one only to a long pounding by
   the heaviest ships. With its section down a gun has no shelter. It's
   grappled, boarded and carried as a ship is. Ships can send hands to it. Nobody climbs a wall that's standing, nor a cliff: a boat goes round to its open back, or to a section that's down, and if it's ashore her men land where there's a
@@ -268,7 +269,7 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
 
   A **bastion battery** is a triangle. Its guns stand along two walls that meet at a rounded point, as many on each, and the third side is open, with no wall at all.
   Each wall is a side of its own, with its own shot button and arc: together they cover everything ahead and out to either beam.
-  But close under the point neither side's guns can reach: a narrow blind spot about two frigates long, marked off the point with its arcs. Cover it with another battery or a ship.
+  But close under the point neither side's guns can reach: a narrow blind spot about a frigate and a half long, marked off the point with its arcs. Cover it with another battery or a ship.
   All else is as for the straight one.
 
   **High ground.** In a port a battery may stand on a bluff or a stone platform, and its panel says so: **elevated** or **high**. From there its guns fire over rocks and trees, and round shot, hot or cold, reaches further: a third as far again if elevated, more than half as far

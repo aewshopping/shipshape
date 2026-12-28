@@ -20,7 +20,7 @@
 // Every look of a gun battery on one page, drawn by the game's own rules and painters: stone and timber, every number
 // of guns, each way about, knocked about, burnt and by night. What to look for is in GUIDES/battery-types.md, section 7.
 //
-//   lab/battery.html?only=close&hull=bastion   (`hull` `bastion`, or without it the straight one; `only` `close`, `heat`, `sizes`, `round`, `walls`, `hurt`, `blast`; all of them without)
+//   lab/battery.html?only=close&hull=bastion   (`hull` `bastion`, or without it the straight one; `only` `close`, `trained`, `heat`, `sizes`, `round`, `walls`, `hurt`, `blast`; all of them without)
 import { TURN_TIME, SIM_STEP } from '../js/config.js';
 import { relight } from '../js/palette.js';
 import { designOf, fit } from '../js/shipyard.js';
@@ -58,6 +58,16 @@ if (want('close')) {
     picture('At work with heated shot', [busy({ wall })], { w: wide(4), h: 24, d: 5 });
     const bare = build(battery({ wall }), { heading: -Math.PI / 2, crew: false });
     picture('Empty', [bare], { w: wide(4), h: 24, d: 5 });
+  }
+}
+if (want('trained')) {
+  head('Its guns trained as far round as they go, and dead ahead: each barrel lies clear in its embrasure');
+  for (const off of [-1.2, 0, 1.2]) {
+    const s = busy({ wall: off ? 'wood' : 'stone' });
+    const a = s.heading + off;
+    s.foes = [build(fit(designOf('brig')), { team: 'enemy', x: Math.cos(a) * 70, y: Math.sin(a) * 70 })];
+    s.board.traces.length = 0;
+    picture(`${Math.round((off * 180) / Math.PI)}°`, [s], { w: wide(4), h: 24, d: 4, dt: 9 });
   }
 }
 if (want('heat')) {

@@ -78,6 +78,12 @@ function builds(hull) {
 const sizeOf = (d) => `${d.extra > 0 ? '+' : ''}${d.extra}/${d.guns} guns${d.mortar ? `, ${d.mortar} mortar` : ''}`;
 const f1 = (v) => v.toFixed(1);
 
+/** Where a ball `q` set out from and the way it's going, in the frame of `s`. */
+function local(s, q) {
+  const c = Math.cos(s.heading), n = Math.sin(s.heading), v = Math.hypot(q.vx, q.vy), x = q.x0 - s.x, y = q.y0 - s.y;
+  return { x: x * c + y * n, y: y * c - x * n, dx: (q.vx * c + q.vy * n) / v, dy: (q.vy * c - q.vx * n) / v };
+}
+
 /** What stands on her deck, and the room each takes. */
 function fittings(P) {
   const box = (name, x, y, l, w) => ({ name, x, y, l, w });
@@ -96,14 +102,24 @@ function fittings(P) {
 }
 
 /**
+ * Whether a shot lies clear, by `r`, through an embrasure whose gun is at 0 along the wall: it crosses the outer face at
+ * `out`, slanting so that it's `out - slant * depth` along at `depth` in. Measured at the outer face, the neck and the
+ * inner face, the opening being straight between them.
+ */
+function throughGap(out, slant, r) {
+  const { neck, at } = FORT.embrasure;
+  const flare = Math.tan(FORT.arcHalf);
+  return [[0, neck + (FORT.front - at) * flare], [FORT.front - at, neck], [FORT.front - FORT.parapet, neck + (at - FORT.parapet) * flare]]
+    .every(([depth, half]) => Math.abs(out - slant * depth) < half - r);
+}
+
+/**
  * The same as is asked of a straight battery's walls (F2), of a bastion's: a shot along either wall gets in where an
- * embrasure is drawn and nowhere else, less gets in slantwise and nearly all by the open side; and any section
+ * embrasure is drawn and nowhere else, however slantwise, and nearly all by the open side; and any section
  * hammered long enough comes down, timber far sooner than stone, and stops no more.
  */
 function bastionWalls(d) {
   const bad = [];
-  const { inner, outer } = FORT.embrasure;
-  const deep = FORT.front - FORT.parapet;
   const stands = {};
   for (const wall of ['stone', 'wood']) {
     const fresh = () => build(fit({ ...d, wall })).board;
@@ -113,12 +129,11 @@ function bastionWalls(d) {
     const guns = P.faceGuns.slice(each).map((g) => P.by(g.x, g.y).along);
     let b = fresh();
     let shots = 0;
-    for (const s of [-1, 1]) for (const slant of [0, 0.2, -0.35]) for (let w = 4; w < P.sections[0].w1 - 5; w += 0.31) {
+    for (const s of [-1, 1]) for (const slant of [0, 0.2, -0.35, 0.7, -1]) for (let w = 4; w < P.sections[0].w1 - 5; w += 0.31) {
       if (!(shots++ % 4)) b = fresh();
       const [x, y] = pointOf(P.cx, s, 0.01, w);
       const a = s * P.splay + s * slant + Math.PI;
-      const at = w - Math.tan(slant) * deep; // where it comes to the inner face
-      const lies = (r) => guns.some((g) => Math.abs(w - g) < outer - r && Math.abs(at - g) < inner - r);
+      const lies = (r) => guns.some((g) => throughGap(w - g, Math.tan(slant), r));
       const r = b.shotHit({ lx: x, ly: y, h: 1, dx: Math.cos(a), dy: Math.sin(a), ammo: 'round', rangeFrac: 0.5 });
       if (lies(0.06) && r.walled) bad.push(`${wall}: a shot clean through an embrasure (${w.toFixed(1)} along, ${slant} aslant) was stopped`);
       if (!lies(-0.06) && wall === 'stone' && !r.walled) bad.push(`stone: a shot went through solid wall (${w.toFixed(1)} along, ${slant} aslant)`);
@@ -126,7 +141,7 @@ function bastionWalls(d) {
     const lets = (a) => P.letsIn(-Math.cos(a), -Math.sin(a));
     const [ahead, square, aslant, back] = [0, P.splay, P.splay + 0.7, Math.PI].map(lets);
     // (From behind, the ends of the walls themselves still stop some.)
-    if (!(aslant < square + 0.03 && square < 0.2 && ahead < 0.2 && back > 0.75)) bad.push(`${wall}: ${[ahead, square, aslant, back].map((v) => v.toFixed(2)).join(', ')} of the shot would get in from ahead, square to a wall, aslant and behind`);
+    if (!(aslant < 0.25 && square < 0.25 && ahead < 0.25 && back > 0.75)) bad.push(`${wall}: ${[ahead, square, aslant, back].map((v) => v.toFixed(2)).join(', ')} of the shot would get in from ahead, square to a wall, aslant and behind`);
     for (const [name, k] of [['a gun', 1], ['the point', 1 + each]]) {
       b = fresh();
       const q = b.walls[k];
@@ -697,9 +712,8 @@ const CHECKS = {
   },
 
   /**
-   * A shot gets into it just where its path lies clear: through every embrasure, straight ahead or a little to one side,
-   * and by the open back; the solid stone between them, and down its sides, stops every one, and timber most. The more
-   * slantwise the shot the fewer find an embrasure. Hammered long enough any section comes down, a side's sooner than the
+   * A shot gets into it just where its path lies clear: through every embrasure, from straight ahead round to
+   * as far as its guns train, and by the open back; the solid stone between them, and down its sides, stops every one, and timber most. Hammered long enough any section comes down, a side's sooner than the
    * front's and a wooden one far sooner than stone, and stops no more.
    */
   'F2 its walls stop shot': (hull, d) => {
@@ -728,19 +742,17 @@ const CHECKS = {
     // Shot by shot along the front: what the picture shows as an embrasure is one.
     for (const wall of ['stone', 'wood']) {
       const P = build(fit({ ...d, wall })).plan;
-      const { inner, outer } = FORT.embrasure;
-      for (const a of [0, 0.2, -0.35]) for (let y = -P.lines.beam + 0.05; y < P.lines.beam; y += 0.37) {
+      for (const a of [0, 0.2, -0.35, 0.7, -1]) for (let y = -P.lines.beam + 0.05; y < P.lines.beam; y += 0.37) {
         const b = build(fit({ ...d, wall })).board;
-        const at = y + Math.tan(a) * (P.lines.stem - FORT.parapet);
-        const clear = P.bowGuns.some((g) => Math.abs(y - g.y) < outer - 0.05 && Math.abs(at - g.y) < inner - 0.05);
-        const solid = !P.bowGuns.some((g) => Math.abs(y - g.y) < outer + 0.05 && Math.abs(at - g.y) < inner + 0.05);
+        const clear = P.bowGuns.some((g) => throughGap(y - g.y, -Math.tan(a), 0.06));
+        const solid = !P.bowGuns.some((g) => throughGap(y - g.y, -Math.tan(a), -0.06));
+        if (solid && Math.abs(y + Math.tan(a) * (P.lines.stem - FORT.parapet)) > P.lines.beam - FORT.wall) continue; // (in at the corner, it's the side wall's affair)
         const r = b.shotHit({ lx: P.lines.stem - 0.01, ly: y, h: 1, dx: -Math.cos(a), dy: Math.sin(a), ammo: 'round', rangeFrac: 0.5 });
         if (clear && r.walled) bad.push(`${wall}: a shot clean through an embrasure (at ${y.toFixed(1)}, ${a} aslant) was stopped`);
         if (solid && wall === 'stone' && !r.walled) bad.push(`stone: a shot went through solid wall (at ${y.toFixed(1)}, ${a} aslant)`);
         if (solid && b.shotHit({ lx: P.lines.stem - 0.01, ly: y, h: 1, dx: -Math.cos(a), dy: Math.sin(a), ammo: 'grape', rangeFrac: 0.2 }).walled !== true) bad.push(`${wall}: grape went through solid wall`);
       }
     }
-    for (const wall of ['stone', 'wood']) if (!(through(wall, 0.75) < through(wall, 0) * 0.8)) bad.push(`${wall}: as much gets in slantwise as from straight ahead`);
     const stands = {};
     for (const wall of ['stone', 'wood']) {
       const b = build(fit({ ...d, wall })).board;
@@ -759,6 +771,57 @@ const CHECKS = {
     }
     if (stands.stone >= 500 || stands.wood * 3 > stands.stone) bad.push(`a section stood ${stands.stone} shot in stone and ${stands.wood} in wood`);
     return bad;
+  },
+
+  /**
+   * Its own shot goes out as the enemy's comes in: clear of the wall as far round as each gun trains and in again along
+   * the same line, stopped by it further round, and over it once it's down. In a battle its guns laid as far round as
+   * they go hardly ever hit their own wall with round shot, and often with the edge of a fan of grape, and what they
+   * hit it with goes no further.
+   */
+  'F6 its own shot goes out by the gaps': (hull) => {
+    const bad = [];
+    for (const d of builds(hull)) {
+      const b = build(d).board, P = b.plan, seen = new Set();
+      for (const g of b.guns) {
+        const a = g.a ?? 0, run = FORT.embrasure.at - FORT.gunAt;
+        const x = g.x + Math.cos(a) * run, y = g.y + Math.sin(a) * run;
+        for (let k = -15; k <= 15; k++) {
+          const off = (k / 15) * FORT.arcHalf, dx = Math.cos(a + off), dy = Math.sin(a + off);
+          if (b.ownWall({ x, y, dx, dy, ammo: 'grape' })) seen.add(`${sizeOf(d)}: gun ${g.id} trained ${Math.round((off * 180) / Math.PI)}° fires into its own wall`);
+          const at = P.entry(x + dx * 60, y + dy * 60, -dx, -dy);
+          if (b.wallMet(at.x, at.y, -dx, -dy)) seen.add(`${sizeOf(d)}: gun ${g.id} can fire out at ${Math.round((off * 180) / Math.PI)}° and not be fired on`);
+        }
+        const k = P.sectionBy(x, y);
+        for (const off of [-1.3, 1.3]) {
+          const shot = { x, y, dx: Math.cos(a + off), dy: Math.sin(a + off), ammo: 'round' };
+          if (!b.ownWall(shot)) seen.add(`${sizeOf(d)}: gun ${g.id} fired through solid wall`);
+          for (const w of b.walls) w.down = true;
+          if (b.ownWall(shot)) seen.add(`${sizeOf(d)}: gun ${g.id} was stopped by a wall that's down`);
+          for (const w of b.walls) w.down = false;
+        }
+        if (b.walls[k].left < 1) seen.add('its own shot wore the wall away');
+      }
+      bad.push(...[...seen].slice(0, 3));
+    }
+    for (const ammo of ['round', 'grape']) {
+      const s = build(designOf(hull));
+      const side = s.board.batteries.at(-1), way = facingOf(side, s.plan) + FORT.arcHalf * 0.97; // (outward from the point)
+      const o = build(designOf('frigate'), { team: 'enemy', x: Math.cos(way) * 60, y: Math.sin(way) * 60, heading: way, idBase: 200, crew: 20 });
+      for (const q of s.board.batteries) s.ammo[q] = ammo;
+      s.orders.port = s.orders.starboard = true;
+      s.speed = o.speed = 0;
+      let own = 0, shots = 0;
+      const c = new Combat();
+      sail([s, o], 8, () => [0, 0], c, (events) => {
+        for (const e of events) if (e.type === 'shot' && e.ship === s) shots += AMMO[ammo].pellets ?? 1; else if (e.type === 'hit' && e.ship === s && e.by === s) { own++; if (!e.walled) bad.push('its own shot did it harm'); }
+        for (const q of c.balls) if (q.owner === s && q.t < 0.1 && s.board.ownWall({ ...local(s, q), ammo: 'grape' })) bad.push('a ball flew on out of solid wall');
+      });
+      const share = own / Math.max(1, shots);
+      if (!shots) bad.push(`it never fired its ${ammo}`);
+      else if (ammo === 'round' ? share > 0.1 : share < 0.05 || share > 0.6) bad.push(`${Math.round(share * 100)}% of its ${ammo}, laid as far round as it goes, hit its own wall`);
+    }
+    return [...new Set(bad)];
   },
 
   /** With a furnace its people carry hot shot to the guns; with nobody to carry it, or no furnace, they fire it cold. */

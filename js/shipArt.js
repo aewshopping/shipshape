@@ -28,7 +28,7 @@ import { drawMan, drawHanging, drawFallen, dotColour, viewFor } from './crewArt.
 import { fallOf, shaded } from './shadows.js';
 import { FORT_HIGH, hearthOf, paintWorn, wearOf } from './fortArt.js';
 import { Scorch } from './fireArt.js';
-import { behind } from './fortPlan.js';
+import { behind, RUN_OUT } from './fortPlan.js';
 
 const TAU = Math.PI * 2;
 const R = RAMPS;
@@ -1002,8 +1002,9 @@ export class ShipArt {
       if (foe) {
         const wx = foe.x - ship.x;
         const wy = foe.y - ship.y;
-        const tx = wx * c + wy * s - g.x;
-        const ty = -wx * s + wy * c - g.y;
+        const from = ship.fort ? behind(g, -RUN_OUT, 0) : g; // (a battery's is trained about its muzzle)
+        const tx = wx * c + wy * s - from.x;
+        const ty = -wx * s + wy * c - from.y;
         if (Math.hypot(tx, ty) < reachOf(ship.ammo[g.side], ship.stand) * TRAIN_REACH) {
           let rel = Math.atan2(ty, tx) - face;
           rel = Math.atan2(Math.sin(rel), Math.cos(rel));
@@ -1035,7 +1036,9 @@ export class ShipArt {
     const face = g.a ? g.a : bow && !g.heave ? 0 : (out * Math.PI) / 2;
     const dir = face + askew + (g.working ? this.train.get(g) ?? 0 : 0);
     const back = RECOIL * recoil(g);
-    const at = g.a ? { x: g.x - Math.cos(g.a) * thrown, y: g.y - Math.sin(g.a) * thrown } : g.heave ? b.heaveAt(g) : { x: g.x - (bow ? thrown : 0), y: g.y - (bow ? 0 : thrown) };
+    // A battery's is slewed round about its muzzle, which stays in the neck of its embrasure (`RUN_OUT`).
+    const neck = b.plan.fort && g.working ? behind(g, -RUN_OUT, 0) : null;
+    const at = neck ? { x: neck.x - Math.cos(dir) * RUN_OUT, y: neck.y - Math.sin(dir) * RUN_OUT } : g.a ? { x: g.x - Math.cos(g.a) * thrown, y: g.y - Math.sin(g.a) * thrown } : g.heave ? b.heaveAt(g) : { x: g.x - (bow ? thrown : 0), y: g.y - (bow ? 0 : thrown) };
     const gx = (at.x - Math.cos(dir) * back) * U;
     const gy = (at.y - Math.sin(dir) * back) * U;
     const a = rot + dir;
