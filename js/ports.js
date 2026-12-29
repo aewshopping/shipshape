@@ -150,9 +150,13 @@ export const PORTS = {
       { deep: 0.03, at: [[1142, 500], [1147, 530], [1140, 555], [1170, 565], [1185, 530], [1165, 500]] },
       { deep: 0.03, at: [[1158, 602], [1180, 622], [1185, 660], [1225, 650], [1210, 620], [1180, 595]] },
       { deep: 0.03, at: [[1155, 708], [1155, 735], [1118, 746], [1130, 780], [1195, 775], [1190, 740], [1170, 705]] },
+      // What lies about its mouth, from the pilots of 1826 and 1913, as the plate has none of it: roughly, a few points each.
+      { deep: 0.14, at: [[833, 321], [862, 287], [888, 274], [894, 285], [882, 306], [876, 328]] }, // St Elmo's spit, running out east across the way in
+      { deep: 0.14, at: [[940, 338], [948, 323], [966, 322], [978, 334], [956, 346]] }, // the reef off Ricasoli, on the other hand
+      { deep: 0.08, at: [[713, 303], [742, 292], [763, 308], [764, 328], [725, 331]] }, // and the one about Dragut Point, at the mouth of Marsamxett
     ],
     skerries: [[527, 282], [553, 278], [572, 286]],
-    awash: [[390, 261], [540, 283], [562, 283], [640, 306], [612, 306], [1092, 350], [1160, 352], [1285, 329], [1342, 303]],
+    awash: [[390, 261], [540, 283], [562, 283], [640, 306], [612, 306], [1092, 350], [1160, 352], [1285, 329], [1342, 303], [873, 314], [747, 313]],
     palms: [[640, 345, 4], [600, 350, 5], [660, 350, 3], [560, 420, 5], [520, 520, 5], [1080, 470, 4], [1060, 380, 3], [1150, 420, 5], [1230, 480, 5], [1060, 760, 5], [900, 850, 3], [760, 790, 5], [1240, 720, 5]],
     town: {
       style: 'maltese',
@@ -216,8 +220,12 @@ export const PORTS = {
       { deep: 0.02, at: [[1540, 1430], [1508, 1434], [1503, 1455], [1503, 1590], [1509, 1625], [1522, 1660], [1545, 1670]] }, // the shoal ground under the Line Wall, that the plate has dotted
       { deep: 0.02, at: [[1500, 1716], [1508, 1732], [1518, 1760], [1528, 1784], [1540, 1780], [1534, 1748]] }, // and the rocks at the back of the South Mole
       { deep: 0.02, at: [[1664, 1880], [1672, 1892], [1652, 1922], [1638, 1938], [1632, 1968], [1620, 1968], [1628, 1930], [1645, 1905]] }, // and about Europa, on the Mediterranean side
+      // What the pilots of 1826 and 1913 warn of, roughly.
+      { deep: 0.05, at: [[1561, 1903], [1522, 1874], [1515, 1856], [1544, 1849], [1570, 1878]] }, // the Seven Sisters, off Rosia and Camp Bay
+      { deep: 0.14, at: [[1551, 1940], [1569, 1993], [1600, 2009], [1634, 2001], [1650, 1965], [1619, 1940]] }, // the reef about Europa Point
+      { deep: 0.06, at: [[1345, 1623], [1356, 1608], [1375, 1613], [1380, 1629], [1361, 1636]] }, // the Pearl Rock: it lies some 4 km further off, out at the bay's south-west corner, and is brought in here at the owner's asking
     ],
-    skerries: [], awash: [], palms: [],
+    skerries: [[1529, 1861]], awash: [[1536, 1876], [1601, 1998], [1359, 1620], [1369, 1624]], palms: [],
     bluffs: [
       // Windmill Hill, over the bay's southern end.
       { seed: 57, back: 44, rim: [[1630, 1880, 0], [1631, 1900, 0], [1625, 1911, 2], [1616, 1905, 9], [1606, 1890, 17], [1601, 1862, 18], [1599, 1836, 17], [1594, 1806, 9], [1586, 1780, 0]] },
@@ -362,9 +370,14 @@ export const PORTS = {
       { deep: 0.03, at: [[1505, 1195], [1535, 1240], [1560, 1300], [1560, 1400], [1540, 1460], [1525, 1560], [1490, 1600], [1455, 1570], [1480, 1500]] },
       { deep: 0.02, at: [[730, 888], [788, 886], [800, 905], [806, 962], [780, 975], [730, 962], [722, 925]] }, // the foul ground between the Eguillette and Balaguier, dotted on Roux's plate
       { deep: 0.02, at: [[585, 1010], [620, 985], [740, 1000], [752, 1040], [735, 1062], [650, 1062], [600, 1090], [560, 1110]] }, // and the strand behind Balaguier
+      { deep: 0.08, at: [[905, 700], [852, 706], [850, 726], [876, 748], [908, 776], [935, 765]] }, // the Tasse, that runs a cable out into the narrows from the Grosse Tour
+      { deep: 0.03, at: [[780, 858], [806, 858], [826, 870], [814, 888], [785, 890]] }, // the Basse de l'Éguillette, reaching out to meet it
+      { deep: 0.08, at: [[838, 624], [851, 614], [866, 624], [858, 640], [842, 639]] }, // the Banc de l'Âne, and one of the lesser shoals by it, both across the straight way up to the town
+      { deep: 0.14, at: [[692, 668], [712, 658], [728, 674], [714, 690], [696, 686]] },
+      { deep: 0.14, at: [[905, 745], [930, 790], [1010, 793], [1130, 735], [1230, 682], [1500, 735], [1640, 825], [1660, 800], [1500, 680], [1150, 650], [1000, 700]] }, // the bank all along from the Grosse Tour to Cap Brun
     ],
     skerries: [[1520, 1625]],
-    awash: [[890, 756], [936, 750], [884, 722], [790, 846], [798, 882], [1500, 1010], [1530, 1030], [1552, 1068], [1848, 738], [1868, 765], [1310, 640], [1080, 676]],
+    awash: [[890, 756], [936, 750], [884, 722], [790, 846], [798, 882], [1500, 1010], [1530, 1030], [1552, 1068], [1848, 738], [1868, 765], [1310, 640], [1080, 676], [822, 868], [866, 730]],
     palms: [],
     // Fort Lamalgue's hill, over Fort Saint-Louis.
     bluffs: [{ back: 60, seed: 23, rim: [[1342, 556, 0], [1332, 567, 7], [1314, 577, 14], [1294, 582, 18], [1270, 584, 18.2], [1246, 582, 18], [1226, 577, 13], [1212, 569, 6], [1204, 558, 0]] }],
@@ -470,9 +483,14 @@ export const PORTS = {
       { deep: 0.14, at: [[1090, 426], [1112, 412], [1150, 400], [1175, 440], [1170, 460], [1130, 452], [1104, 448]] }, // between the Maiden's Tower and Scutari
       { deep: 0.14, at: [[1380, 712], [1450, 716], [1452, 790], [1436, 820], [1410, 800], [1394, 750]] }, { deep: 0.13, at: [[1500, 1020], [1560, 920], [1640, 930], [1680, 1000], [1650, 1100], [1600, 1080]] }, // the bays either side of Kadikeui
       { deep: 0.05, at: [[1446, 1000], [1476, 1026], [1491, 1052], [1512, 1040], [1512, 1002]] }, // off the point of Moda
+      // What the pilots of the Bosphorus warn of, roughly, as Kauffer's plan has no soundings.
+      { deep: 0.14, at: [[952, 635], [977, 662], [992, 696], [986, 720], [844, 768], [834, 723], [936, 686]] }, // the mud about the Seraglio's point
+      { deep: 0.14, at: [[1165, 345], [1125, 390], [1135, 470], [1225, 600], [1290, 650], [1200, 480], [1165, 400]] }, // the flat before Scutari, from the Maiden's Tower down to Haidar Pasha
+      { deep: 0.03, at: [[1398, 824], [1439, 814], [1444, 827], [1401, 835]] }, // the ridge of an ancient mole, off Kadikeui
+      { deep: 0.14, at: [[1452, 1000], [1478, 1006], [1490, 1149], [1449, 1158], [1438, 1044]] }, // and the Fanar bank, south from Moda
     ],
     skerries: [[1488, 1048], [1496, 1041], [1106, 431], [1127, 441]],
-    awash: [[1484, 1056], [1500, 1052], [1108, 446], [1262, 640], [1250, 606], [950, 728], [962, 716]],
+    awash: [[1484, 1056], [1500, 1052], [1108, 446], [1262, 640], [1250, 606], [950, 728], [962, 716], [1404, 829], [1418, 826]],
     palms: [],
     garrison: [
       ['bastion', 'Seraglio Point', { extra: 1, crew: 24, furnace: true }], ['battery', 'Cannon Gate', { extra: 2, crew: 24 }], ['battery', 'Tophana Battery', { extra: 2, crew: 24 }], ['battery', 'Galata Battery', { extra: 2, crew: 24 }], ['bastion', 'Scutari Battery', { extra: 1, crew: 24 }],
@@ -590,9 +608,20 @@ function turnOf(degrees) {
   return { c: c * c - s * s, s: 2 * s * c };
 }
 
-/** Where its chart begins on the side he comes in by, as it's the sea that lies there: a little beyond the furthest of its banks, on a whole square of the painter's. */
+/**
+ * Where its chart begins on the side he comes in by, as it's the sea that lies there: a little beyond the furthest of its banks, and of its shore as far
+ * as the map goes (or the shore would run off the chart, and be painted turned back on itself over open water), on a whole square of the painter's.
+ */
 function seaward(port) {
-  const { side } = port.enter, from = (k) => Math.max(-FRAME, Math.floor((Math.min(...port.banks.flatMap(({ at }) => at.map(([x, y]) => placed(port, x, y)[k]))) - CLEAR) / 8) * 8);
+  const { side } = port.enter, land = port.land.map(([x, y]) => placed(port, x, y));
+  const from = (k) => {
+    let least = Math.min(...port.banks.flatMap(({ at }) => at.map(([x, y]) => placed(port, x, y)[k])));
+    land.forEach((a, n) => {
+      const b = land[(n + 1) % land.length], parts = Math.ceil(Math.hypot(b[0] - a[0], b[1] - a[1]) / 8) || 1;
+      for (let s = 0; s <= parts; s++) if (Math.abs(a[1 - k] + (b[1 - k] - a[1 - k]) * s / parts) <= FRAME) least = Math.min(least, a[k] + (b[k] - a[k]) * s / parts);
+    });
+    return Math.max(-FRAME, Math.floor((least - CLEAR) / 8) * 8);
+  };
   return { minX: side === 'west' ? from(0) : -FRAME, minY: side === 'north' ? from(1) : -FRAME };
 }
 
