@@ -55,7 +55,7 @@ export class Ship {
     /** Her guns are all in her bow (a galley or gunboat): both shot buttons choose theirs, as one. */
     this.bowOnly = !!stats.plan && !stats.plan.guns.length && stats.plan.bowGuns.length > 0;
     this.board = new Shipboard(this.ammo, crew, idBase, stats.plan, stats.gunWeight, stats.standardCrew);
-    this.spiked = false; // a battery left empty by those who took it, its guns spiked (`spike`)
+    this.spiked = false; // a battery whose guns those who took it have spiked (`spike`): theirs, but only walls
     this.grounds = null; // the land a battery stands on (`stand`)
     this.posts = null; // ...and every battery of the battle, this one too (`walk`, afoot.js)
     this.moor = null; // where a battery was built (`fort`): nothing shifts it
@@ -142,6 +142,7 @@ export class Ship {
    * passes for a neutral is let alone unless he has marked her himself; and a neutral takes nobody for one.
    */
   knowsFoe(o) {
+    if (o.spiked && !o.board.crewAlive) return false; // an empty battery that can never fire again is nobody's enemy
     return o.side !== this.side && !this.neutral && (!o.seemsNeutral || this.activeOrders.target === o);
   }
 
@@ -705,9 +706,9 @@ export class Ship {
     this.ground = null;
   }
 
-  /** A battery taken and not kept: its guns are spiked and it's left empty, no use to either side. */
+  /** A battery taken has its guns spiked: whoever's in it, it never fires again. */
   spike() {
-    Object.assign(this, { alive: false, struck: true, captured: false, capturedBy: null, spiked: true });
+    this.spiked = true;
     for (const g of this.board.guns) Object.assign(g, { working: false, loaded: null, progress: 0 });
   }
 

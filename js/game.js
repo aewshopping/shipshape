@@ -1626,11 +1626,16 @@ export class Game {
       if (!prize.captured || prize.sinking || prize.prize || !prize.capturedBy) continue;
       const captor = prize.capturedBy;
       const terms = b.prizeTerms(prize, captor);
-      const scuttle = () => b.scuttle(prize, captor, this.combat.events);
-      if (this.mode === 'one' && captor.team === 'enemy') {
+      const robot = this.mode === 'one' && captor.team === 'enemy';
+      const scuttle = (n) => (prize.fort ? b.spike(prize, captor, terms.canSplit ? n : null, this.combat.events, robot) : b.scuttle(prize, captor, this.combat.events));
+      if (terms.why === 'guns') { // a battery with nothing left to fire: there's nothing to choose
+        scuttle(terms.aboard);
+        continue;
+      }
+      if (robot) {
         const plan = planPrize(terms);
         if (plan.sail) b.commission(prize, captor, plan.n, this.combat.events);
-        else scuttle();
+        else scuttle(terms.aboard);
         continue;
       }
       // Sailed by a captain playing: she's the ship he takes in hand first, to plot her course.
@@ -1670,7 +1675,7 @@ export class Game {
     }
     const { prize, captor } = q;
     const who = q.admiral ? `${q.admiral}: the` : 'The';
-    const why = { hands: `Too few hands to ${prize.fort ? 'hold it: leave it' : 'work her: scuttle her'}?`, guns: 'It has no guns left: leave it?' }[q.why];
+    const why = { hands: 'Too few hands to work her: scuttle her?' }[q.why];
     const step = q.canSplit && !q.why;
     const n = step ? Math.max(q.min, Math.min(q.max, q.aboard || Math.ceil((q.min + q.max) / 2))) : q.aboard;
     const next = () => {
@@ -1678,12 +1683,12 @@ export class Game {
       this.#askPrize(asked, then);
     };
     this.#openSheet([captor, prize], {
-      question: `${who} ${q.name} is yours. ${why ?? (prize.fort ? 'Hold it, or spike its guns and leave?' : 'Sail her, or scuttle her?')}`,
+      question: `${who} ${q.name} is yours. ${why ?? (prize.fort ? 'Hold it, or spike its guns?' : 'Sail her, or scuttle her?')}`,
       counts: (k) => [q.home + q.aboard - k, k + q.others],
       n, min: q.min, max: q.max, step,
-      note: () => (step || q.why ? '' : `${prize.fort ? 'Its garrison is' : 'Her prize crew are'} the hands ${prize.fort ? 'in it' : 'aboard her'} now.`),
+      note: () => (step || q.why ? '' : prize.fort ? 'Your men stay in it, whichever you choose, till you send them on.' : 'Her prize crew are the hands aboard her now.'),
       buttons: [
-        { label: prize.fort ? '🔨 Spike it' : '🔥 Scuttle', cls: 'alt', act: () => { q.scuttle(); next(); } },
+        { label: prize.fort ? '🔨 Spike it' : '🔥 Scuttle', cls: 'alt', act: (k) => { q.scuttle(k); next(); } },
         { label: prize.fort ? '🚩 Hold it' : '⛵ Sail her', disabled: !!q.why, act: (k) => { q.sail(k); next(); } },
       ],
     });
@@ -3609,7 +3614,7 @@ export class Game {
         case 'spiked': {
           this.audio.thud(0.6);
           const p = this.#project(e.x, 0, e.y);
-          this.ui.notice(`${e.ship.name}: guns spiked, and left empty`, p.x, p.y - 40, 'word');
+          this.ui.notice(`${e.ship.name}: guns spiked`, p.x, p.y - 40, 'word');
           break;
         }
         case 'struck': {

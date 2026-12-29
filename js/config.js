@@ -1150,7 +1150,9 @@ export const TRANSFER = Object.freeze({
   besideGap: 0.5,       // units of water between her side and a boat lying alongside, or one that ships are passing
   arrive: 2,            // a boat this near a ship's hull comes alongside her
   turnAt: 6,            // units short of a point her course turns at that she makes for the next
-  ashore: 0.12,         // seconds between one man and the next getting out of her, to go up to a battery on foot
+  ashore: 0.25,         // seconds between one rank and the next getting out of her, to go up to a battery on foot
+  abreast: 3,           // men in a rank of a party on foot, where the way's wide enough...
+  elbow: 1.1,           // ...and units between one of them and the next
   strokes: 2.4,         // strokes of her oars a second, pulling hard (for the drawing: her speed is boatSpeed)
   // What shot does to a boat. A round shot stoves her in; chain shot (made for the rigging) seldom finds
   // her low hull; grape kills the men as on any deck (AMMO.grape.killChance a ball).

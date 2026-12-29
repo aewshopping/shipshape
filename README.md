@@ -266,11 +266,11 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   and two down each side, and every ball they stop wears one down, the sides sooner than the front: a wooden one falls in a few good broadsides, a stone one only to a long pounding by
   the heaviest ships. With its section down a gun has no shelter. It's
   grappled, boarded and carried as a ship is. Ships can send hands to it. Nobody climbs a wall that's standing, nor a cliff: a boat goes round to its open back, or to a section that's down, and if it's ashore her men land where there's a
-  way up to it (a beach, or the steps of a quay) and go on foot, however far round that is, by paths, ramps and gates. Its people turn and fire their muskets at any coming to storm it.
+  way up to it (a beach, or the steps of a quay) and go on foot, however far round that is, by paths, ramps and gates. They go in a huddle, and each man attacks as he gets there. Its people turn and fire their muskets at any coming to storm it.
   Its own people can go only to another battery they can walk to, never to a ship; but men you sent there from a ship can always go back to her (see **Sending hands across**).
   It never strikes for want of hands: you may empty it, and it's still yours, but it does nothing, and the first enemy inside has it.
   With its last gun gone it's beaten, but its people have up to three turns to get away to another battery of yours by **Transfer** before it strikes. **Strike** offers **Blow it up** in place
-  of burning: its people drop everything and run clear, out by the back, and it goes up in the third turn with anyone still inside, leaving a ruin no ship can sail through. With the enemy already in it they stay and fight. One you've carried you may hold, or spike its guns and leave.
+  of burning: its people drop everything and run clear, out by the back, and it goes up in the third turn with anyone still inside, leaving a ruin no ship can sail through. With the enemy already in it they stay and fight. One you've carried you may hold, or spike its guns so they never fire again. Either way your men stay in it, with its people their prisoners, till you send them on: to another battery, or back to their ship.
 
   A **bastion battery** is a triangle. Its guns stand along two walls that meet at a rounded point, as many on each, and the third side is open, with no wall at all.
   Each wall is a side of its own, with its own shot button and arc: together they cover everything ahead and out to either beam.

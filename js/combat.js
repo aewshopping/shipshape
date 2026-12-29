@@ -942,10 +942,10 @@ export class Combat {
   /**
    * Whether a battery with its last gun gone gives up now. First its people are sent away to the nearest other battery with
    * berths for any of them, and it holds on till they're off, or `FORT.leaveBy` seconds at most. With the enemy inside
-   * its walls it's fought out hand to hand instead. (Ordered burnt, it's to be blown up, guns or no guns.)
+   * its walls it's fought out hand to hand instead. (One with its guns spiked was never expected to fire. Ordered burnt, it's to be blown up, guns or no guns.)
    */
   #silenced(s) {
-    if (s.board.workingGuns || s.board.condemned) return false;
+    if (s.board.workingGuns || s.board.condemned || s.spiked) return false;
     if (s.silent === null) {
       s.silent = 0;
       this.events.push({ type: 'silenced', ship: s, x: s.x, y: s.y });

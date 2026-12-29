@@ -136,7 +136,7 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   // Neutrals, and any ship that passes for one, are no enemies of hers; a neutral shuns a side that has harmed her.
   const enemies = fleet.filter((s) => s.alive && (me.neutral ? me.wary.has(s.side) : me.knowsFoe(s)));
   // The nearest first, a bomb ship reckoned nearer than she is: she's best dealt with soon, and close aboard.
-  const reckon = (s) => Math.hypot(s.x - me.x, s.y - me.y) * (mortarOf(s) ? BOMB_FIRST : s.fort && !me.fort ? FORT_LAST : 1);
+  const reckon = (s) => Math.hypot(s.x - me.x, s.y - me.y) * (mortarOf(s) ? BOMB_FIRST : s.fort && !me.fort ? FORT_LAST * (s.spiked ? 3 : 1) : 1);
   enemies.sort((p, q) => reckon(p) - reckon(q));
   const main = foe && enemies.includes(foe) ? foe : enemies[0] ?? (foe && !me.neutral && !foe.seemsNeutral ? foe : null);
   if (me.fort) return manBattery(me, enemies, boats, fleet, fireThreshold, island);
