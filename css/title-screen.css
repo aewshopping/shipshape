@@ -10,6 +10,7 @@
 }
 
 body.title #title-scene { display: block; }
+body.ashore #title-scene { display: none; } /* (the campaign's beginning is drawn on the map) */
 
 .screen.start {
   background: none;

@@ -119,12 +119,13 @@ Every ship has exactly the same speed, turning, guns, crew and range.
 
 **Start** offers a **Campaign**, a **Custom battle** and a **Challenge battle** (still to be built).
 
-The Armament has beaten Nelson at the Nile, taken him prisoner, and is to sail for Gibraltar. You get the news on a beach in
-Cyprus, alone, with a rowing boat. The Armament isn't hunting you, but if it's at Gibraltar before you the war is lost: build a fleet
+First say what you're to be called. The Armament has beaten Nelson at the Nile, taken him prisoner, and is to sail for Gibraltar. You get the news on a beach in
+Cyprus from Thomas Softy, your old first mate, who has a rowing boat and tells you how things stand all through the campaign. Tap what's being said to have it
+all at once, and again to go on. The Armament isn't hunting you, but if it's at Gibraltar before you the war is lost: build a fleet
 from the ships you take on the way, be there first and hold it, and then sail for Toulon to free Nelson.
 
-Drag the map to look about, and pinch or turn the wheel to zoom; tap one of the gold places you can sail to, and what waits there is told under the map: the French,
-the neutrals, the land about, and whether it's by night or in a wind. **Set Sail** takes you there to fight.
+Drag the map to look about, and pinch or turn the wheel to zoom; tap one of the gold places you can sail to, and what waits there is told under the map: the French and
+any prisoners they hold, the neutrals, the land about, and whether it's by night or in a wind. **Set Sail** takes you there to fight.
 
 * **Turns.** To sail to the next place and fight there takes a turn, win or lose. The Armament lies at the Nile for four turns, repairing, and then goes a place
   a turn, as you do. You can see where the Armament lies, but not which way it will go: that differs from one campaign to the next. The page warns you of any
@@ -134,7 +135,7 @@ the neutrals, the land about, and whether it's by night or in a wind. **Set Sail
 * **Ships.** Every ship you hold when a battle is won is yours to keep, and is made good before the next. Begin with neutrals: the
   first of your men on a neutral's deck wins her over, crew and all. A ship you lose is gone for good.
 * **Sailors.** All your ships are manned from one company. It grows by the crews of the neutrals you win over and by Nelson's men, held
-  prisoner in each French ship you take: no others. The dead stay dead, and
+  prisoner in the French ships you take, more in some than in others, and in one or two of the ports: no others. The dead stay dead, and
   the wounded keep their wooden legs. Only you, the admiral, always live to fight the next battle.
 * **Fleet.** Before each battle, once you have more than one ship, you choose which of them sail and how many hands go in each. **Share out**
   does it for you. Whoever stays behind is safe, whatever comes of the battle.
@@ -143,14 +144,15 @@ the neutrals, the land about, and whether it's by night or in a wind. **Set Sail
   fights you again. Lose, and it sails on; but the ships you sank or took are gone from it for good. Beat it and there's no more race.
 * **Losing a battle** loses you every ship that sailed, but not those that stayed. You may fight there again or go another way. Get ships clear off the edge of the
   map instead, and you keep those and sail on. Abandon a battle and you lose only the turn.
-* **The way** is yours to choose: any line on the map can be sailed, either way. The quickest roads all go by Malta. The Sublime Porte, Sevastopol beyond
-  it, Venice, Tripoli, Genoa, Barcelona, Toulon and Lisbon lie off them: each has ships to be had, and costs you turns. To go back through a place
-  you've been to takes a turn too, but there's nobody left there to fight.
+* **The way** is yours to choose: any line on the map can be sailed, either way. The quickest roads all go by Malta. The Sublime Porte, the Black Sea beyond
+  it, the Venice Lagoon, Tripoli, the Ligurian Sea, Catalonia, Toulon and the Atlantic lie off them: each has ships to be had, and costs you turns. The further west, the harder the
+  fighting. Go back to a place you've been to and there's always a French patrol in it, the stronger the more ships and men you have, so there are ships and sailors to be had anywhere for a turn. A port you've won stays yours, batteries and all.
+* **The Sublime Porte** is the Sultan's, and he's your friend: his five batteries fire on any Frenchman who comes within their reach, but their own officers command them, and if your ships are lost they won't win the day for you.
 * **Gibraltar** is where the Armament is best met: you fight it in the harbour under the Rock, and hold the port and all six of its stone batteries, with their red-hot shot, besides your fleet. Come early and there's no battle till it does; **Wait**
   passes the time, and your fleet is repaired meanwhile. Lose there, or abandon the battle, and the campaign is over: nothing is left to stop the invasion of England.
-* **Toulon**, with its own batteries, is the last battle of all, once the Armament is beaten, wherever that was. Lose it then and you may try again with the fleet you had. You can go there sooner and try your luck, as at any other place, but it's
+* **Toulon**, behind eight stone batteries, three of them with red-hot shot, is the last battle of all, once the Armament is beaten, wherever that was. Lose it then and you may try again with the fleet you had. You can go there sooner and try your luck, as at any other place, but it's
   stronger than nearly any fleet you'll have by then.
-* The land about a battle is what the map shows there, on the same sides. At Tripoli it's the harbour itself, with six batteries of six heavy guns: two on the mole, one under the
+* The land about a battle is what the map shows there, on the same sides, but no two battles have quite the same coast, except at the ports. You come in by the side you sailed from. At Tripoli it's the harbour itself, with six batteries of six heavy guns: two on the mole, one under the
   castle, one on the beach and two on the English Fort's height. At Malta too, with two batteries on each point of its mouth and two on the anchorage, but these are wooden: round shot breaks them down, and they burn. All must be taken, blown up or silenced to win there. A deep ship can't come in without passing under their guns; men in boats can storm any of them.
 * The game remembers how far you've come. **Start again** (tap it twice) begins a new campaign.
 
@@ -182,10 +184,11 @@ then what follows. **Ships** is the shipyard. The game remembers it all.
   round that side. Choose **Shoals** (open sea with them), **Islands**, a sea of six to ten tropic islands about the
   battle, clear of where the fleets deploy and with open water between them (each with a reef and shallows, a beach, palms and
   jungle, and the bigger ones granite heights; **Change the map** makes it a single island, or more of them), **Barbary Coast**, a desert shore all along the south of the map, with bays, rocky points and a sand spit or two (no
-  escape that way), **Deep sea**, nothing but water, or one of three
+  escape that way), **Deep sea**, nothing but water, or one of five
   real harbours from old plans, always the same: **Tripoli**, a white town under a red castle, a reef to seaward, shoals within, and a mole; **Malta**, its long deep harbour behind a narrow mouth, forts on both points of it
-  and more inside, with wide open sea to come in from; or **Gibraltar**, a British garrison town under the great Rock, its harbour shut in by three long moles with a way in between each, and batteries on the moles and all along the front, each with a furnace for red-hot shot. **Port held by** says
-  whether the French or the British defend it, and the other side attacks. Its six batteries always go with it, so the
+  and more inside, with wide open sea to come in from; **Gibraltar**, a British garrison town under the great Rock, its harbour shut in by three long moles with a way in between each, and batteries on the moles and all along the front, each with a furnace for red-hot shot; **Toulon**, the great French arsenal, up two roads with a narrow
+  way between them, its town and basins at the head of the inner one, and eight batteries, three with a furnace, at the narrows; or the **Sublime Porte**, Constantinople, with the Sultan's palace on its point, the Golden Horn behind it and Scutari over the water, a place to look about in, whose five batteries guard little but the mouth of the Horn. **Port held by** says
+  whether the French or the British defend it, and the other side attacks. Its batteries always go with it, so the
   defenders choose only the ships they have besides, or none. The map is made from its **chart**, a number
   shown below it: the same number always gives the same land, shoals, rocks and field (where they lie and the bearing
   the fleets meet on), and, with a wind, the same wind. A new chart is drawn for each battle; type a number (the report names
@@ -276,7 +279,7 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
 
   **High ground.** In a port a battery may stand on a bluff or a stone platform, and its panel says so: **elevated** or **high**. From there its guns fire over rocks and trees, and round shot, hot or cold, reaches further: a third as far again if elevated, more than half as far
   again if high. Grape and chain carry no further than from low ground. You can fire back at it over the same rocks once it's within your own reach. Close under a cliff a high battery's guns can't reach you, nor yours it: a dotted line across its arc shows how near.
-  Nobody can grapple it up there: it must be stormed from the land. One on low ground by the sea can be grappled and boarded from a ship alongside.
+  Nobody can grapple it up there: it must be stormed from the land. One at ground level by the sea can be grappled and boarded from a ship alongside. You can tell them apart on the map: a battery that's built up shows a tall face of wall and throws a long shadow, and one at ground level shows only its parapet and a short shadow.
 
 ### One player or two
 
@@ -772,6 +775,8 @@ All code is plain ES modules in `js/`:
 | `campaign.js` | The campaign: its map of the Mediterranean, the places and the ways between them, the battle at each, and the player's ships and sailors |
 | `campaignArt.js`, `campaignPage.js` | The campaign's map painted in square tiles, and the page it's on |
 | `fleetPage.js` | The page before a campaign's battle: which ships sail, and the hands in each |
+| `story.js`, `speaker.js`, `portraits.js` | The campaign's story, the box it's told in, and the faces of those who tell it |
+| `namePage.js`, `beach.js` | How a campaign begins: the player's name, and Thomas Softy rowing in to the beach |
 | `modes.js` | The page that offers the campaign, a custom battle or a challenge |
 | `sea.js` | The sea: its darker patches, the swell and the pixel wave crests |
 | `land.js` | Paints the island from its chart: ground, trees, rocks, granite and surf, in tiles a zoom |

@@ -1,4 +1,4 @@
-// Proves a port's town is sound (js/barbary.js or js/knights.js, js/townArt.js): that wherever something stands, something is painted, so no sea shows behind a wall; that its colours fit a byte a pixel; that nothing of it but a boulder's edge
+// Proves a port's town is sound (its style's file, as js/barbary.js, and js/townArt.js): that wherever something stands, something is painted, so no sea shows behind a wall; that its colours fit a byte a pixel; that nothing of it but a boulder's edge
 // stands in the water (or the very edge of a quay that rises sheer from it); that its roads are on dry land from its gates; and that its people have somewhere to go (GUIDES/port-types.md). About ten seconds.
 //
 //   node lab/town-check.mjs [port]
@@ -10,7 +10,7 @@ import { ART_UNIT as U } from '../js/pixels.js';
 
 const name = process.argv[2] ?? 'tripoli', { survey } = portLand(name, 7, asMade(name)), { town: plan } = survey.recipe;
 if (!plan) { console.log(`${name} has no town.`); process.exit(); }
-const plinths = survey.bluffs.filter((b) => b.made), town = new TownPicture(plan, plinths), { W, H, x: X, y: Y, cols } = town, ch = survey.chart;
+const plinths = survey.works.filter((p) => p.high || p.recipe.sheer), town = new TownPicture(plan, plinths), { W, H, x: X, y: Y, cols } = town, ch = survey.chart;
 const wrong = [], say = (ok, good, bad) => { console.log(`  ${ok ? good : `AMISS: ${bad}`}`); if (!ok) wrong.push(bad); };
 const parts = [], start = Date.now();
 for (const _ of paintTown(plan, plinths, (p) => parts.push(p)));
@@ -35,10 +35,16 @@ say(!far.length, 'a road or a quay leads from every gate', `${far.length} of its
 // Each battery's people have a way out on foot, over dry ground and through nobody's wall, to somewhere the blast won't reach as it's blown up.
 const shut = survey.works.flatMap((w, n) => {
   const steps = w.out.flatMap(([x, y], k) => { if (!k) return []; const [a, b] = w.out[k - 1], l = Math.hypot(x - a, y - b); return Array.from({ length: Math.ceil(l) }, (_, i) => [a + ((x - a) * i) / l, b + ((y - b) * i) / l]); }), [ex, ey] = w.out.at(-1);
-  const bad = steps.find(([x, y]) => ch.at(x, y) < 0.012 || (!w.rise(x, y) && (town.standing(x, y).h > 3 || survey.town.housed(x, y)))), away = Math.hypot(ex - w.x, ey - w.y);
+  const bad = steps.find(([x, y]) => ch.at(x, y) < 0.012 || (!w.rise(x, y) && ((town.standing(x, y).h > 3 && !plan.gates.some((g) => Math.hypot(x - g.x, y - g.y) < 4)) || survey.town.housed(x, y)))), away = Math.hypot(ex - w.x, ey - w.y);
   return bad ? [`${n + 1}: blocked at ${bad.map(Math.round)}`] : away < 48 ? [`${n + 1}: only ${away.toFixed(0)} units off`] : [];
 });
 say(!shut.length, 'every battery has a way out on foot', `the ways out of its batteries: ${shut.join('; ')}`);
+// Any farms round it stand on dry ground well back from the water, off the bare rock, and clear of the roads and of the ways men take to and from the batteries.
+if (survey.recipe.outworks?.farms) {
+  const lines = [...plan.roads, ...survey.works.map((w) => w.out)], away = (x, y) => Math.min(...lines.flatMap((run) => run.slice(1).map(([bx, by], k) => { const [ax, ay] = run[k], ex = bx - ax, ey = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1))); return Math.hypot(x - ax - ex * t, y - ay - ey * t); })));
+  const ring = (f, r) => Array.from({ length: 24 }, (_, k) => [f.x + r * Math.cos((k * Math.PI) / 12), f.y + r * Math.sin((k * Math.PI) / 12)]), ill = survey.recipe.outworks.farms.filter((f) => [18, 34, 48].some((r) => ring(f, r).some(([x, y]) => ch.at(x, y) < 0.012)) || [6, 12, 18].some((r) => ring(f, r).some(([x, y]) => survey.stony(x, y))) || away(f.x, f.y) < 24);
+  say(!ill.length, `its ${survey.recipe.outworks.farms.length} farms stand well inland, clear of rock, roads and the ways to its batteries`, `farms ill placed: ${ill.map((f) => `${f.what} at ${Math.round(f.x)},${Math.round(f.y)}`).join('; ')}`);
+}
 const ways = [0, 0, 0, 0, 0];
 for (const { walk } of parts) for (const w of walk) ways[w]++;
 say(ways.slice(1).every((n, k) => n > 30 || (k === 3 && !plan.castle)), `its lanes, doors${plan.castle ? ', quay and yard' : ' and quays'} can all be walked`, `squares to walk, of lane, door, quay and yard: ${ways.slice(1)}`);

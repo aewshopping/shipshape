@@ -3,7 +3,7 @@
 // seed the rest is drawn from (`readChart`, `writeChart`). What each choice does to the land is `chart.js`'s and
 // `coast.js`'s business. No DOM here.
 //
-// The number, read from the right: five figures of seed; one for the map; then his changes, if he's made any, each as how
+// The number, read from the right: five figures of seed; one for the map (two, from the tenth on); then his changes, if he's made any, each as how
 // far it stands from where that map has it, those likeliest to be changed first, so a small change makes a short number.
 // It's kept as text and reckoned with BigInt, so it may be as long as it likes: there's always room for another choice, added
 // last, and every number made before still reads as it did.
@@ -81,6 +81,8 @@ export const MAPS = {
   tripoli: { figure: 6, port: 'tripoli', coast: SIDES_OF_MAP.south, shoals: 0, clime: 1 },
   malta: { figure: 7, port: 'malta', coast: SIDES_OF_MAP.south, shoals: 0, clime: 2, green: 1 },
   gibraltar: { figure: 8, port: 'gibraltar', coast: SIDES_OF_MAP.east, shoals: 0, clime: 2, green: 1 },
+  toulon: { figure: 9, port: 'toulon', coast: SIDES_OF_MAP.north | SIDES_OF_MAP.west, shoals: 0, clime: 2, green: 1 },
+  porte: { figure: 10, port: 'porte', coast: SIDES_OF_MAP.east | SIDES_OF_MAP.west, shoals: 0, clime: 4, green: 2 },
 };
 
 /** The map a name stands for now. */
@@ -126,16 +128,17 @@ export function readChart(number, map = 'island') {
   const seed = Number(text.slice(-SEED));
   if (!seed) return null;
   if (text.length <= SEED) return { map: mapOf(map), make: asMade(map), seed };
-  const figure = Number(text.at(-SEED - 1)), found = Object.keys(MAPS).find((k) => MAPS[k].figure === figure);
+  // (A map's figure is one, but where that's a nought there's another before it: 10, 20 and so on. A nought alone would be lost off the front of the number.)
+  const wide = text.at(-SEED - 1) === '0' ? 2 : 1, figure = Number(text.slice(-SEED - wide, -SEED)), found = Object.keys(MAPS).find((k) => MAPS[k].figure === figure);
   if (!found) return null;
-  let rest = BigInt(text.slice(0, -SEED - 1) || 0);
+  let rest = BigInt(text.slice(0, -SEED - wide) || 0);
   const was = asMade(found), make = {};
   for (const k of KEYS) { const n = BigInt(size(k)); make[k] = (was[k] + Number(rest % n)) % size(k); rest /= n; }
   return rest || !KEYS.every((k) => answers(k, make[k])) ? null : { map: mapOf(found), make, seed };
 }
 
 /** The longest a number can be, in figures. */
-export const FIGURES = String(KEYS.reduce((n, k) => n * BigInt(size(k)), 1n) - 1n).length + 1 + SEED;
+export const FIGURES = String(KEYS.reduce((n, k) => n * BigInt(size(k)), 1n) - 1n).length + 2 + SEED;
 
 /** A number as it's shown, in threes, so it can be read out; and read back from whatever was typed. */
 export const spell = (number) => String(number).replace(/\B(?=(\d{3})+$)/g, ' ');

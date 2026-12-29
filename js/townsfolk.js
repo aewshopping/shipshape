@@ -163,9 +163,119 @@ export const GARRISON = {
   'garrison merchant': { ...TOWNSFOLK.merchant, name: 'Merchant from Barbary', share: 3 },
   'garrison sentry': { ...MALTESE['maltese sentry'], name: 'Redcoat on guard', ink: { ...MALTESE['maltese sentry'].ink, c: ['red', 2], C: ['red', 1], r: ['white', 5] } },
 };
-const EVERYBODY = { ...TOWNSFOLK, ...MALTESE, ...GARRISON };
+/** The people of Toulon in 1798: sailors of the Republic and convicts from the hulks, who built its ships, more than anybody; soldiers in blue; and the Provençaux, the women in their broad black hats over a white cap. */
+export const PROVENCAL = {
+  'toulon sailor': {
+    name: 'Sailor of the Republic', where: [LANE, DOOR, QUAY], share: 24, does: 'dances a step of the farandole', pace: 1.9, beat: 2, plays: [0, 1, 0, 1, 2, 2], mid: 3,
+    ink: { h: ['ink', 0], c: ['red', 2], a: ['hair', 0], f: ['skin', 3], j: ['blue', 1], J: ['blue', 0], v: ['red', 2], s: ['white', 5], t: ['white', 5], T: ['blue', 3], k: ['ink', 0] },
+    up: ['..hhc..', '.hhhhh.', '..aff..', '..fff..', '.jvsvJ.', '.jsvsf.', '.JvsvJ.'],
+    legs: [['..tTt..', '..tTt..', '..k.k..'], ['..tTt..', '.tT.Tt.', '.k...k.'], ['..tTt..', '..tTt..', '..kk...']],
+    act: [['f.hhc..', 'jhhhhh.', 'j.aff..', '..fff..', '..vsvJ.', '..svsJf', '..vsvJ.', '..tTt..', '.tT.Tt.', '.k...k.'], ['..hhc.f', '.hhhhhj', '..aff.j', '..fff..', '.jvsv..', 'fjsvs..', '.jvsv..', '..tTt..', '..tTTk.', '..k....'], ['..hhc..', '.hhhhh.', '..aff..', '..fff..', '.jvsvJ.', 'fjsvsJf', '.JvsvJ.', '..tTt..', '..tTt..', '..k.k..']],
+    rest: [['..hhc..', '.hhhhh.', '..aff..', '..fff..', '.jvsvJ.', '.JsvfJ.', '.tTtTkk']],
+  },
+  'toulon convict': {
+    name: 'Convict from the hulks', where: [QUAY, LANE], share: 14, does: 'eases the iron on his leg', pace: 1.2, beat: 0.8, plays: [0, 0, 1, 1, 0], mid: 3,
+    ink: { h: ['red', 1], H: ['red', 0], f: ['skin', 2], a: ['hair', 0], r: ['red', 1], R: ['red', 0], s: ['canvas', 1], y: ['gold', 1], Y: ['gold', 0], m: ['iron', 2], k: ['wood', 0] },
+    up: ['..hh...', '..hhH..', '..aff..', '..fff..', '.rrsrR.', '.rrsrR.', '.frrrRf'],
+    legs: [['..yyY..', '..y.Y..', '..k.mm.'], ['..yyY..', '.yy.YY.', '.k...mm'], ['..yyY..', '..yYY..', '..kmm..']],
+    act: [['..hh...', '..hhH..', '..aff..', '..fff..', '.rrsrR.', '.rrsrRf', '.frrrR.', '..yyY..', '..y.Y..', '..k.mm.'], ['.......', '..hh...', '..hhH..', '..aff..', '..fff..', '.rrsrR.', '.rrsrrR', '..yyYrf', '..yyYf.', '..k.mm.']],
+    rest: [['..hh...', '..hhH..', '..aff..', '..fff..', '.rrsrR.', '.rfsfR.', '.yyYYmm']],
+  },
+  'toulon soldier': { ...GARRISON['garrison soldier'], name: 'Soldier of the line', share: 14, ink: { ...GARRISON['garrison soldier'].ink, r: ['blue', 1], R: ['blue', 0], b: ['white', 5], g: ['white', 3], w: ['hair', 0] } },
+  'toulon woman': {
+    name: 'Woman of the town', where: [LANE, DOOR], share: 19, does: 'shifts her basket to the other arm', pace: 1.7, beat: 0.6, plays: [0, 0, 0, 1, 1, 1, 1], mid: 3, sheds: 'ob', drop: ['.....o.', 'bb..o..', 'bbbo..o'],
+    ink: { h: ['ink', 1], c: ['white', 5], f: ['skin', 3], w: ['white', 5], b: ['wood', 3], o: ['maquis', 5], j: ['tan', 1], r: ['red', 2], R: ['canvas', 3], k: ['ink', 0] },
+    up: ['...h...', 'hhhhhhh', '..cfc..', '..fff..', '.jwwwj.', '.jjwffo', '..jj.bb'],
+    legs: [['.rRrRr.', '.rRrRr.', '..k.k..'], ['.rRrRr.', 'rrRrRrr', '.k...k.'], ['.rRrRr.', '.rRrRr.', '..kk...']],
+    act: [['...h...', 'hhhhhhh', '..cfc..', '..fff..', '.jwwwj.', 'offwjj.', 'bb.jj..', '.rRrRr.', '.rRrRr.', '..k.k..'], ['...h...', 'hhhhhhh', '..cfc..', '..fff..', '.jwwwj.', '.jjwffo', '..jj.bb', '.rRrRr.', '.rRrRr.', '..k.k..']],
+    rest: [['...h...', 'hhhhhhh', '..cfc..', '..fff..', '.jwwwj.', '.jjwfoo', 'rRrRrbb']],
+  },
+  'toulon fishwife': {
+    name: 'Fishwife', where: [LANE, DOOR, QUAY], share: 9, does: 'cries her fish', pace: 1.8, beat: 1.4, plays: [0, 1, 1, 0], mid: 4, sheds: 'bs', drop: ['..s....', 'bbb.s..', 'bbbb..s'],
+    ink: { b: ['wood', 4], s: ['iron', 4], c: ['white', 5], f: ['skin', 2], w: ['ochre', 5], j: ['blue', 1], r: ['blue', 2], R: ['blue', 0], a: ['white', 5], k: ['skin', 1] },
+    up: ['.sssss.', '.bbbbb.', '..cccf.', '..cffj.', '..fff..', '.jwwwj.', '.fjwjj.'],
+    legs: [['..raaR.', '..raaR.', '..k.k..'], ['..raaR.', '.rraaRR', '.k...k.'], ['..raaR.', '..raaR.', '..kk...']],
+    act: [['.sssss.', '.bbbbb.', '..cccf.', '..cffj.', 'f.fff..', 'jjwwwj.', '..jwjj.', '..raaR.', '..raaR.', '..k.k..'], ['.sssss.', '.bbbbb.', '..cccf.', '..cffj.', '..fff..', '.jwwwj.', '.fjwjj.', '..raaR.', '..raaR.', '..k.k..']],
+    rest: [['..ccc..', '..cff..', '..fff..', '.jwwwj.', '.jfwfjs', 'rraaRbb']],
+  },
+  'toulon citizen': { ...MALTESE['maltese gentleman'], name: 'Citizen', share: 8, ink: { ...MALTESE['maltese gentleman'].ink, g: ['red', 2], w: ['hair', 1], c: ['fern', 2], C: ['fern', 1], v: ['red', 3], b: ['ochre', 4] } },
+  'toulon child': { ...TOWNSFOLK.child, share: 9, ink: { ...TOWNSFOLK.child.ink, h: ['red', 2], f: ['skin', 3], s: ['white', 5], S: ['blue', 1] } },
+  'toulon donkey': { ...TOWNSFOLK.donkey, name: 'Boy and his donkey, laden with lavender', share: 3, ink: { ...TOWNSFOLK.donkey.ink, h: ['wood', 4], f: ['skin', 3], p: ['thyme', 1], P: ['thyme', 0], g: ['maquis', 5] } },
+  'toulon sentry': { ...MALTESE['maltese sentry'], name: 'Grenadier on guard', ink: { ...MALTESE['maltese sentry'].ink, c: ['blue', 1], C: ['blue', 0], r: ['white', 5], g: ['red', 2] } },
+};
+/**
+ * The people of Constantinople in 1798, by the cut of their hats, as the law had it: Turks in white turbans, Greeks and Armenians in dark ones; janissaries with the tall sleeve of white felt hanging down their backs; ladies wrapped from
+ * head to foot; boatmen, porters bent double, and bakers' boys with their rings of bread; and now and then a dervish turning.
+ */
+export const OTTOMANS = {
+  effendi: {
+    name: 'Effendi', where: [LANE, DOOR], share: 21, does: 'strokes his beard', pace: 1.4, beat: 1.2, plays: [0, 0, 1, 1, 0], mid: 3,
+    ink: { t: ['white', 5], T: ['white', 3], r: ['red', 1], f: ['skin', 3], a: ['white', 4], k: ['fern', 2], K: ['fern', 1], g: ['ochre', 4], w: ['tan', 3], s: ['ochre', 3] },
+    up: ['..trt..', '.ttttT.', '..fff..', '..aaa..', '.wkgkw.', '.kwgwK.', '.kwgwf.'],
+    legs: [['.kwgwK.', '.kwgwK.', '..s.s..'], ['.kwgwK.', 'kkwgwKK', '.s...s.'], ['.kwgwK.', '.kwgwK.', '..ss...']],
+    act: [['..trt..', '.ttttT.', '..fff..', '..aaf..', '.wkgkf.', '.kwgwK.', '.kwgwK.', '.kwgwK.', '.kwgwK.', '..s.s..'], ['..trt..', '.ttttT.', '..fff..', '..aaa..', '.wkgfw.', '.kwgwf.', '.kwgwK.', '.kwgwK.', '.kwgwK.', '..s.s..']],
+    rest: [['..trt..', '.ttttT.', '..fff..', '..aaa..', '.wkgkw.', '.kwgwf.', 'kkgggkk']],
+  },
+  janissary: {
+    name: 'Janissary', where: [LANE, DOOR, QUAY], share: 14, does: 'draws on his long pipe', pace: 1.7, beat: 0.7, plays: [0, 0, 1, 0, 1], mid: 3,
+    ink: { h: ['white', 5], H: ['white', 3], g: ['gold', 3], f: ['skin', 2], a: ['hair', 0], r: ['red', 2], R: ['red', 1], y: ['gold', 2], b: ['blue', 2], B: ['blue', 1], s: ['red', 1], p: ['wood', 3], c: ['white', 3] },
+    up: ['..hhh..', '..hhhH.', '..ggHH.', '..fffH.', '..aafH.', '.rryrR.', '.rryrR.', '.fyyyRf'],
+    legs: [['.rbbBR.', '..bbB..', '..s.s..'], ['.rbbBR.', '.bb.BB.', '.s...s.'], ['.rbbBR.', '..bBB..', '..ss...']],
+    act: [['..hhh..', '..hhhH.', '..ggHH.', '..fffH.', '.paafH.', 'pfryrR.', 'p.ryrR.', 'p.yyyRf', 'p.bbBR.', '..bbB..', '..s.s..'], ['c.hhh..', '.chhhH.', 'c.ggHH.', '..fffH.', '..aafH.', '.frrrR.', 'p.ryrR.', 'p.yyyRf', 'p.bbBR.', '..bbB..', '..s.s..']],
+    rest: [['..hhh..', '..hhhH.', '..ggHH.', '..fffH.', 'ppaafH.', '.fryrR.', '.ryyyR.', '.bbBBss']],
+  },
+  hanim: {
+    name: 'Lady in her mantle', where: [LANE, DOOR], share: 17, does: 'draws her veil closer', pace: 1.3, beat: 2.4, plays: [0, 0, 1, 0, 0], mid: 3,
+    ink: { w: ['white', 5], W: ['white', 3], f: ['skin', 4], a: ['ink', 0], m: ['judas', 1], M: ['judas', 0], c: ['judas', 2], s: ['gold', 2] },
+    up: ['..www..', '.wfafW.', '.wwwwW.', '.mwwwM.', '.mmcmM.', '.mmcmM.', '.mmcmM.'],
+    legs: [['.mmcmM.', 'mmmcmMM', '..s.s..'], ['.mmcmM.', 'mmcmmMM', '.s...s.'], ['.mmcmM.', 'mmmcmMM', '...ss..']],
+    act: [['..www..', '.wfafW.', '.wwwwW.', '.mwwfM.', '.mmcmM.', '.mmcmM.', '.mmcmM.', '.mmcmM.', 'mmmcmMM', '..s.s..'], ['..www..', '.wfafW.', '.wwfwW.', '.mwwmM.', '.mmcmM.', '.mmcmM.', '.mmcmM.', '.mmcmM.', 'mmmcmMM', '..s.s..']],
+    rest: [['..www..', '.wfafW.', '.wwwwW.', '.mwwwM.', '.mmcmM.', '.mmcmM.', 'mmmcmMM', 'mmmcmMM']],
+    flee: [['..www..', 'wwfafW.', 'w.wwwW.', '.mwwwM.', '.mmcmM.', '.fmcmf.', 'mmmcmMM', '.mmcmM.', '.s...s.'], ['..www..', '.wfafW.', 'wwwwwW.', 'wmwwwM.', '.mmcmM.', '.fmcmf.', 'mmmcmMM', '.mmcmM.', '..ss...']],
+  },
+  'hanim in green': null,
+  kayikci: {
+    name: 'Boatman', where: [QUAY], share: 8, does: 'hails a fare across the Horn', pace: 1.8, beat: 1.5, plays: [0, 1, 0, 1, 0], mid: 3,
+    ink: { r: ['red', 2], f: ['skin', 2], a: ['hair', 0], w: ['white', 5], W: ['white', 3], y: ['ochre', 4], t: ['white', 4], T: ['white', 2], k: ['skin', 1] },
+    up: ['..rrr..', '..fff..', '..aaa..', '.wwfwW.', '.wwwwW.', '.fyyyf.'],
+    legs: [['.ttTT..', '.tt.TT.', '..k.k..'], ['.ttTT..', 'tt..TT.', '.k...k.'], ['.ttTT..', '..tTT..', '..kk...']],
+    act: [['..rrr.f', '..fff.f', '..aaaw.', '.wwfwW.', '.wwwW..', '.fyyy..', '.ttTT..', '.tt.TT.', '..k.k..'], ['..rrr..', '..fff..', '..aaf..', '.wwfwW.', '.wwwwW.', '.fyyy..', '.ttTT..', '.tt.TT.', '..k.k..']],
+    rest: [['..rrr..', '..fff..', '..aaa..', '.wwfwW.', '.wyyyW.', '.ttfTkk']],
+  },
+  dervish: {
+    name: 'Dervish', where: [LANE], share: 4, does: 'turns, and turns, one palm up and one down', pace: 1.4, beat: 4, plays: [0, 1, 2, 1], mid: 3,
+    ink: { h: ['wood', 4], H: ['wood', 3], f: ['skin', 3], a: ['hair', 0], w: ['white', 5], W: ['white', 3], v: ['white', 2], k: ['ink', 0] },
+    up: ['..hhH..', '..hhH..', '..fff..', '..aaa..', '.wwwwW.', '.wwkwW.', '.fwkwf.'],
+    legs: [['.wwwwW.', '.wwwwW.', '..k.k..'], ['.wwwwW.', 'wwwwwWW', '.k...k.'], ['.wwwwW.', '.wwwwW.', '..kk...']],
+    act: [['f.hhH..', 'w.hhH..', '.wfffw.', '..wwwWf', '..kkk..', '.wwwwW.', 'wWwwWwW', 'WwWwwWw', '...k...'], ['f.hhH..', 'w.hhH..', '.wfffw.', '..wwwWf', '..kkk..', '.wWwwW.', 'WwwWwwW', 'wwWwwWw', '...k...'], ['f.hhH..', 'w.hhH..', '.wfffw.', '..wwwWf', '..kkk..', '.wwWwW.', 'wwWwwWw', 'wWwwWww', '...k...']],
+    rest: [['..hhH..', '..hhH..', '..fff..', '..aaa..', '.wwwwW.', '.wwfwW.', 'wwwwwWW']],
+  },
+  simitci: {
+    name: "Baker's boy", where: [LANE, DOOR, QUAY], share: 7, does: 'cries his rings of bread', pace: 1.9, beat: 1.4, plays: [0, 1, 1, 0], mid: 4, sheds: 'bo', drop: ['.o...o.', 'bbbb...', '..o..o.'],
+    ink: { o: ['ochre', 3], b: ['wood', 4], r: ['red', 2], f: ['skin', 3], w: ['white', 5], v: ['blue', 2], V: ['blue', 1], t: ['ochre', 4], T: ['ochre', 2], k: ['skin', 1] },
+    up: ['.ooooo.', 'bbbbbbb', '..rrrf.', '..fffw.', '.wvvvV.', '.fvvvV.'],
+    legs: [['..ttT..', '..t.T..', '..k.k..'], ['..ttT..', '.tt.TT.', '.k...k.'], ['..ttT..', '..tTT..', '..kk...']],
+    act: [['.ooooo.', 'bbbbbbb', '..rrrf.', '..fffw.', 'ffvvvV.', '..vvvV.', '..ttT..', '..t.T..', '..k.k..'], ['.ooooo.', 'bbbbbbb', '..rrrf.', '..fffw.', '.wvvvV.', '.fvvvV.', '..ttT..', '..t.T..', '..k.k..']],
+    rest: [['..rrr..', '..fff..', '..www..', '.wvvvVo', '.fvvfbb', '.ttTkbb']],
+  },
+  raya: { ...TOWNSFOLK.merchant, name: 'Greek merchant', where: [LANE, DOOR, QUAY], share: 11, ink: { ...TOWNSFOLK.merchant.ink, r: ['blue', 1], t: ['blue', 0], k: ['tan', 2], K: ['tan', 1] } },
+  hamal: { ...TOWNSFOLK.porter, share: 9 },
+  'ottoman child': { ...TOWNSFOLK.child, share: 7, ink: { ...TOWNSFOLK.child.ink, h: ['red', 2], f: ['skin', 3], s: ['gold', 2], S: ['pond', 2] } },
+  'ottoman donkey': { ...TOWNSFOLK.donkey, name: 'Boy and his donkey, laden with melons', share: 3, ink: { ...TOWNSFOLK.donkey.ink, p: ['sap', 4], P: ['sap', 2] } },
+  // The Sultan's own gardeners, who guard his palace and row his barge.
+  'bostanji sentry': {
+    name: "Gardener of the Sultan's guard", where: [YARD, QUAY], share: 100, does: 'shifts his staff to the other hand', pace: 1.7, beat: 0.35,
+    ink: { h: ['red', 2], H: ['red', 1], f: ['skin', 3], a: ['hair', 0], c: ['red', 2], C: ['red', 1], y: ['gold', 3], b: ['blue', 1], k: ['gold', 1], m: ['wood', 3], W: ['wood', 1] },
+    up: ['..hh..m', '..hhH.m', '..hhHHm', '..fff.m', '.caacCm', '.ccyccf', '.cyyyCm'],
+    legs: [['.cbbbCm', '..k.k..'], ['.cbbbCm', '.k...k.'], ['.cbbbCm', '..kk...']],
+    act: [['m.hh...', 'm.hhH..', 'm.hhHH.', 'm.fff..', 'mcaacC.', 'fccycC.', 'mcyyyCf', 'mcbbbC.', '..k.k..'], ['..hh..m', '..hhH.m', '..hhHHm', '..fff.m', '.caacCm', '.ccyccf', '.cyyyCm', '.cbbbCm', '..k.k..']],
+    rest: [['..hh..m', '..hhH.m', '..hhHHm', '..fff.m', '.caacCm', '.ccyccf', '.cyyyCm', '.cbbbCm', '..k.k..']],
+  },
+};
+OTTOMANS['hanim in green'] = { ...OTTOMANS.hanim, share: 10, ink: { ...OTTOMANS.hanim.ink, m: ['pond', 3], M: ['pond', 2], c: ['pond', 4] } };
+const EVERYBODY = { ...TOWNSFOLK, ...MALTESE, ...GARRISON, ...PROVENCAL, ...OTTOMANS };
 /** Who lives in a town, by its `style`. */
-export const peopleOf = (style) => ({ maltese: MALTESE, garrison: GARRISON }[style] ?? TOWNSFOLK);
+export const peopleOf = (style) => ({ maltese: MALTESE, garrison: GARRISON, provencal: PROVENCAL, ottoman: OTTOMANS }[style] ?? TOWNSFOLK);
 const isGuard = (kind) => kind.endsWith('sentry');
 Object.assign(KINDS, EVERYBODY); // (so the painter of the folk ashore has them on his sheet)
 
@@ -190,13 +300,17 @@ export class Crowd {
    * without, in the market and along the main streets (`haunts`, the squares of each); only a few are down the lanes.
    */
   constructor(town, many = 90, guards = 8) {
-    Object.assign(this, { town, walk: town.walk.slice(), all: [] });
+    Object.assign(this, { town, beyond: new Map(), all: [] }); // (`beyond`, the squares of the roads outside its gates, which are no part of its picture)
     const haunts = this.#haunts();
     const spots = { [LANE]: [], [DOOR]: [], [QUAY]: [], [YARD]: [] }, folk = Object.entries(peopleOf(town.plan.style)), lot = folk.filter(([k]) => !isGuard(k)).flatMap(([k, b]) => Array(b.share).fill(k));
-    this.walk.forEach((g, k) => { if (g) spots[g].push(k); });
+    town.eachPace((k, g) => spots[g].push(k));
+    for (const [k, g] of this.beyond) spots[g].push(k);
     this.haunts = haunts.filter((h) => h.length);
     this.#due = { n: 0, many, all: many + guards, spots, lot, sentry: folk.find(([k]) => isGuard(k))[0] };
   }
+
+  /** What square `k` is to walk on (`footing` in townArt.js), 0 if nobody can. */
+  walk(k) { return this.beyond.get(k) ?? this.town.walk(k); }
 
   /** Where a square of the town's ground lies, in the frame of its land. */
   #at(k) { return { x: this.town.x + ((k % this.town.wide) + 0.5) * (CELL / U), y: this.town.y + (Math.floor(k / this.town.wide) + 0.5) * (CELL / U) }; }
@@ -209,13 +323,22 @@ export class Crowd {
       const [bx, by_] = pts[n - 1], ex = ax - bx, ey = ay - by_, t = Math.max(0, Math.min(1, ((x - bx) * ex + (y - by_) * ey) / (ex * ex + ey * ey)));
       return (x - bx - ex * t) ** 2 + (y - by_ - ey * t) ** 2 < by * by;
     }));
-    for (let k = 0; k < wide * deep; k++) {
-      const { x, y } = this.#at(k), g = gates.findIndex((p) => (p.x - x) ** 2 + (p.y - y) ** 2 < ABOUT * ABOUT);
-      // Outside the gate the road is no part of the town's picture; nobody stands on it where the wall's drawn over him.
-      if (!this.walk[k] && g >= 0 && near(roads, x, y, 3) && !this.town.hides(x, y)) this.walk[k] = LANE;
-      if (this.walk[k] !== LANE && this.walk[k] !== QUAY) continue;
-      if (g >= 0) out[g].push(k); else if ((mx - x) ** 2 + (my - y) ** 2 < broad * broad) out.at(-2).push(k); else if (near(streets, x, y, 2.4)) out.at(-1).push(k);
+    const about = (x, y) => gates.findIndex((p) => (p.x - x) ** 2 + (p.y - y) ** 2 < ABOUT * ABOUT), R = Math.ceil((ABOUT * U) / CELL);
+    // Outside the gate the road is no part of the town's picture; nobody stands on it where the wall's drawn over him.
+    for (const p of gates) {
+      const i = Math.floor(((p.x - this.town.x) * U) / CELL), j = Math.floor(((p.y - this.town.y) * U) / CELL);
+      for (let b = Math.max(0, j - R); b <= Math.min(deep - 1, j + R); b++) for (let a = Math.max(0, i - R); a <= Math.min(wide - 1, i + R); a++) {
+        const k = b * wide + a, { x, y } = this.#at(k);
+        if (!this.walk(k) && about(x, y) >= 0 && near(roads, x, y, 3) && !this.town.hides(x, y)) this.beyond.set(k, LANE);
+      }
     }
+    const sort = (k, what) => {
+      if (what !== LANE && what !== QUAY) return;
+      const { x, y } = this.#at(k), g = about(x, y);
+      if (g >= 0) out[g].push(k); else if ((mx - x) ** 2 + (my - y) ** 2 < broad * broad) out.at(-2).push(k); else if (near(streets, x, y, 2.4)) out.at(-1).push(k);
+    };
+    this.town.eachPace(sort);
+    for (const [k, what] of this.beyond) sort(k, what);
     return out;
   }
 
@@ -223,7 +346,7 @@ export class Crowd {
   #haunt(where, a = null) {
     for (let n = 0; n < 12; n++) {
       const k = any(any(this.haunts));
-      if (!where.includes(this.walk[k])) continue;
+      if (!where.includes(this.walk(k))) continue;
       const p = this.#at(k), off = a ? Math.max(Math.abs(p.x - a.x), Math.abs(p.y - a.y)) : 0;
       if (off < (REACH * CELL * 0.85) / U) return k;
     }
@@ -257,10 +380,10 @@ export class Crowd {
     from[line[0]] = line[0];
     for (let q = 0; q < n && q < most; q++) {
       const c = line[q], i = c % side, j = (c - i) / side;
-      if (is(this.walk[(y0 + j) * this.town.wide + x0 + i], (y0 + j) * this.town.wide + x0 + i)) { end = c; break; }
+      if (is(this.walk((y0 + j) * this.town.wide + x0 + i), (y0 + j) * this.town.wide + x0 + i)) { end = c; break; }
       for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
         const a = i + di, b = j + dj, x = x0 + a, y = y0 + b, m = b * side + a;
-        if (a < 0 || b < 0 || a >= side || b >= side || x < 0 || y < 0 || x >= this.town.wide || y >= this.town.deep || from[m] >= 0 || !where.includes(this.walk[y * this.town.wide + x])) continue;
+        if (a < 0 || b < 0 || a >= side || b >= side || x < 0 || y < 0 || x >= this.town.wide || y >= this.town.deep || from[m] >= 0 || !where.includes(this.walk(y * this.town.wide + x))) continue;
         from[m] = c;
         line[n++] = m;
       }
@@ -288,7 +411,7 @@ export class Crowd {
       const to = !errand && !isGuard(a.kind) && this.haunts.length && Math.random() > ASTRAY ? this.#haunt(b.where, a) : -1, way = this.#way(a.k, b.where, errand ? (g) => g === DOOR && Math.random() < 0.02 : (_, m) => m === to, to < 0 ? undefined : LONGEST);
       if (to >= 0 && way.path.at(-1) !== to) return go('stand', pick(SPELL.stand)); // (no way to it from here: he thinks again)
       a.path = way.path;
-      a.enters = errand && this.walk[a.path.at(-1)] === DOOR;
+      a.enters = errand && this.walk(a.path.at(-1)) === DOOR;
       return go('walk', 99);
     }
     if (r < 0.2) go('stand', pick(SPELL.stand)); else if (r < 0.93) { a.clock = 0; go('act', pick(SPELL.act)); } else go('rest', pick(SPELL.rest));
@@ -324,7 +447,7 @@ export class Crowd {
     if (a.what === 'indoors') { a.t = Math.max(a.t, pick(HIDE)); return; }
     if (isGuard(a.kind)) { a.what = 'act'; a.t = pick(HIDE); return; }
     if (EVERYBODY[a.kind].sheds && !a.left) a.left = { x: a.x, y: a.y, k: a.k };
-    const { where } = EVERYBODY[a.kind], door = () => this.walk[a.path.at(-1) ?? a.k] === DOOR;
+    const { where } = EVERYBODY[a.kind], door = () => this.walk(a.path.at(-1) ?? a.k) === DOOR;
     a.path = this.#way(a.k, where, (g) => g === DOOR && Math.random() < 0.012).path;
     if (!door() && where.includes(DOOR)) a.path = this.#way(a.k, where, (g) => g === DOOR).path; // (he's passed them all by: the nearest, then)
     a.enters = door();
@@ -341,7 +464,7 @@ export class Crowd {
     if (d < LEAST) return;
     const seen = [], show = (pose, { x, y, k }) => {
       if (!cam.inSight(x + dx, y + dy, 5)) return;
-      const s = cam.toScreen(x + dx, y + dy), up = Math.round(RISE[this.walk[k]] * 0.35 * U);
+      const s = cam.toScreen(x + dx, y + dy), up = Math.round(RISE[this.walk(k)] * 0.35 * U);
       seen.push({ pose, x: s.x * dpr, y: s.y * dpr - up * d, by: y });
     };
     for (const a of this.all) {

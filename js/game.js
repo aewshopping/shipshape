@@ -6,8 +6,8 @@ import { levelName, reachOf } from './bluffs.js';
 import { Combat, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planBoats, planDeployment, placeNeutrals } from './ai.js';
 import { designOf, fit, shipOptions } from './shipyard.js';
-import { Line, garrisoned, layField, layAstern, inZone, clearOf, afloat, fitLine } from './fleet.js';
-import { canReceive, heldAgainst, matesOf, mayPullTo, maySendTo } from './boarding.js';
+import { Line, garrisoned, layField, layAstern, inZone, clearOf, afloat, fitLine, watersOf } from './fleet.js';
+import { canReceive, heldAgainst, matesOf, mayPullTo, maySendTo, steepTo } from './boarding.js';
 import { walk } from './afoot.js';
 import { legsOf } from './shipboard.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
@@ -38,12 +38,16 @@ import { UI } from './ui.js';
 import { Audio } from './audio.js';
 import { PlanInput } from './input.js';
 import { DeckView } from './deckView.js';
+import { showNaming } from './namePage.js';
+import { Speaker } from './speaker.js';
+import { BEACH, briefing, newsTold } from './story.js';
 import { TitleScene } from './titleArt.js';
-import { Campaign, PLACES, ROCK, battleAt } from './campaign.js';
+import { BeachScene } from './beach.js';
+import { FOE, Campaign, PLACES, ROCK, battleAt } from './campaign.js';
 import { showFleet } from './fleetPage.js';
 import { furlSea, showCampaign, voyageWords } from './campaignPage.js';
 import { showModes } from './modes.js';
-import { shortName, promoted } from './names.js';
+import { nameCrew, shortName, promoted } from './names.js';
 import { clamp01 } from './util.js';
 
 /** The ways a captain may give up his ship, orders for one turn and only one of them at a time. */
@@ -90,6 +94,8 @@ const OLD_NAMES = { enemy: 'Admiral Thorne', computer: 'Admiral Barnacle Bottoms
 /** The weather the battle settings offer. */
 const WEATHERS = ['day', 'night'];
 const NAME_MAX = 24;
+/** ...and in the campaign, where "Admiral" goes before it. */
+const ADMIRAL_MAX = NAME_MAX - 'Admiral '.length;
 /** What a gun battery is called instead, in each side's places. */
 const FORT_NAMES = {
   player: ['King’s Battery', 'Queen’s Battery', 'Prince’s Battery', 'Castle Battery', 'Signal Battery', 'Chapel Battery', 'Mill Battery',
@@ -186,8 +192,9 @@ function loadCampaign() {
 /** Put `men` of the campaign (`Campaign.men`) in a ship of the player's, her captain first: each who's fought before keeps his name, his legs and his battles. */
 function signOn(ship, men) {
   ship.board.crew.forEach((c, i) => {
-    const { name, captain = false, battles = 0, wounds = 0 } = men[i] ?? {};
-    if (name) c.name = c.captain && !captain ? promoted(name, 'player') : name;
+    const { name, captain = false, mate = false, battles = 0, wounds = 0 } = men[i] ?? {};
+    if (name) c.name = c.captain && !captain && !mate ? promoted(name, 'player') : name;
+    if (mate) c.mate = true; // (the first mate, who tells the story: `story.js`)
     if (captain) c.captain = true;
     c.battles = battles + 1;
     c.wounds = wounds;
@@ -410,7 +417,7 @@ export class Game {
         const leads = this.#leads(ship);
         return {
           robot: ship.robot,
-          lock: leads && !ship.robot ? 'A fleet\'s flagship can\'t be left to her captain: take her out of the flagship\'s place first' : null,
+          lock: ship.ally ? 'An ally\'s battery: its own officers command it' : leads && !ship.robot ? 'A fleet\'s flagship can\'t be left to her captain: take her out of the flagship\'s place first' : null,
           fleets: !sailing && !ship.fort && this.fleetOf(ship.team).filter((s) => s.alive && !s.fort).length >= 2,
         };
       },
@@ -507,6 +514,9 @@ export class Game {
       }
     });
 
+    this.speaker = new Speaker(document.getElementById('app')); // whoever tells the story of the campaign
+    this.beach = null; // and how it begins, while that's on show (`beach.js`)
+    canvas.addEventListener('pointerdown', () => { if (this.beach) { if (this.beach.landed) this.speaker.press(); else this.beach.hurry(); } });
     this.scene = new TitleScene(document.getElementById('title-scene')); // the start screen's picture
     window.addEventListener('resize', () => this.resize());
     this.resize();
@@ -531,7 +541,8 @@ export class Game {
   /** The campaign's page: where the fleet lies, and where it may sail to fight. */
   #voyage() {
     this.scene.show(false);
-    this.campaign ??= new Campaign();
+    if (!this.campaign) { this.#naming(() => this.#modes()); return; }
+    if (!this.campaign.told.includes('beach')) { this.#onBeach(); return; }
     // Time goes by with no battle, and the page shows how things stand after it.
     const pass = (what) => {
       what(this.campaign);
@@ -549,13 +560,46 @@ export class Game {
       },
       onRepair: () => pass((c) => c.repair()),
       onWait: () => pass((c) => c.wait()),
-      onAnew: () => {
-        this.campaign = new Campaign();
-        this.#keepCampaign();
-        this.#voyage();
-      },
-      onBack: () => this.#modes(),
+      onAnew: () => this.#naming(() => this.#voyage()),
+      onBack: () => { this.speaker.hush(); this.#modes(); },
     });
+    this.#tell(newsTold(this.campaign));
+  }
+
+  /** A new campaign: what he's to be called, and it begins. `back`: where to go if he thinks better of it. */
+  #naming(back) {
+    this.speaker.hush();
+    showNaming(this.ui.overlay, { name: this.campaign?.name ?? '', most: ADMIRAL_MAX, onBack: back, onBegin: (name) => {
+      this.campaign = new Campaign({ name });
+      this.#keepCampaign();
+      this.#fillScreen();
+      this.#voyage();
+    } });
+  }
+
+  /** How it begins: the player on the beach, and the first mate rowing in with the news. */
+  #onBeach() {
+    this.ui.hideOverlay();
+    this.#light('day');
+    furlSea();
+    this.audio.unlock();
+    document.body.classList.add('ashore');
+    this.beach = new BeachScene(() => this.speaker.say(BEACH, () => {
+      this.beach = null;
+      document.body.classList.remove('ashore');
+      keepOnly(null);
+      this.campaign.told.push('beach');
+      this.#keepCampaign();
+      this.#voyage();
+    }));
+  }
+
+  /** Have something of the story told (`story.js`), if there is anything, and remember that it has been. */
+  #tell(tale) {
+    if (!tale) return;
+    this.campaign.told.push(tale.key);
+    this.#keepCampaign();
+    this.speaker.say(tale.lines);
   }
 
   /** The campaign's fleet: which ships sail to the battle at `place`, or, with none, only how they stand. */
@@ -569,8 +613,13 @@ export class Game {
 
   /** Begin the campaign's battle at `place`. */
   #engage(place) {
-    this.bout = { place, terms: battleAt(place, this.campaign), before: JSON.stringify(this.campaign), ended: null };
+    const terms = battleAt(place, this.campaign), tale = briefing(this.campaign, place, terms);
+    if (tale) this.campaign.told.push(tale.key); // (before the campaign's put by as it stands, or it would be told again)
+    this.speaker.hush();
+    this.bout = { place, terms, before: JSON.stringify(this.campaign), ended: null };
     this.start('one');
+    this.speaker.say(tale?.lines);
+    if (this.speaker.speaking) this.#refit();
   }
 
   /**
@@ -588,7 +637,7 @@ export class Game {
       if (fort && !c.ship) return false;
       const deck = c.aboard ?? board;
       return c.alive && c.team === 'player' && (won ? !gone.includes(deck) : his.includes(deck) && !c.raft && !c.prisoner);
-    })).map(({ name, captain, admiral, battles, wounds }) => ({ name, captain: !!captain, admiral: !!admiral, battles, wounds }));
+    })).map(({ name, captain, admiral, mate, battles, wounds }) => ({ name, captain: !!captain, admiral: !!admiral, mate: !!mate, battles, wounds }));
     const own = (s) => s.origin === 'player';
     this.bout.ended = won ? 'won' : kept.length ? 'away' : 'lost';
     this.campaign = Campaign.from(JSON.parse(this.bout.before));
@@ -632,9 +681,13 @@ export class Game {
     return this.admiralOf(ship.team);
   }
 
-  /** A side's admiral, by name. */
+  /** A side's admiral, by name: in the campaign the player goes by the name he gave as it began, and only the Armament has an admiral with it. */
   admiralOf(team) {
     if (team === 'neutral') return 'A neutral';
+    if (this.bout) {
+      if (team === 'enemy') return this.bout.terms.met ? FOE : 'The French';
+      if (this.campaign.name) return `Admiral ${this.campaign.name}`;
+    }
     return this.settings.names[this.mode === 'one' && team === 'enemy' ? 'computer' : team];
   }
 
@@ -815,7 +868,7 @@ export class Game {
   /** Hand `ship` to her own captain (`on`), or take her back: from the next turn, if the ships are sailing. */
   #setRobot(ship, on) {
     if (!this.deck.command.can(ship)) return;
-    if (on && this.#leads(ship)) return;
+    if (ship.ally || (on && this.#leads(ship))) return;
     ship.robot = on;
     if (!on) ship.orders.sparing = false; // his own captain again: his irons are for whom he likes
     // A flagship with nobody left astern gives up her place: her own captain leads no fleet.
@@ -970,7 +1023,10 @@ export class Game {
       });
       ship.design = chosen;
       if (chosen.hurt) ship.comeHurt(chosen.hurt); // (a campaign's ship, not repaired since her last battle)
+      ship.moored = !!chosen.moored; // (and one the French have at anchor there)
       if (team === 'player' && this.terms.men?.[k]) signOn(ship, this.terms.men[k]);
+      // The batteries of an ally's port are on his side, but not his: their own officers have them, the whole battle through.
+      if (ship.fort && this.terms.ally && team === this.terms.holds) { ship.ally = ship.robot = true; nameCrew(ship.board.crew, 'sultan'); }
       return ship;
     };
     const squadrons = {};
@@ -979,7 +1035,7 @@ export class Game {
       squadrons[team] = (designs.length ? designs : [designOf('frigate')]).map((chosen, k) => fitOut(chosen, team, k, k));
       // The admiral sails in the first ship his side chose, and commands her himself. (None sits in a battery: it has no captain.)
       const flag = squadrons[team].find((s) => s.board.captain);
-      if (flag) {
+      if (flag && !(this.bout && team === 'enemy' && !this.bout.terms.met)) {
         Object.assign(flag.board.captain, { name: this.admiralOf(team), admiral: true });
         flag.admiral = true; // she flies his broad pennant and his flag
       }
@@ -1049,9 +1105,9 @@ export class Game {
     // The land's chart, if the settings call for one: the code chosen, then a fresh one ready for the next battle
     // unless the player keeps this; the kind of land it's read as goes with it.
     this.chart = null;
-    const { terrain: map, maps, holds = 'enemy', chart: { code, kept } } = this.terms; // (`holds`: whose a port is; the French's in the campaign)
+    const { terrain: map, maps, holds = 'enemy', hands = null, comes = null, chart: { code, kept } } = this.terms; // (`holds`: whose a port is; and in the campaign, `hands`, how many are in each of its batteries, and `comes`, the side of the map he comes in by)
     if (map !== 'deep' || maps.deep) {
-      this.chart = { map, make: maps[map] ?? asMade(map), seed: isSeed(code) ? code : rollChart(), holds };
+      this.chart = { map, make: maps[map] ?? asMade(map), seed: isSeed(code) ? code : rollChart(), holds, hands, comes };
       if (!kept) this.#saveSettings({ ...this.settings, chart: { code: rollChart(), kept: false } });
     }
     this.#setupBattle(); // with the crews and in the light the settings call for
@@ -1059,7 +1115,7 @@ export class Game {
     // every zone, and the shoals among them; on open sea the shoals lie in the zones too, clear of the ships there.
     if (this.chart) {
       const began = performance.now();
-      this.island = layLand(this.chartNumber, this.chart.map, Object.values(this.zones), this.placing, this.ships);
+      this.island = layLand(this.chartNumber, this.chart.map, watersOf(this.zones), this.placing, this.ships);
       this.chart.took = performance.now() - began;
       keepOnly(this.island);
       this.combat.land = this.island;
@@ -1085,6 +1141,7 @@ export class Game {
   /** Back to the start screen, to muster for another, or to the campaign's page from a battle of it. */
   #menu() {
     const voyage = !!this.bout;
+    this.speaker.hush();
     // Broken off before it was decided, once the ships had sailed, a battle of the campaign costs him time; and before that too, if he came there to fight it, or he'd have found out for nothing where the Armament went meanwhile (but not at the Rock, where it would cost him the war).
     if (voyage && !this.bout.ended && (this.phase !== 'deploy' || ![ROCK, this.campaign.at].includes(this.bout.place))) {
       this.campaign.breakOff(this.bout.place);
@@ -1212,6 +1269,7 @@ export class Game {
   /** A captain has placed his ships: the next deploys, or the battle begins with every ship in sight. */
   #endDeploy() {
     if (this.phase !== 'deploy' || this.curtain) return;
+    this.speaker.hush();
     this.input.cancel();
     this.deployGrab = null;
     if (this.deployQueue.length) {
@@ -1808,7 +1866,7 @@ export class Game {
    * battle's strength (`balance`), and the same in words for its label.
    */
   #gauge() {
-    const share = balance(this.ships);
+    const share = balance(this.ships.filter((s) => !s.ally));
     const pct = Math.round(share * 100);
     const lead = pct > 50 ? 'player' : 'enemy';
     const holds = this.mode === 'two' ? `${this.admiralOf(lead)} holds` : lead === 'player' ? 'You hold' : 'The enemy holds';
@@ -1894,7 +1952,8 @@ export class Game {
         if (d < near && (d === 0 || targets.includes(s))) { near = d; to = s; }
       });
       if (to && !targets.includes(to)) {
-        const why = this.picking.tow && this.#consorts(this.picking.from).includes(to) && this.#noTow(this.picking.from, to);
+        const { from } = this.picking;
+        const why = this.picking.tow ? this.#consorts(from).includes(to) && this.#noTow(from, to) : this.picking.grapple && to !== from && steepTo(from, to) && 'Too high for irons: land men to storm it';
         if (why) this.ui.notice(why, px, Math.max(170, py - 50), 'word'); // (clear of the words at the top)
         return true;
       }
@@ -2134,6 +2193,7 @@ export class Game {
     for (const ship of this.ships) {
       const held = this.#holder(ship);
       if (ship.neutral) continue; // no part of it, whatever becomes of her
+      if (ship.ally && held === ship.origin) continue; // (his allies ashore don't fight his battle for him once he's gone)
       if (held && !(ship.fort && ship.alive && !ship.board.crewAlive)) sides.add(held);
       if (ship.sinking || ship.escaped) continue;
       for (const o of this.ships) {
@@ -2288,7 +2348,8 @@ export class Game {
   /** The land's chart code for the report, to fight the battle again by it (nothing on the open sea). */
   #chartLine() {
     if (!this.chart) return '';
-    return ` · ${this.bout ? PLACES[this.bout.place].name : LANDS[this.chart.map][0]} chart ${spell(this.chartNumber)}`;
+    if (this.bout) return ` · ${PLACES[this.bout.place].name}`; // (its number would lay the same land, but not the zones about it)
+    return ` · ${LANDS[this.chart.map][0]} chart ${spell(this.chartNumber)}`;
   }
 
   /** What the battle's map has cost this device: milliseconds to work out and to paint, whether it's all painted yet, and megabytes held. Null with no land. */
@@ -2477,7 +2538,7 @@ export class Game {
       return;
     }
     Object.assign(ship.orders, { grapple: true, grappleTo: null, sparing: false });
-    const targets = this.ships.filter((s) => s !== ship && canReceive(s, ship.team) && !this.views[this.ships.indexOf(s)]?.gone);
+    const targets = this.ships.filter((s) => s !== ship && canReceive(s, ship.team) && !steepTo(ship, s) && !this.views[this.ships.indexOf(s)]?.gone); // (a battery that stands high isn't outlined: no irons reach it)
     if (targets.length < 2) return;
     this.deck.close(); // the map in full view, to choose from
     this.picking = { from: ship, targets, grapple: true };
@@ -2661,7 +2722,7 @@ export class Game {
   #likelyHook(ship) {
     const { boarding } = this.combat;
     if (!ship.orders.grapple || ship.orders.grappleTo || ship.robot) return null;
-    const foes = this.ships.filter((o, i) => o.side !== ship.side && canReceive(o, ship.team) && !this.views[i]?.gone);
+    const foes = this.ships.filter((o, i) => o.side !== ship.side && canReceive(o, ship.team) && !steepTo(ship, o) && !this.views[i]?.gone);
     if (foes.some((o) => boarding.linkOf(ship, o))) return null;
     let best = null;
     for (const to of foes) {
@@ -3081,7 +3142,7 @@ export class Game {
     // phone, below it; on a wide screen it floats in the middle, over the sea.
     const panel = this.deck.isOpen && small ? this.deck.panel.getBoundingClientRect() : null;
     const pads = {
-      padTop: panel ? panel.bottom + 10 : small ? 130 : 90,
+      padTop: panel ? panel.bottom + 10 : small ? Math.max(130, this.speaker.reach + 40) : 90, // (clear of whoever's speaking, too, with room for her knob)
       padBottom: 240,
       padSide: 10,
     };
@@ -3879,7 +3940,11 @@ export class Game {
 
     // Before a battle only the start screen's picture shows, and it covers the map.
     if (this.phase === 'title') {
-      this.scene.frame(dt);
+      if (this.beach) {
+        const { w, h } = this.viewport;
+        this.beach.step(dt);
+        this.beach?.draw(this.ctx, this.sea, w, h, this.pixelRatio, this.time, dt); // (he may have landed, and been hushed at once)
+      } else this.scene.frame(dt);
       return;
     }
 

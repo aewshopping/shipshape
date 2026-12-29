@@ -1,6 +1,6 @@
 # Building ports: the harbour-master's guide
 
-For an agent adding a real harbour to the game, or changing the one we have. **Tripoli was the first built**, so most of what's here is what it taught, much of it by going wrong first; **Malta is the second** and **Gibraltar the third**, the first the player holds in the campaign. Read `CLAUDE.md`, then this. A port is a map, so
+For an agent adding a real harbour to the game, or changing the one we have. **Tripoli was the first built**, so most of what's here is what it taught, much of it by going wrong first; **Malta is the second**, **Gibraltar the third**, the first the player holds in the campaign, **Toulon the fourth**, the last battle of it, and **the Sublime Porte the fifth**, a place to visit more than one to fight for. Read `CLAUDE.md`, then this. A port is a map, so
 `GUIDES/map-types.md` holds for it too (its trials above all), and its guns are batteries, for which see `GUIDES/battery-types.md`. `PLANS/heights.md` says why raised ground is as it is, and `TERRAIN.md` how land is drawn.
 
 1. How a port is made, and which file decides what
@@ -9,12 +9,12 @@ For an agent adding a real harbour to the game, or changing the one we have. **T
 4. Its defences
 5. Its forts, and the ways men go between them
 6. How it looks
-7. Traps: what went wrong at Tripoli, Malta and Gibraltar
+7. Traps: what went wrong at Tripoli, Malta, Gibraltar and Toulon
 8. What Malta settled, and what the next port will still run into
 9. The trials
 10. Decisions taken and ideas dropped, so they aren't proposed again without new reason
 
-**If you read nothing else:** get the guns right before you draw a house; prove every claim about them with `port-check`, never by eye; make each battery part of something; and show the owner a close picture of each new thing before you build it in.
+**If you read nothing else:** get the guns right before you draw a house; prove every claim about them with `port-check`, never by eye; make each battery part of something, and its height plain to see; and show the owner a close picture of each new thing before you build it in.
 
 ---
 
@@ -61,8 +61,14 @@ Ask the owner for whatever the request leaves out, with a suggestion for each, a
 2. **Trace it** into `PORTS` in the plate's own pixels: `land`, `rock` (cliffs, islets), `banks` with a depth each (by whose keel should float there, not by the plate's feet), `skerries`, `awash`, `palms`, and `bluffs` for ground a battery should stand high on (the points of its edge, each with its height, 9 units a level, 0 at both ends, the low ground on its left hand; its face must lie on dry land, 12 units or more from the water a hull can float in). `plan`
    sets its scale: choose it so the whole of the fighting ground lies on the map with sea room for a fleet to come in by, and no way in is narrower than a ship of the line is long.
    **Turn it to true north, take out the small inlets and settle the scale now** (section 8), before anything's placed on it: the shore moves under whatever stands there. At Malta all three came after a first trace, and it was done again.
-3. **Set its forces' places**: `posts` for batteries, each `[x, y, heading, fort]` on the plate (on the beach, about 15 to 20 units in from the water, so boats can land men to storm them). The `fort` is what it's the front of (section 5): `high`, how far it's built up (9, elevated; left out, it stands on the ground as it lies), in which case it may stand in shoal water too; `shape`, `'point'` for a bastion; `of`, the ramp of its stone (`'stone'` for a red castle's own; the default is pale); `gate: 'right'` or `'left'` for a way out at its side; and `way`, the path from there. Then `moorings`, `traders`, `road` (the middle of the anchorage), `inner` (the water inside the port), and `enter`, the side the attacker comes in by, and where along the front of his zone his ships are laid to begin with (`along`, the middle of them, and `width`).
-   How much of it is land costs nothing, but how much is charted does: a port's chart stops a little to seaward of its outermost bank (`seaward`), so lay the harbour well down the map, away from the side he comes in by (Tripoli, before it had a town: 25.5 MB, against 30.4 charted whole).
+   **Its shoals and rocks matter as much as its shore: draw the key ones on every way in** (the owner's rule). They're what make a captain feel his way in, and they keep his ships where the guns can reach them; without them, a harbour is
+   only open water between forts. A plate often leaves them out (Roux has nothing outside Malta's mouth, and Kauffer's Constantinople has no soundings at all), so look in the sailing directions and pilots' books too, most of them on archive.org: Purdy's *New Sailing Directions for the Mediterranean* (1826), the *Mediterranean Pilot*, the *Black Sea Pilot*. Then:
+   * **Draw the ones that turn a ship aside**: a spit off a point, a reef that narrows the mouth, a bank across the straight way in, a flat along the shore. Leave out any that every ship floats over, and any off the map.
+   * **Roughly will do.** Five to eight points for each, about the right size, shape and place, and one or two rocks (`awash`) to stand for many. That costs next to nothing: 3 to 5 shoals added to each of the four later ports came to between 0.1 and 0.8 MB a map.
+   * **Leave a channel the computer's captains will use**: about 85 units of deep water between any two shoals, or a shoal and the shore, as they keep `NAV.room` (36) off both. Less looks passable, and a player can get through, but no frigate of theirs will ever come in; `chart-check` says so ("no way to the enemy for a deep ship"), and `port-check` doesn't. If the true places leave too little, shift or trim a shoal, or leave out the least of them.
+   * **A famous one that lies off the map may be brought in nearer if the owner says so**, with a comment to say it's a liberty (Gibraltar's Pearl Rock, and the rocks off Isla Verde).
+3. **Set its forces' places**: `posts` for batteries, each `[x, y, heading, fort]` on the plate (on the beach, about 15 to 20 units in from the water, so boats can land men to storm them). The `fort` is what it's the front of (section 5): `high`, how far it's built up (9, elevated; left out, it stands on the ground as it lies), in which case it may stand in shoal water too; `shape`, `'point'` for a bastion; `of`, the ramp of its stone (`'stone'` for a red castle's own; the default is pale); `gate: 'right'` or `'left'` for a way out at its side; `wings`, lines of parapet that carry a ground-level battery's walls on along the quay it's built into (section 5); and `way`, the path from there. Then `moorings`, `traders`, `road` (the middle of the anchorage), `inner` (the water inside the port), and `enter`, the side the attacker comes in by, and where along the front of his zone his ships are laid to begin with (`along`, the middle of them, and `width`).
+   How much of it is land costs nothing, but how much is charted does: a port's chart stops a little to seaward of its outermost bank and of the last of its shore on the map (`seaward`), so lay the harbour well down the map, away from the side he comes in by (Tripoli, before it had a town: 25.5 MB, against 30.4 charted whole).
 4. **Plan it as its defender would** (section 4): more than one way in, so the attacker has a choice of dangers, and never one that's free.
 5. **Prove it**: lay the chart over the plate and compare; `chart-check`, `surf-check`, `map-weight` and `map-snap` all take it by its name; `port-check` for its defences; and see that a boat can land for every post, and that there's a way up to it on foot (`port-check` says where, and by what points; the owner's rule is that there's always one, however far round, and to be seen by eye). A quay or a mole is got up only by its `stairs`: give each stretch of them one, down to water a boat can lie in.
 6. **Dress it**: its town, quays and people (section 6).
@@ -114,7 +120,7 @@ batteries with `--forts=` and another reach with `--reach=` before you change an
 | 5 English Fort | the point across the bay, 796,572 | a bluff two levels up, north, over the bay's mouth | down the slope behind |
 | 6 English Redoubt | beside it, 842,576 | the same, turned west of north, across the first one's front | the same |
 
-Each has six guns, three to a side, and 24 hands. No sea lies behind any of them, and a neighbour covers 73% or more of the water about each. A ship of any size is under fire for 1.1 turns by the quickest way to the
+Each has six guns, three to a side, and 24 hands. No sea lies behind any of them, and a neighbour covers 72% or more of the water about each. A ship of any size is under fire for 1.1 turns by the quickest way to the
 road, and then lies in it. A gunboat used to be able to reach it untouched over the reef, left so on purpose; now she gets into the bay that way, but not to the anchorage.
 
 **Malta has six** too, four pointed and two straight, all built up a level, with the same guns and hands, but of **timber and earth** (`wall: 'wood'` in its `garrison`; the owner's choice, as every road to the Rock goes by Malta): round shot smashes through them and soon has them down, and they burn. Only the battery is wooden: the fort behind is stone, and the two go well together. True north is at the top of the map, so the harbour opens to the north-east:
@@ -139,13 +145,41 @@ St Elmo's guns at its mouth and none within.
 | 5 Mole Head Battery | 1463,1665 | pointed | the South Mole near its head, beside the southern way in |
 | 6 New Mole Fort | 1511,1727 | pointed | the dockyard's sea wall, where the New Mole had its fort |
 
-All are built up a level. Another covers 79% or more of the water about each but the Devil's Tongue, furthest out, with 60%. A frigate is under fire for 2.3 turns by the quickest way to the road, and then lies in it under two of them. It had eight at first: the owner took out the two straight ones to the south
+All are built up a level. Another covers 78% or more of the water about each but the Devil's Tongue, furthest out, with 59%. A frigate is under fire for 2.3 turns by the quickest way to the road, and then lies in it under two of them. It had eight at first: the owner took out the two straight ones to the south
 (Jumper's Bastion, Windmill Hill) as doing nothing for its defence, and the one at Rosia, left with no other to cover it, came into the dockyard's wall.
 
 **They're part of the harbour's own walls** (the owner's; Tripoli's are the model). At first each stood on the quay as if set down there. Now the Line Wall runs from the back corner of one to the next, and a mole's parapet into its fort, in the same stone at the same height, with their fronts standing out into the water: `sheer` on the post, and
 `seawalls` ended inside the fort, not short of it.
 
 **Its three moles are of a later day**, the one thing in any port that is. The bay had only the stump of an Old Mole and a New in 1783, and drawn so the owner saw "just a coastline with batteries on it". The North Mole with its elbow, the Detached Mole and the South Mole, finished in the 1900s, are what anyone knows Gibraltar's harbour by, so they're there (traced from the air), with the two moles' forts moved out to their heads. The two ways in are about 80 units wide: any narrower, and the computer's captains (`NAV.room`) won't try them.
+
+**Toulon has eight**, six guns and 24 hands each, in stone, where batteries stood in the siege of 1793, or near it. Three have a furnace, those at the narrows (the owner's choice):
+
+| | Where, on the plate | Shape | Stands on |
+| --- | --- | --- | --- |
+| 1 Fort Saint-Louis | 1130,652 | pointed | a point of the outer road |
+| 2 La Croupe Battery | 1004,672 | pointed | the south shore of the town's own headland |
+| 3 Grosse Tour (furnace) | 907,735 | pointed | the end of that headland, before the old round tower: the north side of the narrows |
+| 4 Fort l'Éguillette (furnace) | 775,869 | pointed | the south side of them |
+| 5 New Basin Battery, 6 Old Basin Battery | 957,452 and 1049,447 | pointed | the head of the mole between the basins, and of the jetty: at ground level, and part of them |
+| 7 Fort Lamalgue | 1270,560 | straight | a bluff over Saint-Louis (18 units) |
+| 8 Fort Balaguier (furnace) | 814,962 | straight | the tip of the point south of l'Éguillette, looking just north of east |
+
+Five are built up a level; Lamalgue is on its bluff, and the two at the basins are at ground level (the owner's), so a ship can lie alongside, grapple and board them. Another covers 54% or more of the water about each, and a frigate is under fire for 3.7 turns by the quickest way to the road, more than at any port before it, though only a tenth of her water lies under guns. The narrows are what hold it: silence the Grosse Tour or l'Éguillette and she's under fire for 2.7.
+Balaguier looked south-east at first, and no ship coming in passed under its guns. Turning it wasn't enough, as the channel lay just past its reach, so it was moved to the tip of its point as well. Its one weakness is the little bay to the south, which no guns bear on (`bare`: `port-check` lets it pass). Two of them stand on the
+south shore, which is a long way round by land from the other six: they can send men only to each other. Ordered blown up, all 24 get clear of seven of them, and about 22 of the Old Basin's (a dozen tries each).
+
+**The Sublime Porte has five, and isn't a port to keep ships out** (the owner's: "not intended to be a proper fighting map, rather an interesting place to visit"). They stand where Kauffer's plan has guns, or the Turks had them, six guns and 24 hands each, in stone:
+
+| | Where, on the plate | Shape | Stands on |
+| --- | --- | --- | --- |
+| 1 Seraglio Point (built up, a furnace) | 924,531 | pointed | the tip of the point, between the Horn and the Bosphorus |
+| 2 Cannon Gate | 962,612 | straight | the beach under the palace wall, looking across to Scutari |
+| 3 Tophana | 884,363 | straight | the quay of the cannon foundry |
+| 4 Galata (built up) | 815,448 | straight | the corner of Galata's walls, at the mouth of the Horn |
+| 5 Scutari | 1158,398 | pointed | the Asian cape, by the Maiden's Tower |
+
+They cross their fire at the mouth of the Golden Horn and nowhere else, so all of the Marmara, and most of the Bosphorus, is clear of them. What `port-check` would call faults anywhere else are marked as meant: every draught `left` a way in, all five `bare`, and Scutari `apart`, as it's in Asia and can send men to nobody. Take none of this for a pattern: any port to be fought for goes by section 4.
 
 * **Height and reach go together.** Raise any battery with rocks or houses about it a level (9), which gives it the longer reach (160) as well as the view.
 * **More guns don't close a gap, they only punish.** `port-check` gives the same turns under fire for four guns as for eight. What they change is the harm done (section 8 of the battery guide).
@@ -159,7 +193,30 @@ A battery set down by itself on a platform looked like a toy left on the shore, 
 for the ground raised under it. The battery works, fights and falls as it does anywhere.
 
 * **It must fill its front.** Four guns in a front 44 units long looked lost; there's room for eight in a row, or six about a point (`line`, `point`), as all Tripoli's are. Nobody can bring any other battery to it: whoever holds the port has its `garrison`, no more and no less.
-* **It joins what's beside it**: the castle's battery is built against the castle in its red stone, the mole's stands at the head of the quay. With low ground about it, it has boulders at its foot.
+* **It's built into whatever it's part of** (the owner's): a mole, a town, its walls or another fort. It must look as if the same masons raised both, never like a battery set down on something that was there before. That holds for one at ground level and one that's built up alike:
+
+  | Part of | How it's built in |
+  | --- | --- |
+  | A mole or quay | It *is* the end or the corner of it: shape the quay's own ring to the battery's front, in the same stone and paving, `sheer`, with no strip of quay left outside its walls (only the low kerb across its back marks it off from the rest). At ground level its `wings` carry its parapet on along the quay's edge |
+  | Town walls | A bastion of them: the `seawalls` or town walls run right into its sides, in the same stone, with no gap or overlap where they meet |
+  | A town | It closes the end of a street or a quay, its yard paved as they are and its gate opening on to them, not on to the back of a house |
+  | A castle or older fort | An outwork of it: built against its walls and in its stone (`of`), as Tripoli's castle battery is in red |
+  | Nothing: open shore | The front of a fort of its own, with boulders at its foot where the ground about it is low |
+
+  Settle this as the battery is placed, for its post, the quay's ring and the walls have to be drawn together. Toulon's two at the basins were first set on top of moles already drawn, and the owner sent them back.
+* **How high it stands must be plain at a glance** (the owner's), whether the height comes from the battery's own walls or it has none, as a ship can grapple and board one at ground level and never one that's built up. Where a bluff does the raising, the cliff shows it; where the battery is what's raised, the battery must:
+
+  | | Built up (`high` in its post) | At ground level |
+  | --- | --- | --- |
+  | Its walls | A great face of wall below the parapet, with a pale moulding round it (`RAISED.footing`, `CORDON` in `masonry.js`) | Only its parapet, flush with the quay or ground |
+  | Its shadow | Nearly twice as long as anything else's, over beach, quay and sea (`RAISED.shade`) | Short, but always there, just past the quay's edge (`RAISED.low`): with none it looked flat |
+  | Its gate | A ramp down | A short flight of steps (`Plinth.onSteps`), or straight on along the paving where it's part of a mole or quay (`wings`) |
+  | Irons and boarders | Can't reach it: men must land and storm it | Can, from a ship alongside |
+
+  Both shadows are `Plinth.shades`. Never give a low one a face or a long shadow, nor a high one less, and look at the two in one picture, close to and from far out, to see they can't be taken for each other. The Grapple button leaves out those that stand too high (`steepTo`), and a tap on one says why.
+* **The rules know one at ground level is part of its quay**: the quay it holds isn't in the way of its own guns (`Island.top`), and nobody walks through a wing (`footing`).
+* **How its people get in and out is plain to see** (the owner's): look at every battery's gate close up, and see there's a ramp, steps or open paving at it, with nothing growing, standing or built across it. The Cannon Gate at the Porte had only a gap in its wall, and it looked shut in.
+* **One by a town's or a castle's wall is part of that wall** (the owner's, at the Seraglio): the ring of wall runs right into the fort's sides, with a tower of the wall's own (`towers`) at each join, and the fort is in the wall's stone (`of`, `banded`; `floor` for its paving, if that's another).
 * **It has a way out on foot** (the owner's): a gate, a ramp down if it's built up, and a path (`way`), clear of the blast (48 units), over dry ground and through nobody's wall. Its people run down it when it's ordered blown up. `town-check` proves each one. Their train burns longer than any other battery's (`FORT.train`), as they've further to run. At Tripoli all 24 get clear of four of the six, about 22 of the castle's and 20 of the Lantern Battery's, whose way doubles back along the mole.
 * See them with `node lab/snap.cjs "town.html?at=354,468,2;334,562,2" <file.png> 1980` (points of the plate, and how many pixels of the screen to one of art; `&guns=4` for another number of guns).
 
@@ -256,8 +313,9 @@ doors, run indoors from a gun, and are never drawn where a roof would hide them 
 | Style | Ports | Known by |
 | --- | --- | --- |
 | Barbary (the sample) | Tripoli | White and sand flat roofs, courts, domes, thin round minarets, striped awnings |
-| Ottoman | The Sublime Porte | Low red-tiled roofs and timber houses, great grey domes, pencil minarets, plane trees |
-| Italian and French | Naples, Genoa, Toulon | Tall narrow houses in ochre and rose, red tiles, a square bell tower, an arcaded quay |
+| Ottoman (built, `ottoman.js`) | The Sublime Porte | Timber houses in ox-blood, ochre, blue and cream under low tiled roofs with deep eaves, each in its garden; great grey lead domes heaped up in half-domes, pencil minarets; the Seraglio's courts, cypresses and Judas trees; walls banded in brick and stone; burial grounds of white headstones under cypresses |
+| Italian | Naples, Genoa | Tall narrow houses in ochre and rose, red tiles, a square bell tower, an arcaded quay |
+| Provençal (built, `provence.js`; the owner's choice) | Toulon | Tall narrow houses in ochre, rose and cream with coloured shutters and low red-tiled roofs; a long Cours and a Champ de Bataille of plane trees, a square with a fountain; the cathedral's square bell tower with its iron cage; Vauban's star of white ramparts, with a ditch, a ravelin before each gate and a sloping bank beyond; the arsenal, with its ropewalk, storehouse and ships of the line on the slips; and the Grosse Tour, a great round tower at the narrows |
 | British garrison (built, `garrison.js`; the owner's choice for Gibraltar) | Gibraltar | Plain rendered houses in ochre, cream and rose with rows of sash windows and green shutters, low red-tiled roofs and square chimneys; long barracks with galleries, storehouses with arches, parades; a church with a clock tower, the Convent about its garden; the old Moors' castle and its square keep above; a long pale sea wall with sentries and sally ports |
 | Spanish | Barcelona | Whitewash and red tiles, walled gardens, a broad low fort, a windmill |
 | Maltese (built, `knights.js`) | Malta | Straight streets of tall honey-stone houses, flat slab roofs, rows of windows and closed wooden balconies in green, red and blue; St John's with two spires and no dome, other churches with an eight-sided ribbed stone dome, a lantern and a cross; the Palace and the knights' inns washed red; paved squares with fountains; pointed bastions with no battlements (the owner had its windmills taken off) |
@@ -265,8 +323,8 @@ doors, run indoors from a gun, and are never drawn where a roof would hide them 
 
 **Before it goes in the game**
 
-* **Its memory**: the number of each pixel's colour is kept, a byte apiece (Tripoli's has 184; a town may have 253), in squares of 128 pixels with the empty ones left out: 2.5 MB, where the picture whole would be 32. They're read out into the land's own
-  tiles as those are painted, after the ground and before the trees. The whole map comes to about 34.5 MB besides its finished squares, with 0.6 for each fort. `HELD.town` and `HELD.fort` in `sketch.js` are what the map page reckons for them.
+* **Its memory**: the number of each pixel's colour is kept, a byte apiece (Tripoli's has 184; a town may have 253), in squares of 128 pixels with the empty ones left out: 2.5 MB, where the picture whole would be 32, and packed (`packed.js`) well under half that. They're read out into the land's own
+  tiles as those are painted, after the ground and before the trees. The whole map comes to about 24 MB besides its finished squares. `HELD.town` and `HELD.fort` in `sketch.js` are what the map page reckons for them.
 * **Its time**: about 4 to 5 s of work, shared among up to four workers (`townWorker.js`), or done on the page a strip at a time if there are none; the ground and the ships are there meanwhile. Ask what stands at each point once, and only of things whose box it's in.
 * **Its shore**: `Town.under` raises the land beneath all that's built, a few units beyond each wall and round each tower (`FEET`, `TOWER`), and its foot is rock to a hull.
 * **Prove it**: `node lab/town-check.mjs` (nothing shows through it, its colours fit a byte, none of it or its roads stands in the sea, a road or a quay leads from every gate, every battery has a way out, all its lanes can be walked).
@@ -312,6 +370,8 @@ doors, run indoors from a gun, and are never drawn where a roof would hide them 
   A thing to be read, as the knights' arms are, hangs upright (`planted`), as a slanting wall shears it past knowing.
 * **What's put at every corner by rule lands on something at one of them.** Each corner of Valletta's wall had a bastion, and one stood half in the gate beside it (the owner found it; a corner near a gate has none now, `BASTION.clear`). Whatever is strewn or repeated by rule, look at every one of it, not a sample. And what's taken away
   uncovers what it hid: there was a strip of grass under that bastion, between the quay and the wall.
+* **Look at what stands in the ditch.** Toulon's ravelins came out as slivers of white wall at first: a ditch drawn a fixed width from the wall leaves no room for one. It fills the whole space between two bastions now, and runs round each ravelin (`curtains`, `before` in `provence.js`).
+* **A heap set down by its place on the plate may be in the sea.** Three of Toulon's were, or hung over the edge, and `town-check` passed them. Look over every one, by day.
 * **Prove the other ports haven't changed.** The painter, the masonry and the people are shared. Before touching them, take a fingerprint of every town there is (a hash of all that `paintTown` gives, a few lines of Node), and the lines of `chart-check` and `same-battle`; take them again after.
 * **The painter is slow by default.** Measuring every pixel against a castle and mole nowhere near it took 16 to 18 s; asking only of what's near (`inBox`) took 4, to the same picture. The people and quays since have put some back. Time it whenever you add a kind of thing, and compare the pictures pixel for pixel when you speed it up.
 * **Most of a town's picture has nothing in it**, and half its time used to go on that: looking for a shadow, over and over, where nothing stood near enough to throw one. It's asked in pieces 32 pixels a side now (`BIT`, `topAt` in `townArt.js`), and a style answers `open(x, y)`, whether a point is known to be bare: any new style must.
@@ -331,13 +391,14 @@ doors, run indoors from a gun, and are never drawn where a roof would hide them 
 
 * **Lay squadrons of 1, 6 and 16 off it**, frigates and ships of the line (`layField`), and see that every ship is afloat with 100 units of clear water ahead of her. Nothing else looks at that, and it changes whenever a post, a bank or `enter` does: Tripoli's once began on the tip of the reef with their bows toward it.
 * **A battle on the bench needs `combat.land`, and then `combat.standOn(ships)`**, or every battery stands on low ground and reaches 125.
+* **After adding or moving a shoal**, run `chart-check` on the port (is there a way in for every class?), then `port-check`, `surf-check` and `map-weight`, and lay the squadrons again as above.
 * **Orders are cleared as they're carried out**, so set `orders.burn` before `beginTurn`, once.
 * **Give each ship an `idBase` of its own**, or men of two ships share a number.
 * **Bigger pictures cost memory**, so when what's painted changes, run `map-weight` and put `HELD` (`sketch.js`) right. The forts added 4 MB that the map page knew nothing of.
 
 ---
 
-## 8. What Malta and Gibraltar settled, and what the next port will still run into
+## 8. What Malta, Gibraltar, Toulon and the Sublime Porte settled, and what the next port will still run into
 
 What a port may now have, or do without:
 
@@ -349,8 +410,14 @@ What a port may now have, or do without:
 * **Several walled towns** (`wards`), and a town with no castle, mole or seawall. It must still have `quays`, `streets`, a `market`, `gates`, `roads` and `stairs`.
 * **A style of its own**: `style` in its `town`, a file beside `barbary.js` that answers `townOf` alike (`knights.js`), chosen in `townArt.js`, which the workers go by too; and its people's dress in `townsfolk.js` (`MALTESE`).
 
+* **A great city** (Constantinople's, `ottoman.js`): `sights`, each a building known by name with a drawing of its own, set where the plate has it, in among `wards` whose houses fit themselves round it; `parks`, walled gardens; `groves`, burial grounds; `rampart`, on a ward, which stretches of its edge are wall. What lies over the water is `country`, a second picture with nobody in it,
+  as Gibraltar's outworks are. It's the heaviest port by some way: 7 MB of town and country where Toulon's is under 1, and 38 MB in all against 20 to 27 for the rest (`lab/map-weight.cjs`; the map page adds the most tiles there may be, so says about 64). It takes 14 s with one hand to paint, 5 to 10 in a browser. Any greater should be drawn smaller.
+* **A map's `figure` of two digits**: ports run to 10 and on. `readChart` tells one by the nought before its seed, so old numbers read as they did (`atlas.js`).
+
 * **A mountain** (Gibraltar's Rock): an entry in `bluffs` with a `foot` and a `crest` in place of a `rim` (`Mountain`), painted by `mountainArt.js`, and shown on the small charts too (`mountains` in `sketch.js`, `HELD.mountain` for what it holds). It takes about a second of the painting, and nothing but the squares it lies in waits for it. Trace its outline whole from the air first, as one shape. It shelters what's behind it from the sea, so `port-check` must be run after moving it: ended where the real one ends, it left open the back of a battery there was then at Windmill Hill, so it runs on further south.
 * **Moles, jetties and a dockyard** (`quays`, `seawalls`, `sheer`, `dockside`, `goods`, `bollards`: `js/ports.js` says what each is). Only for the look of it but where they stop shot and hulls, as any quay does. Its cliffs are to face away from the sun, so what's on the other side of it is its slope.
+* **A town within a star of ramparts** (`moat`, `curtains`, `ravelins`, and a ward's `rampart`, `houses`, `champ`), and a great round **`tower`**, which stops shot as a keep does. The wall is traced by its foot, corner by corner; only the walls are the plate's, and the houses are worked out within `houses`.
+* **A plate that's wrong where it matters.** Faden's survey draws the narrows about half as wide as they are, and the southern peninsula too far east. It was kept as it is: 1794 is the harbour the game is set in, and a narrow way in makes the better battle. Say so to the owner, and don't mend one part from a modern map: nothing would fit beside it.
 * **The player holding it in the campaign**: `holds: 'player'` on its place, and no batteries in its `enemy`; `battleAt` gives him its `garrisonOf` when the Armament comes, and it's fought there, not at sea off it. Sailors he's put into a battery are counted his again afterwards (`#reckonUp`, by `c.ship`).
 
 And what's still to run into. Nothing here is hard, but none of it will tell you it's missing:
@@ -391,11 +458,12 @@ says nothing of the port (the owner's point). What the *place* decides is all in
 | P4 | Batteries stand out from the houses at every step of the glass, and no roof hides one |
 | P5 | Ships at the quay, their colours and their shadows show clearly against it, by day and by night |
 | P6 | People keep to the lanes, none on a roof, in a wall or in the sea, and the streets look neither empty nor crowded |
-| P7 | Every battery looks built into the place, at any number of guns it may have there |
+| P7 | Every battery looks built into the mole, wall, town or fort it's part of, with one stone and no seam, at any number of guns it may have there |
+| P7a | Which batteries are built up and which are at ground level can be told at a glance, by their walls and shadows, close to and from far out, by day and by night |
 | P8 | The waterfront is all of a piece, from one end of the harbour to the other |
 | P9 | Every gate, every corner of the walls, every flight of steps and every fort has been looked at close up, one by one, on a sheet of them all: both of the faults the owner found in Malta's walls were at gates |
 
-**Give the owner a map to walk about in**, not only pictures: the faults at Malta's gates were found by zooming in on one. The owner has such a page for each port ("Tripoli harbour map", "Malta harbour map" and "Gibraltar harbour map", artifacts), which runs the game's own modules, so it shows the very port. Make the next from the last, as a page of its own, and leave
+**Give the owner a map to walk about in**, not only pictures: the faults at Malta's gates were found by zooming in on one. The owner has such a page for each port ("Tripoli harbour map", "Malta harbour map", "Gibraltar harbour map", "Toulon harbour map" and "Sublime Porte harbour map", artifacts), which runs the game's own modules, so it shows the very port. Make the next from the last, as a page of its own, and leave
 the others be. It needs the port's name, its list of places to go to and the `js` modules as they stand; its layer of the guns' reach is worked out beforehand (`node lab/port-check.mjs <port> --page` gives the line for it), so do that again whenever a post, a shape or a height changes.
 
 **And then play it**, from the campaign and from a custom battle, on a phone's screen: a few turns, looking for errors and for anything hidden or out of place. Don't have the computer fight it to find its odds (the owner's): its captains aren't up to taking a port yet, so the figures mean nothing.
@@ -411,12 +479,14 @@ The owner's, and not to be reopened without a reason:
 * **Little is drawn far from the town.** The rocks in the bay to the east were mostly taken out. (It's only for the look of it: they took no time to speak of.)
 * **Levels and reaches**: low 125 units, elevated 160, high 200. A cliff's guns are blind within 30 units of it; an elevated battery's aren't. High ground is a bluff that slopes away behind.
 * **Houses and walls stop shot from low guns only**, and nobody fights in a town.
+* **A battery that's part of a mole, a town, its walls or a fort is built into it**, not set down on it; and **one raised by its own walls looks it, as one at ground level looks low** (section 5).
 * **Batteries are fronts of forts, and the fort is only for the look of it.** All six of Tripoli's are pointed, with six guns, three to a side. Each has a path its people can flee by.
 * **Whoever holds a port always has its batteries, as planned**, in a custom battle too, and chooses only ships besides, or none.
-* **The campaign's battles at Tripoli and Malta are fought in their harbours** (`map` on the place, and its `garrisonOf` among its `enemy`), but the Armament is met at sea off a port (`battleAt`), except at Gibraltar, where the player holds the harbour and all its batteries and it comes in against him.
+* **The campaign's battles at Tripoli, Malta and Toulon are fought in their harbours** (`map` on the place, and its `garrisonOf` among its `enemy`), but the Armament is met at sea off a port (`battleAt`), except at Gibraltar, where the player holds the harbour and all its batteries and it comes in against him.
 * **A port's batteries are stone, and a mix of pointed and straight**, unless the owner says otherwise. Malta's are wooden, wherever it's fought for, because it was asked for; Tripoli's six, built before this was settled, are all pointed.
 * **A port on the campaign's map is always fought for in its own harbour** there.
 * **Harbour and town are one**, joined by wall, quay or path.
+* **The key shoals and rocks on the approaches are drawn**, in rough shapes and with a few rocks to stand for many (section 3). Gibraltar's Pearl Rock and Isla Verde's rocks are brought in from off the map.
 * **Tripoli is a white town under a red castle.** Honey stone throughout was turned down there.
 * **Each town's buildings, shapes and colours are its own**, worked out afresh where the game has nothing like them (section 6). Malta was a Christian town, and its first drawing, made over from Tripoli's, was turned down for its Islamic look.
 * **Gates with paths leading off from them, and a few lamps by night**, at the gates and on the forts.
@@ -429,6 +499,10 @@ The owner's, and not to be reopened without a reason:
 Ideas that came to nothing: batteries out on the reef and the shoals; a longer reach alone; a town kept as one picture.
 
 * **What guarded Gibraltar from the land is drawn, simply, and only for show** (`outworks.js`): the Inundation, the ditch and guns at the Landport, the walled ledges on the Rock, the Devil's Tower, the old trenches and the Spanish Lines. There are no gardens on the neutral ground: they were tried, and the owner saw an odd blob of little fields.
+* **Toulon has eight batteries**, two of them at ground level, with furnaces at the narrows alone; its town is Provençal; and both the arsenal and the Grosse Tour are there to know it by. It's as it was about 1794 (Faden's survey), near enough the game's 1798.
+* **The country about Toulon isn't bare**: fifteen farms stand far apart on it, of three kinds that repeat (`farms` in its `PORTS` entry; `farms.js`): a mas, a sheepfold with its pen, and a dovecote with a cottage. Buildings alone, with no fields and nobody about (the owner's), and only for show, so keep them 50 units or more from the water, clear of the roads and of the ways up to the batteries (`town-check` proves it). They're a second picture, as Gibraltar's outworks are, painted once the town's done: about a second's work and 1 MB.
+* **The Sublime Porte is a place to visit**, not a proper fighting map, and needn't be defensible: ships may come in under no guns at all. Its map is the point and both shores: Stamboul with the Seraglio and the great mosques, Galata over the Golden Horn, and Scutari with the Maiden's Tower.
+* **In the campaign it's the Sultan's, and he's the player's ally** (`ally` on the place): its batteries are there on his side while there's a Frenchman to fire at, but he can't command them, and they're nothing of his: they don't count in the gauge nor keep him in a battle his own ships are out of, and none is his after it.
 * **Gibraltar keeps its later moles**, and has six batteries, not eight, all with furnaces and all built into its walls.
 
 * **The Rock is plain warm stone**: a broad even slope toward the town, a dark sheer side to the east, a sharp crest, and green coming up at its foot. The real one has no gullies down its western side. Pines, oaks and bushes stand loosely on the ground to the west of it and as thickly on the lower part of that side, thinning as it climbs, with none on the crest or the dark side.

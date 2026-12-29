@@ -5,7 +5,7 @@
 // where it lay last meanwhile. No DOM: it only makes pixels.
 
 import { readChart, writeChart } from './atlas.js';
-import { layLand, surveysOf } from './chart.js';
+import { groundSquares, layLand, surveysOf } from './chart.js';
 import { MAPS } from './atlas.js';
 import { Shores, shoresRecipe } from './coast.js';
 import { DRAUGHT, MAP, TERRAIN } from './config.js';
@@ -15,7 +15,9 @@ import { Ship } from './ship.js';
 import { shipOptions } from './shipyard.js';
 import { hash } from './util.js';
 import { wave } from './bluffs.js';
-import { townOf as outworksOf } from './outworks.js';
+import { townOf as farmsOf } from './farms.js';
+import { townOf as worksOf } from './outworks.js';
+import { townOf as countryOf } from './ottoman.js';
 
 /** Pixels a side of the picture. */
 export const ACROSS = 184;
@@ -27,7 +29,7 @@ const ink = (ramp, tone) => word(DAY[ramp][tone]);
 const SEA = ink('sea', 2);
 /** The water over a bank, by the draughts that ground there: from the deepest that's marked to the shallowest. */
 const SHALLOWS = [[DRAUGHT.shallow, ink('shoal', 4)], [DRAUGHT.middling, ink('shoal', 3)], [DRAUGHT.deep, ink('shoal', 2)]];
-const COLOURS = { pond: ink('pond', 2), palms: ink('date', 1), rock: ink('reef', 1), awash: ink('shoal', 0), roofs: [ink('white', 5), ink('white', 4), ink('beach', 4), ink('white', 5), ink('tufa', 3)], tiled: [ink('tile', 2), ink('tile', 3), ink('ochre', 4), ink('tile', 2), ink('beach', 4)], sandstone: ink('stone', 3), tufa: ink('tufa', 4), stone: ink('stone', 3), lime: ink('lime', 5), crest: ink('slab', 4), cliff: ink('slab', 2) };
+const COLOURS = { pond: ink('pond', 2), palms: ink('date', 1), rock: ink('reef', 1), awash: ink('shoal', 0), roofs: [ink('white', 5), ink('white', 4), ink('beach', 4), ink('white', 5), ink('tufa', 3)], tiled: [ink('tile', 2), ink('tile', 3), ink('ochre', 4), ink('tile', 2), ink('beach', 4)], domed: [ink('tile', 2), ink('tile', 3), ink('tile', 2), ink('tile', 1), ink('lead', 4)], gardens: ink('meadow', 3), sandstone: ink('stone', 3), tufa: ink('tufa', 4), stone: ink('stone', 3), lime: ink('lime', 5), crest: ink('slab', 4), cliff: ink('slab', 2) };
 /** Each kind of land by its look: its beach, the open ground behind, what grows on it (nothing, in a desert) and its rock. */
 const LANDS = {
   jungle: [ink('beach', 4), ink('turf', 3), ink('jungle', 2), ink('granite', 2)],
@@ -55,10 +57,13 @@ function squadronsOf(designs) {
 function dry(h, x, y, { recipe, lie, stony, town, works, mountains, outworks }) {
   // What's built there: a platform for a battery, a castle, a mole, or a town's roofs.
   const on = works?.find((p) => p.rise(x, y)), of = on ? on.of : town?.of(x, y);
-  const roofs = town?.plan.style === 'garrison' ? COLOURS.tiled : COLOURS.roofs;
+  const sultans = town?.plan.style === 'ottoman', roofs = sultans ? COLOURS.domed : town?.plan.style === 'garrison' ? COLOURS.tiled : COLOURS.roofs;
+  if (sultans && of === 'sandstone' && !on) return COLOURS.gardens; // (the Seraglio's nearly all garden)
   if (of) return !on && of !== 'lime' && town.tall(x, y) === TERRAIN.house ? roofs[Math.floor(hash(Math.floor(x / 5), Math.floor(y / 5), 8) * roofs.length)] : COLOURS[of];
   // The walls and the water before it on its landward side.
   const before = outworks?.standing(x, y);
+  if (sultans && before?.h > 2) return COLOURS.domed[Math.floor(hash(Math.floor(x / 5), Math.floor(y / 5), 8) * COLOURS.domed.length)];
+  if (before?.m === 'roof') return COLOURS.roofs[0];
   if (before && (before.m === 'water' || before.h > 2)) return before.m === 'water' ? COLOURS.pond : COLOURS.tufa;
   // A mountain, its long slope and its sheer side.
   for (const b of mountains ?? []) { const g = b.at(x, y); if (g.d > 0) return g.o < 0 ? COLOURS.cliff : COLOURS.crest; }
@@ -118,15 +123,16 @@ function draw(pieces) {
 }
 
 /** What `surveyed` needs of a piece of land laid on a map (an `Island`). */
+const outworksOf = (plan) => ({ farms: farmsOf, bosphorus: countryOf }[plan.style] ?? worksOf)(plan);
 const pieceOf = ({ dx, dy, survey }) => ({ dx, dy, bounds: survey.bounds, height: (x, y) => survey.chart.at(x, y), recipe: survey.recipe, lie: survey.lie, stony: (x, y) => survey.stony(x, y), rocks: survey.rocks, town: survey.town, outworks: survey.recipe.outworks && outworksOf(survey.recipe.outworks), works: survey.bluffs.filter((b) => b.made), mountains: survey.bluffs.filter((b) => b.mountain), get shoal() { return !!survey.recipe.shoal; } });
 /** ...and of all the land of a battle. */
 export const piecesOf = (land) => (land ? land.isles ?? [land] : []).map(pieceOf);
 
 // The finished squares at most, each look's trees and patches, the granite's, and an island's hilltop (MB); a port's town, the works before it, and each fort of its; a rock's shapes, a unit of its length (bytes).
-const HELD = { tiles: 28, tropic: 1.2, desert: 4, jungle: 4, limestone: 5, aegean: 1, olives: 14, marsh: 1, granite: 2, hilltop: 0.7, ledge: 2500, outcrop: 600, town: 2.5, outworks: 1.7, fort: 0.6, mountain: 10.2 };
+const HELD = { tiles: 28, tropic: 1.2, desert: 4, jungle: 4, limestone: 5, aegean: 1, olives: 3.4, marsh: 1, granite: 2, hilltop: 0.7, ledge: 500, outcrop: 120, surf: 1.5, town: 0.7, outworks: 0.2, ottoman: 4.9, bosphorus: 1.9, fort: 0.1, mountain: 1 };
 /**
  * About how many megabytes a battle on this `land` holds once every bit of it has been looked at close to, as the settings menu reckons it
- * (`Land.cost`), from what's laid of it and nothing painted: its heights, its ground at four bytes a square unit and a little more, the shapes of its rock,
+ * (`Land.cost`), from what's laid of it and nothing painted: its heights, its ground at four bytes a square unit (or one, inland) and a little more, the shapes of its rock,
  * and what's the same however large it is (`HELD`). Put it right by these figures if what land is painted with changes: `lab/map-weight.cjs` sets the two side by side.
  * Told by what it goes on: what `every` map holds, its `mainland`, islands (`isles`), the `rock` of their shores, and its `shoals`.
  */
@@ -138,11 +144,12 @@ export function weighs(land) {
     if (known.has(survey.key)) continue;
     known.add(survey.key);
     const B = survey.bounds, { coast, look, stone, outcrops, shoal } = survey.recipe, R = MAP.half + 90, mine = coast ? 'mainland' : shoal ? 'shoals' : 'isles';
-    const across = (lo, hi, d) => (coast ? Math.max(0, Math.min(hi, R - d) - Math.max(lo, -R - d)) : hi - lo); // (a coast is only painted a little past the map's edge)
-    const area = across(B.minX, B.maxX, dx) * across(B.minY, B.maxY, dy);
-    parts[mine] += (survey.chart.v.length * 4 + area * (look ? 5 : 6)) / MB; // (one of them for the points its surf runs along)
-    if (survey.town) parts.mainland += HELD.town;
-    if (survey.recipe.outworks) parts.mainland += HELD.outworks;
+    // (A coast is only painted a little past the map's edge, in squares; an island all of a piece.)
+    const area = (B.maxX - B.minX) * (B.maxY - B.minY), shown = coast && groundSquares(survey, { minX: Math.max(B.minX, -R - dx), maxX: Math.min(B.maxX, R - dx), minY: Math.max(B.minY, -R - dy), maxY: Math.min(B.maxY, R - dy) });
+    const ground = coast ? shown.reduce((s, q) => s + (4 * (q.i1 - q.i0 + 2 * q.rim) * (q.j1 - q.j0 + 2 * q.rim)) / q.coarse ** 2, 0) + HELD.surf * MB : area * (look ? 5 : 6);
+    parts[mine] += (survey.chart.v.length * 4 + ground) / MB; // (one of an island's bytes for the points its surf runs along)
+    if (survey.town) parts.mainland += HELD[survey.recipe.town.style] ?? HELD.town; // (Constantinople's is far the greatest)
+    if (survey.recipe.outworks) parts.mainland += HELD[survey.recipe.outworks.style] ?? HELD.outworks;
     if (survey.recipe.bluffs?.some((b) => b.crest)) parts.mainland += HELD.mountain;
     parts[mine] += (survey.works?.length ?? 0) * HELD.fort;
     if (coast) parts.mainland += HELD[look] ?? 0; // (there's only ever one)

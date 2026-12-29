@@ -27,6 +27,9 @@ const ease = (t) => { const k = Math.max(0, Math.min(1, t)); return k * k * (3 -
 export const wave = (s, seed) => { const i = Math.floor(s), f = ease(s - i); return (hash(i, seed, 41) * (1 - f) + hash(i + 1, seed, 41) * f) * 2 - 1; };
 export const GRID = 2;     // units between the points that a bluff's or a mountain's ground is worked out at
 const SKIRT = 4.2; // units about a fort's walls that a town keeps clear of
+const SX = -0.6, SY = -0.8; // toward the sun, as `land.js` has it
+const WING = RAISED.fort.wall / 2; // half the thickness of a parapet that carries its walls on
+const WINGS = 2.4; // ...and units about it that nothing's left in
 const RUBBLE = 1.4; // units beyond a platform's walls that boulders are tipped about their foot
 const FULL = 14;    // units behind its edge that it stands at its full height, before it begins to fall away
 
@@ -158,12 +161,13 @@ export class Mountain {
  * people run if it's to be blown up. Built up `high` units where there's no high ground to be had, on a reef, a shoal or a mole's head, it's raised ground to the rules as a bluff is (`rise`); on the ground (0),
  * it's nothing to them. `x`, `y` is the battery's middle and `c`, `s` the way it faces; `of` the ramp of its stone; `gate` the side its way out is on, 'back', 'right' or 'left'; and `way` the points that leads by, the first
  * `built` of them along a causeway. `sheer`: it's part of a quay or a mole (Gibraltar's), its walls rising clean from the water or the paving with no boulders about them, and its yard paved as that is.
+ * `wings`, for one on the ground, are lines of parapet that carry its walls on along the edge of the quay, as thick and as high, so that the quay's end and the battery are one work (Toulon's moles).
  */
 export class Plinth {
   #edges;
 
   constructor(recipe) {
-    const F = RAISED.fort, { x, y, c, s, high = 0, of = 'tufa', shape = 'line', gate = 'back', way = [], built = 0, half: w = F.half, back = F.back } = recipe;
+    const F = RAISED.fort, { x, y, c, s, high = 0, of = 'tufa', shape = 'line', gate = 'back', way = [], built = 0, wings = [], half: w = F.half, back = F.back } = recipe;
     const f = F.front, world = ([u, v]) => [x + u * c - v * s, y + u * s + v * c];
     Object.assign(this, { recipe, x, y, c, s, high, of, back, half: w, made: true });
     let front;
@@ -192,10 +196,14 @@ export class Plinth {
     // A lantern either side of the gate.
     this.lanterns = [off(-1.4, F.gate + 1), off(-1.4, -F.gate - 1)].map(([a, b]) => ({ x: a, y: b }));
     this.fort = boxOf(this.ring);
-    this.box = boxOf([...this.ring, foot, ...(this.causeway ?? [])], 2 * F.path);
+    this.wings = wings.map((line) => ({ line, box: boxOf(line, WING + WINGS) }));
+    this.box = boxOf([...this.ring, foot, ...(this.causeway ?? []), ...wings.flat()], 2 * F.path);
     this.skirt = boxOf(this.ring, SKIRT);
+    const far = high * RAISED.shade;
+    const all = boxOf([...this.ring, ...wings.flat()], WING);
+    this.cast = high ? { x0: this.fort.x0, y0: this.fort.y0, x1: this.fort.x1 - SX * far, y1: this.fort.y1 - SY * far + RAISED.footing } : { x0: all.x0, y0: all.y0, x1: all.x1 + RAISED.low, y1: all.y1 + RAISED.low };
     this.clear = boxOf(this.out, F.path);
-    this.near = boxOf([...this.ring, foot, ...(this.causeway ?? [])], 2 * F.path + RAISED.footing * 2);
+    this.near = boxOf([...this.ring, foot, ...(this.causeway ?? []), ...wings.flat()], 2 * F.path + RAISED.footing * 2);
   }
 
   /** A point of the land in the battery's own frame. */
@@ -214,8 +222,23 @@ export class Plinth {
     return { d, wall, behind, open, along: at.along + (u - at.u) * at.tu + (v - at.v) * at.tv, nu: at.nu, nv: at.nv, thick: at.thick, u, v };
   }
 
+  /** Where a point lies by the parapets that carry its walls on: how far in from one side of the nearest (`d`, below 0 outside it), how far `across` it from the side that looks toward (`nx`, `ny`), and `along` it. Null, well off them all. */
+  onWing(x, y) {
+    let best = null;
+    for (const { line, box } of this.wings) {
+      if (!inBox(box, x, y)) continue;
+      for (let k = 0, run = 0; k < line.length - 1; k++) {
+        const [p, q] = line[k], ex = line[k + 1][0] - p, ey = line[k + 1][1] - q, l = Math.sqrt(ex * ex + ey * ey), t = Math.max(0, Math.min(1, ((x - p) * ex + (y - q) * ey) / (l * l))), dx = x - p - ex * t, dy = y - q - ey * t, d = WING - Math.max(Math.abs(dx), Math.abs(dy), Math.sqrt(dx * dx + dy * dy) * 0.8);
+        if (!best || d > best.d) best = { d, across: WING + (dx * ey - dy * ex) / l, along: run + t * l, nx: -ey / l, ny: ex / l };
+        run += l;
+      }
+    }
+    return best;
+  }
+
   /** Whether one of its walls, that stand as high as the battery's, is at a point. */
   walled(x, y) {
+    if (this.wings.length && this.onWing(x, y)?.d > 0) return true;
     if (!inBox(this.fort, x, y)) return false;
     const w = this.within(x, y);
     return w.d > 0 && w.wall < w.thick && !w.open;
@@ -236,6 +259,17 @@ export class Plinth {
     return { d, along, h: F.low, ramp: false };
   }
 
+  /**
+   * Whether a point is on the short flight of steps down from its gate, or within `by` units: `a`, how far down them, and `b` across from their middle; else null. One at ground level has them, as it still stands a few
+   * feet up on its footing, but not one on a mole or a quay it's all of a piece with (`wings`), where the paving runs straight on. Only for the look of it: they're the ground to every rule.
+   */
+  onSteps(x, y, by = 0) {
+    const G = this.side, F = RAISED.fort.steps;
+    if (this.high || !this.recipe.sheer || this.wings.length || !inBox(this.near, x, y)) return null;
+    const [u, v] = this.local(x, y), a = (u - G.u) * G.du + (v - G.v) * G.dv, b = Math.abs((u - G.u) * G.dv - (v - G.v) * G.du);
+    return a > -0.3 - by && a < F.long + by && b < F.half + by ? { a, b } : null;
+  }
+
   /** How high it stands at a point; 0 off it. */
   rise(x, y) {
     if (!inBox(this.box, x, y)) return 0;
@@ -247,8 +281,16 @@ export class Plinth {
   /** Whether a point is on the fort itself. */
   holds(x, y) { return inBox(this.fort, x, y) && this.within(x, y).d > 0; }
 
+  /** Whether its shadow falls on a point of the ground or the water about it, away from the sun: a long one from the foot of its walls, which lies as far down the picture as they're drawn, or, if it's no higher than the quay, a short one from its parapet. */
+  shades(x, y) {
+    if (!inBox(this.cast, x, y)) return false;
+    if (!this.high) { for (let t = 0.3; t < RAISED.low; t += 0.5) if (this.walled(x + SX * t, y + SY * t)) return true; return false; }
+    for (let z = this.high; z > 0.6; z -= 1.2) for (let t = 0.3, y1 = y - (z / this.high) * (RAISED.footing - 0.6); t < z * RAISED.shade; t += 0.6) if (this.holds(x + SX * t, y1 + SY * t)) return true;
+    return false;
+  }
+
   /** Whether a point is within `SKIRT` of its walls, or inside them. (Asked for every point of a town, nearly all of them nowhere near it, so its box is asked first.) */
-  skirts(x, y) { return inBox(this.skirt, x, y) && inRing(this.ring, x, y).d > -SKIRT; }
+  skirts(x, y) { return (inBox(this.skirt, x, y) && inRing(this.ring, x, y).d > -SKIRT) || (this.wings.length > 0 && this.onWing(x, y)?.d > -WINGS); }
 
   /** How far within its edge a point lies (`d`, below 0 outside), the way out from there (`nx`, `ny`), and how wide its wall is seen there (`wide`): `RAISED.footing` on the south, a third of that on the north. */
   face(x, y) {
@@ -260,6 +302,7 @@ export class Plinth {
   under(x, y) {
     if (!inBox(this.near, x, y)) return -Infinity;
     const { d, wide } = this.face(x, y), w = this.onWay(x, y);
+    if (this.recipe.sheer && !this.high) return Math.max(d, this.onWing(x, y)?.d ?? -Infinity) - 0.5;
     if (this.recipe.sheer) return Math.max(d + wide - 0.5, w ? w.d : -Infinity); // (nothing's tipped about one that's all of a piece with a quay)
     return Math.max(this.high ? d + wide + RUBBLE : d + 1, w ? w.d + 1.6 : -Infinity);
   }

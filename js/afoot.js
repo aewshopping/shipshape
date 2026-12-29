@@ -42,6 +42,7 @@ export function footing(survey, x, y) {
     if (way?.d > 0) made = way.ramp && !w.causeway ? w.high * (1 - way.along / w.ramp) : way.h * Math.min(1, Math.hypot(x - w.ends[0], y - w.ends[1]) / FOOT);
     if (!inBox(w.near, x, y)) continue;
     const { d, wide } = w.face(x, y);
+    if (w.wings.length && w.walled(x, y)) return null;
     if (d > 0) {
       const at = w.within(x, y);
       if (w.walled(x, y) || (w.high && at.behind < KERB && !at.open)) return null;
@@ -60,7 +61,7 @@ export function footing(survey, x, y) {
       if (p.name === 'walls' ? d > -1 : d > 0) {
         // In the town he keeps to its streets and its market, and goes in and out by the gates.
         if (p.name === 'walls' && (streets.some((s) => offRun(s, x, y) < STREET) || Math.hypot(x - market[0], y - market[1]) < market[2])) return 0;
-        if (p.name === 'castle' || p.name === 'seawall' || p.name === 'walls') return null;
+        if (p.name === 'castle' || p.name === 'tower' || p.name === 'seawall' || p.name === 'walls') return null;
         return town.housed(x, y) ? null : 0; // along a quay, or the mole
       }
     }

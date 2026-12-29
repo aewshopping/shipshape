@@ -94,7 +94,8 @@ const DEAD = ['....h...', 'kttjwjfh', 'k.tjwjff'];
 const LOOKS = 12;
 const CAPTAIN = LOOKS; // the last looks of each side: a captain's
 const ADMIRAL = LOOKS + 1; // and her admiral's
-const ALL_LOOKS = LOOKS + 2;
+const MATE = LOOKS + 2; // and the campaign's first mate, who's to be known wherever he is
+const ALL_LOOKS = LOOKS + 3;
 const WOUNDS = 3;      // none, a wooden leg, two
 const TEAMS = ['player', 'enemy', 'neutral'];
 const TEAM_RAMP = { player: 'blue', enemy: 'red', neutral: 'white' };
@@ -191,6 +192,7 @@ function pegRows(view, rows, wounds) {
 function lookColours(team, look) {
   const T = TEAM_RAMP[team];
   const base = { w: ['white', 4], k: ['ink', 0], g: ['gold', 2], p: ['wood', 3], c: ['white', 5], i: ['iron', 2], m: ['wood', 2], r: ['wood', 4] };
+  if (look === MATE) return { ...base, h: ['iron', 1], a: ['hair', 1], f: ['skin', 3], j: [T, 2], w: ['red', 2], t: ['blue', 0] };
   if (look >= CAPTAIN) return { ...base, h: ['ink', 0], a: ['white', 3], f: ['skin', 3], j: [T, 0], t: ['white', 4] };
   const skins = [3, 2, 1, 4];
   const hairs = [['ink', 0], ['hair', 0], ['wood', 3], ['hair', 1], ['white', 2], ['wood', 1]];
@@ -280,9 +282,9 @@ function rowOf(team, look, wounds) {
   return (ti * ALL_LOOKS + look) * WOUNDS + Math.min(WOUNDS - 1, wounds);
 }
 
-/** His look's number: an admiral's, the captain's own, or a sailor's from his number. */
+/** His look's number: an admiral's, the first mate's (`c.mate`), the captain's own, or a sailor's from his number. */
 export function lookOf(c) {
-  return c.admiral ? ADMIRAL : c.captain ? CAPTAIN : (c.id * 7 + 3) % LOOKS;
+  return c.admiral ? ADMIRAL : c.mate ? MATE : c.captain ? CAPTAIN : (c.id * 7 + 3) % LOOKS;
 }
 
 /** The view nearest to an angle on the screen (0 facing right, π/2 facing down at us), holding `last` until he's turned well past it. */

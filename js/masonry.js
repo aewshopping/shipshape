@@ -5,12 +5,16 @@
 
 import { joint } from './barbary.js';
 import { RAISED } from './config.js';
-import { CAST, SX, SY } from './land.js';
+import { SX, SY } from './land.js';
 import { course } from './fortArt.js';
-import { ART_UNIT as U, SUN_FLAT, SUN_UP, canvasOf, hash, paperOf } from './pixels.js';
+import { ART_UNIT as U, SUN_FLAT, SUN_UP, hash } from './pixels.js';
+import { pictured } from './packed.js';
 import { RAMPS } from './palette.js';
 import { inBox, inRing } from './util.js';
 
+const CORDON = { at: 2.2, deep: 0.8 }; // the moulding round a fort that's built up: how far down from the top its lower edge is, and how deep it is, units of its height
+const LEDGE = 1.2;               // units that the footing of a battery's walls stands out from them, where it's part of a quay
+const WING = RAISED.fort.wall / 2;
 const RATE = SUN_UP / SUN_FLAT;  // how much higher a thing must stand for each unit further off to throw its shadow this far, as a battery's walls do
 const HOUSE = { u: 3.3, v: 5.6, half: 2.2, h: 3.2, dome: 1.6 }; // its guardhouse: how far in from the back and the left-hand wall its middle lies, half its breadth, and how high it and its dome stand, units
 const ISO = 0.35;               // how far up the picture what stands is drawn, a unit of its height
@@ -38,11 +42,19 @@ export const footOf = (p) => ({ cx: (p.box.x0 + p.box.x1) / 2, cy: (p.box.y0 + p
 
 /** A fort painted, standing on land whose chart is `ch`: an area of the land's rock (land.js, `drawArea`). `pace` lets a frame in between one row and the next. */
 export async function paintPlinth(p, ch, pace) {
-  const pad = 9, x0 = 2 * Math.floor((p.box.x0 - pad) / 2), y0 = 2 * Math.floor((p.box.y0 - pad) / 2), w = 11 * Math.ceil((p.box.x1 + pad - x0) / 2), h = 11 * Math.ceil((p.box.y1 + pad - y0) / 2);
-  const im = new Uint8ClampedArray(w * h * 4), inks = Object.fromEntries([p.of, 'oldrock', 'weed', 'white', 'ink', 'wood', 'stone', 'tile'].map((k) => [k, RAMPS[k].map(rgb)]));
-  const { wall: WALL, kerb: KERB, parapet: HIGH } = RAISED.fort;
-  const lodging = p.high && p.recipe.gate !== 'right'; // (one built against a castle has no need of a guardhouse)
+  const pad = 3 + RAISED.footing + p.high * RAISED.shade * 0.8, x0 = 2 * Math.floor((p.box.x0 - pad) / 2), y0 = 2 * Math.floor((p.box.y0 - pad) / 2), w = 11 * Math.ceil((p.box.x1 + pad - x0) / 2), h = 11 * Math.ceil((p.box.y1 + pad - y0) / 2);
+  const im = new Uint8ClampedArray(w * h * 4), inks = Object.fromEntries([p.of, p.recipe.floor ?? p.of, 'oldrock', 'weed', 'white', 'ink', 'wood', 'stone', 'tile'].map((k) => [k, RAMPS[k].map(rgb)]));
+  const { wall: WALL, kerb: KERB, parapet: HIGH, steps: STEPS } = RAISED.fort;
+  const lodging = (p.high || p.recipe.sheer) && p.recipe.gate !== 'right'; // (one built against a castle has no need of a guardhouse)
   const put = (n, ramp, tone, a = 255) => { const c = Array.isArray(ramp) ? ramp : inks[ramp][Math.max(0, Math.min(inks[ramp].length - 1, Math.round(tone)))]; n *= 4; im[n] = c[0]; im[n + 1] = c[1]; im[n + 2] = c[2]; im[n + 3] = a; };
+  /** The top of one of its walls, `wall` in from its face and `along` it, that looks toward the sun by `sun`, seen from above as the battery's are: dressed blocks, bright along the edge toward the sun and dark along the other. */
+  const atop = (n, wall, thick, along, sun) => {
+    const b = Math.floor(wall * U), last = Math.round(thick * U) - 1;
+    let tone = 4 + course(Math.floor(along * U + 500), b, 9, 4, 7) * (b === 0 ? 0 : 1);
+    if (b === 0) tone += sun > 0.25 ? 1 : sun < -0.25 ? -1.5 : 0; else if (b >= last) tone += sun < -0.25 ? 1 : sun > 0.25 ? -1.5 : 0;
+    if (p.recipe.banded && wall < 0.9) tone = ((along % 2.6) + 2.6) % 2.6 < 1.5 ? 5 : 1.6; // (battlements, as the city's walls have)
+    put(n, p.of, tone);
+  };
   /** Whether a wall of its own stands between a point and the sun, `up` units above the yard. */
   const shaded = (x, y, up = 0) => { for (let t = 0.3; t * RATE + up < HIGH; t += 0.4) if (p.walled(x + SX * t, y + SY * t)) return true; return false; };
   /** Where a point lies from the middle of the guardhouse, square to the fort: inside it, over 0. */
@@ -58,19 +70,16 @@ export async function paintPlinth(p, ch, pace) {
     for (let t = 0.1; t < HOUSE.h * ISO; t += 0.15) if (house(x, y + t) > 0) { const [, q] = p.local(x, y + t); return Math.abs(q + p.half - WALL - HOUSE.v) < 0.55 && t < 0.9 ? [0, 'wood'] : [2.6, walls]; }
     return null;
   };
-  const { fort } = p, far = p.high * CAST, clear = { x0: fort.x0 - SKIRTS, y0: fort.y0 - SKIRTS, x1: fort.x1 + SKIRTS, y1: fort.y1 + SKIRTS };
-  const cast = { x0: Math.min(fort.x0, fort.x0 - SX * far), y0: Math.min(fort.y0, fort.y0 - SY * far) - 3, x1: Math.max(fort.x1, fort.x1 - SX * far), y1: Math.max(fort.y1, fort.y1 - SY * far) + 3 };
+  const paving = p.recipe.floor ?? p.of;
+  const { fort, cast } = p, clear = { x0: fort.x0 - SKIRTS, y0: fort.y0 - SKIRTS, x1: fort.x1 + SKIRTS, y1: fort.y1 + SKIRTS };
   for (let j = 0, n = 0; j < h; j++, await pace()) for (let i = 0; i < w; i++, n++) {
-    const x = x0 + (i + 0.5) / U, y = y0 + (j + 0.5) / U, at = p.within(x, y), way = p.onWay(x, y), off = !(way?.d > -1.6) && !inBox(clear, x, y);
+    const x = x0 + (i + 0.5) / U, y = y0 + (j + 0.5) / U, at = p.within(x, y), way = p.onWay(x, y), wing = p.wings.length ? p.onWing(x, y) : null, off = !(way?.d > -1.6) && !(wing?.d > -LEDGE) && !inBox(clear, x, y);
     if (off && !inBox(cast, x, y)) continue; // (nothing of it so far off, nor its shadow)
+    if (wing?.d > 0 && !(at.d > 0 && at.wall < at.thick)) { atop(n, wing.across, 2 * WING, wing.along, wing.nx * SX + wing.ny * SY); continue; }
     if (at.d > 0) {
       const { wall, thick, behind, along, nu, nv, u, v } = at, sun = (nu * p.c - nv * p.s) * SX + (nu * p.s + nv * p.c) * SY;
       if (wall < thick && !at.open) {
-        // Its walls, seen from above as the battery's are: dressed blocks, bright along the edge toward the sun and dark along the other.
-        const b = Math.floor(wall * U), last = Math.round(thick * U) - 1;
-        let tone = 4 + course(Math.floor(along * U + 500), b, 9, 4, 7) * (b === 0 ? 0 : 1);
-        if (b === 0) tone += sun > 0.25 ? 1 : sun < -0.25 ? -1.5 : 0; else if (b >= last) tone += sun < -0.25 ? 1 : sun > 0.25 ? -1.5 : 0;
-        put(n, p.of, tone);
+        atop(n, wall, thick, along, sun);
         continue;
       }
       const lodged = lodging && lodge(x, y);
@@ -78,8 +87,8 @@ export async function paintPlinth(p, ch, pace) {
       let dim = shaded(x, y) ? 1.5 : 0;
       if (!dim && lodging) for (let t = 0.3; t * RATE < HOUSE.h && !dim; t += 0.4) if (house(x + SX * t, y + SY * t) > 0) dim = 1.5;
       if (behind < KERB && !at.open) { put(n, p.of, (behind < 0.25 ? 5 : 4) - (behind > KERB - 0.2 ? 1.5 : 0) - dim * 0.7); continue; } // a low kerb across the back
-      if (!p.high) { if (dim) put(n, DARK, 0, ON_LAND); continue; } // (its yard is only the ground it stands on)
-      put(n, p.of, (joint(v + 90, u + 90, 3.4, 2.1) ? 3 : 4) - (sheer ? 1 : 0) - dim); // (in the same stone as the quay, if it's part of one)
+      if (!p.high) { if (sheer) put(n, paving, (joint(x + 900, y + 900, 2.6, 1.8) ? 2 : 3) - dim); else if (dim) put(n, DARK, 0, ON_LAND); continue; } // (its yard is only the ground it stands on: the paving of the quay, laid just as that is, or bare earth)
+      put(n, paving, (joint(v + 90, u + 90, 3.4, 2.1) ? 3 : 4) - (sheer ? 1 : 0) - dim); // (in the same stone as the quay, if it's part of one)
       continue;
     }
     if (way?.d > 0) {
@@ -88,27 +97,35 @@ export async function paintPlinth(p, ch, pace) {
       if (way.ramp) { const step = Math.floor(way.along / 0.95); put(n, p.of, way.d < 0.4 ? 5 - dim : 4.4 - (step / (p.ramp / 0.95)) * 1.2 - (way.along - step * 0.95 < 0.22 ? 1.4 : 0) - dim); } else put(n, p.of, (way.d < 0.55 ? 5 : way.d < 0.75 ? 2.6 : joint(x + 900, y + 900, 2.6, 1.7) ? 3 : 4) - dim);
       continue;
     }
-    if (!p.high) { if (shaded(x, y, 0)) put(n, DARK, 0, ON_LAND); continue; }
+    const step = p.onSteps(x, y);
+    if (step) {
+      // Each step a pale edge and a darker tread, falling darker toward its foot, between two low cheeks of stone.
+      const k = Math.floor(Math.max(0, step.a) / STEPS.tread), rim = Math.max(0, step.a) - k * STEPS.tread;
+      put(n, p.of, step.b > STEPS.half - 0.55 ? (step.b > STEPS.half - 0.2 ? 3 : 5) : rim < 0.24 ? 5 : rim > STEPS.tread - 0.24 ? 1 : 3.8 - k * 0.45);
+      continue;
+    }
+    if (p.onSteps(x + SX * 0.7, y + SY * 0.7) || p.onSteps(x + SX * 0.35, y + SY * 0.35)) { put(n, DARK, 0, ON_LAND); continue; }
+    if (!p.high && sheer && (at.d > -LEDGE || wing?.d > -LEDGE)) { put(n, p.of, p.holds(x, y - LEDGE) || p.walled(x, y - LEDGE) ? 1.4 : 3); continue; } // the footing course under its walls, dark on the south, and what shows of the quay between its picture and the town's
+    const soft = () => ON_LAND + (ON_SEA - ON_LAND) * Math.max(0, Math.min(1, 0.5 - ch.at(x, y) / 0.08)); // how dark its shadow is, on land or on water: from the one to the other by degrees, or a line shows across it where the beach goes under
+    if (!p.high) { if (sheer ? p.shades(x, y) : shaded(x, y, 0)) put(n, DARK, 0, soft()); continue; }
     const { d, wide, nx, ny } = off ? OFF : p.face(x, y), f = -d / wide, wet = ch.at(x, y) < 0.02, stone = f < 0.72 || -d > wide + 1.5 || way?.d > -1.5 || sheer ? null : boulder(x, y, 0.95 - Math.max(0, -d - wide) * 0.45);
     if (stone !== null) { put(n, 'oldrock', stone - (f < 0.9 ? 0.4 : 0)); continue; }
     if (f < 1) {
       // Its walls, in courses, each stone's joints broken over the last; the lowest dark with weed where they stand in the sea.
       const { along } = inRing(p.ring, x, y), up = p.high * (1 - f), c = Math.floor(up / COURSE), sun = nx * SX + ny * SY, m = along + (c % 2) * 1.6, k = Math.floor(m / 3.2);
-      let tone = 2.3 + sun * 1.5 + (hash(k, c, 41) < 0.25 ? 0.6 : 0);
+      let tone = 2.6 + sun * 1.5 - f * 0.7 + (hash(k, c, 41) < 0.25 ? 0.6 : 0);
       if (up - c * COURSE < COURSE * 0.24 || (m - k * 3.2 < 0.2 && hash(k, c, 43) < 0.7)) tone -= 0.9;
-      if (up > p.high - 0.9) tone += 0.8;
-      put(n, wet && f > 0.8 ? 'weed' : p.of, wet && f > 0.8 ? 1 : tone);
+      // (A moulding runs round it a little under the top, as engineers of the time built them: pale, with a line of shadow below.)
+      if (up > p.high - CORDON.at && up < p.high - CORDON.at + CORDON.deep) tone = 3.6 + sun; else if (up > p.high - CORDON.at - 0.4 && up < p.high - CORDON.at) tone -= 1;
+      const brick = p.recipe.banded && c % 2 === 1 && up - c * COURSE > COURSE * 0.3; // (every other course of brick)
+      put(n, wet && f > 0.8 ? 'weed' : brick ? 'tile' : p.of, wet && f > 0.8 ? 1 : tone);
       continue;
     }
     // The causeway's own side, no higher than a man, showing to the south.
     const over = way && way.d > -1.3 ? p.onWay(x, y - 1) : null;
     if (over?.d > 0) { put(n, wet ? 'weed' : p.of, wet && over.d < 0.45 ? 1 : 1.6); continue; }
     // Its shadow, from the edge whose foot lies as far down the picture as its wall is tall.
-    let shade = false;
-    for (let z = p.high; z > 1 && !shade; z -= 1.2) for (let t = 0.3; t < z * CAST && !shade; t += 0.4) shade = p.holds(x + SX * t, y + SY * t - (z / p.high) * 2.6);
-    if (shade) put(n, DARK, 0, wet ? ON_SEA : ON_LAND);
+    if (p.shades(x, y)) put(n, DARK, 0, soft());
   }
-  const cv = canvasOf(new Uint32Array(im.buffer), w, h), { cv: plain, g } = paperOf(Math.ceil(w / 2), Math.ceil(h / 2));
-  g.drawImage(cv, 0, 0, w / 2, h / 2);
-  return { cv, plain, x0, y0, w, h, ...footOf(p) };
+  return { ...pictured(new Uint32Array(im.buffer), w, h), x0, y0, w, h, ...footOf(p) };
 }

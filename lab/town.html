@@ -59,7 +59,28 @@ function sheetOfPeople(k = 5) {
 /** What's shown: a name, the place on the plate, screen pixels to a pixel of art, and any ships by hull, side, place on the plate and heading. */
 const ARMED = q.get('guns'); // (its batteries with another number of guns, to see how they sit in their forts)
 const SHIPS = [...garrisonOf(PORT).map((d, k) => [ARMED ? fit(designOf(d.hull, { extra: d.hull === 'bastion' ? (ARMED - 4) / 2 : ARMED - 4 })) : d, 'enemy', ...port.posts[k]]), ...({ tripoli: [['gunboat', 'enemy', 300, 470, 40], ['frigate', 'player', 392, 470, 250], ['brig', 'player', 420, 560, 200]], malta: [['frigate', 'player', 905, 420, 95], ['brig', 'enemy', 905, 525, -95], ['gunboat', 'enemy', 1010, 617, 180]] }[PORT] ?? [])];
-const SHOWN = { gibraltar: [
+const SHOWN = { porte: [
+  ['The Seraglio', 905, 615, 0.6],
+  ['Saint Sophia, the Hippodrome and Sultan Ahmed\'s mosque', 835, 700, 0.6],
+  ['The Sublime Porte', 812, 654, 1],
+  ['Suleiman\'s mosque', 668, 600, 1],
+  ['The covered bazaar', 728, 652, 1],
+  ['Galata', 752, 450, 0.6],
+  ['Tophana', 850, 390, 1],
+  ['The Arsenal', 640, 360, 0.7],
+  ['The Maiden\'s Tower and Scutari', 1180, 400, 0.6],
+  ['The great burial ground', 1350, 510, 1],
+], toulon: [
+  ['The town, the arsenal and the basins', 985, 360, 0.7],
+  ['The old basin and the quay', 1030, 392, 1],
+  ['The Cours and the town hall', 1036, 366, 2],
+  ['The cathedral', 990, 345, 2],
+  ['The Champ de Bataille', 962, 322, 1],
+  ['The ropewalk and the stocks', 922, 350, 1],
+  ['The Porte d\'Italie', 1098, 328, 1],
+  ['The Grosse Tour', 925, 716, 1],
+  ['La Seyne', 290, 890, 1],
+], gibraltar: [
   ['The town, the moles and the Rock', 1560, 1560, 0.4],
   ['The town', 1550, 1518, 0.7],
   ['The market and St Mary\'s', 1553, 1510, 1],

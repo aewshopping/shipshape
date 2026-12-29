@@ -5,7 +5,8 @@
 import { wave } from './bluffs.js';
 import { CAST, SX, SY } from './land.js';
 import { RAISED } from './config.js';
-import { ART_UNIT as U, canvasOf, hash, paperOf } from './pixels.js';
+import { ART_UNIT as U, canvasOf, hash } from './pixels.js';
+import { pictured } from './packed.js';
 import { RAMPS, SHADE } from './palette.js';
 
 const STEP = RAISED.step;
@@ -140,9 +141,8 @@ export async function paintBluff(b, look, pace, works = []) {
     j0 = 11 * Math.floor(j0 / 11); // (two units: a whole number of the map's pixels, and of the smaller picture's)
     const h = Math.min(H - j0, 2 * Math.ceil((j1 - j0) / 2)), part = new Uint8ClampedArray(w * h * 4);
     for (let j = 0; j < h; j++) part.set(im.subarray(((j0 + j) * W + i0) * 4, ((j0 + j) * W + i0 + w) * 4), j * w * 4);
-    const cv = canvasOf(part, w, h), { cv: plain, g } = paperOf(w >> 1, h >> 1), x0 = X + i0 / U, y0 = Y + j0 / U;
-    g.drawImage(cv, 0, 0, w >> 1, h >> 1);
-    areas.push({ cv, plain, x0, y0, w, h, cx: x0 + w / U / 2, cy: y0 + h / U / 2, r: Math.hypot(w, h) / U / 2, edge: edgeAt });
+    const x0 = X + i0 / U, y0 = Y + j0 / U;
+    areas.push({ ...pictured(new Uint32Array(part.buffer), w, h), x0, y0, w, h, cx: x0 + w / U / 2, cy: y0 + h / U / 2, r: Math.hypot(w, h) / U / 2, edge: edgeAt });
   }
   return areas;
 }

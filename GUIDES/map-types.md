@@ -82,6 +82,8 @@ chart code + map  →  recipes (chart.js)  →  Surveys: heights, rocks, fields 
 | Tripoli | `tripoli` | A port: the real harbour, traced from a plate of 1764 (`GUIDES/port-types.md`) |
 | Malta | `malta` | The same, from the next plate: Valletta between its two harbours, and open sea to the north-east |
 | Gibraltar | `gibraltar` | The same, from a chart of 1786: a garrison town under the Rock, its harbour shut in by three moles, and the bay open beyond them |
+| Toulon | `toulon` | The same, from a survey of 1794: the arsenal and its walled town at the head of an inner road, a narrow way in from the outer one, and open sea to the east |
+| Sublime Porte | `porte` | The same, from a survey of 1786: Constantinople on its point, Galata over the Golden Horn, Scutari in Asia, and the Marmara to the south. Made to be visited: its batteries guard little |
 
 ### Ports
 
@@ -318,7 +320,7 @@ With no new terrain types on it, go on from here to step 8.
 | How far one chart may span | `SPAN_MAX`, `chart.js` | The land is longer than the largest island: charting costs time by its area |
 | The land an island may have | `LAND`, `FORMS`, `chart.js` | It's a different size: give it a form of its own |
 | The open sea begins at one depth | `OPEN`, `chart.js` | Something must be seen or felt deeper than the deepest ship draws |
-| A mainland is far bigger than an island | `SQUARE`, `BEYOND`, `land.js` | Its ground and its rocks are painted a square at a time, nearest the glass first, and only as far as the map's edge. Anything slow to paint must be one of those jobs (`jobs` in `buildMap`), or the phone stalls |
+| A mainland is far bigger than an island | `groundSquares`, `chart.js`; `BEYOND`, `land.js` | Its ground and its rocks are painted a square at a time, nearest the glass first, and only as far as the map's edge. Anything slow to paint must be one of those jobs (`jobs` in `buildMap`), or the phone stalls |
 | What each part of making a land comes to beside the rest | `WORK`, `land.js` | You add a job: give it its milliseconds on a desktop, or the bar along the foot of the screen runs false |
 | The painted tiles, shared by all the land in sight | `TILES_KEPT`, `land.js` | There's much more land than now: a phone allows little canvas |
 | Milliseconds a frame for painting tiles | `PAINT_MS`, `land.js` | Its picture is slow to stamp: it fills in late as the glass moves |
@@ -499,7 +501,7 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 * **More maps:** a strait, a coast in another climate, and maps in other climates, temperate or Arctic. A climate would be a map's own, unless
   the owner wants it as a choice beside the map: ask.
 * Fixed things such as a wreck or a beacon.
-* **Towns in other styles** (Ottoman, Italian, Spanish...), which the owner wants later. How one is made is in `GUIDES/port-types.md`; Tripoli's, Malta's and Gibraltar's are built. Towns are
+* **Towns in other styles** (Italian, Spanish...), which the owner wants later. How one is made is in `GUIDES/port-types.md`; Tripoli's, Malta's, Gibraltar's, Toulon's and Constantinople's are built. Towns are
   scenery and their defences are forces (above), so a style is a new look and no rule changes for it. Only the quays and moles are new to a hull: a
   straight wall with deep water beside it. The map should leave low, open ground where a fort could stand.
 * The computer using shoals against a deeper enemy.

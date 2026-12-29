@@ -109,6 +109,7 @@ export class Ship {
     // Her admiral's standing order leaving her to her captain's discretion (he sails and fights her himself): the
     // computer plans her each turn, as it does the enemy's, once her admiral has given his own orders.
     this.robot = false;
+    this.ally = false;   // a battery of an ally's, on her side but under its own officers: never her admiral's to command, nor any part of his strength
     this.wind = null; // where the battle's wind blows from (radians), or null in a calm: it slows her into it
     this.inLine = false; // in a fleet: keeping her station in the line, rather than lining up
     this.pressing = false; // lining up in a fleet: crowding on sail to take her station (FLEET.press)
