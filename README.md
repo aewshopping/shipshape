@@ -775,6 +775,8 @@ All code is plain ES modules in `js/`:
 | `campaign.js` | The campaign: its map of the Mediterranean, the places and the ways between them, the battle at each, and the player's ships and sailors |
 | `campaignArt.js`, `campaignPage.js` | The campaign's map painted in square tiles, and the page it's on |
 | `fleetPage.js` | The page before a campaign's battle: which ships sail, and the hands in each |
+| `story.js`, `speaker.js`, `portraits.js` | The campaign's story, the box it's told in, and the faces of those who tell it |
+| `namePage.js`, `beach.js` | How a campaign begins: the player's name, and Thomas Softy rowing in to the beach |
 | `modes.js` | The page that offers the campaign, a custom battle or a challenge |
 | `sea.js` | The sea: its darker patches, the swell and the pixel wave crests |
 | `land.js` | Paints the island from its chart: ground, trees, rocks, granite and surf, in tiles a zoom |

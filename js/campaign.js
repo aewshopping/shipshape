@@ -1,6 +1,6 @@
 // The campaign: the Mediterranean from Cyprus to Gibraltar, the places a fleet may call at and the ways between them, how far
 // the player has come, his ships and sailors, and the battle that waits at each place. The Armament has beaten Nelson at the
-// Nile and makes for Gibraltar. It isn't hunting anybody, but if it's there first the war is lost. The player, alone on a beach in Cyprus with a rowing
+// Nile and makes for Gibraltar. It isn't hunting anybody, but if it's there first the war is lost. The player, on a beach in Cyprus with an old first mate and a rowing
 // boat, sails faster than it does, and must be there before it, taking what neutrals and roving Frenchmen he can on the way; hold the Rock against
 // it with the fleet he's made (or beat it at sea, if they meet and he can); and then fetch Nelson out of Toulon.
 //
@@ -114,8 +114,8 @@ export const LAST = 'toulon';
 
 /**
  * The ways between them, each `[from, to, ...the tiles of sea it bends at]`, set down from east to west but sailed either way: as straight as the land lets them be, so it's
- * plain what they join. Seven turns is the shortest road to the Rock. Everything off that road (the Sublime Porte and Sevastopol beyond it, Venice,
- * Tripoli, Genoa and Barcelona, Lisbon, Toulon, the Nile itself) is something to be had for the turns it costs. None is ever shut.
+ * plain what they join. Seven turns is the shortest road to the Rock. Everything off that road (the Sublime Porte and the Black Sea beyond it, Venice,
+ * Tripoli, the Ligurian Sea and Catalonia, the Atlantic, Toulon, the Nile itself) is something to be had for the turns it costs. None is ever shut.
  */
 export const WAYS = [
   ['cyprus', 'nile'],
