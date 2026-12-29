@@ -618,6 +618,7 @@ export function neutralZone(zones, ships, side = 1, coast = 0) {
 export function layField({ player, enemy, neutral = [] }, chart = null) {
   const placing = chart ? streamOf(chart.seed, 'place') : Math.random;
   if (chart && MAPS[chart.map]?.port) return { zones: layHarbour({ player, enemy, neutral }, chart), placing };
+  if (chart?.comes) return { zones: layMeeting({ player, enemy, neutral }, chart), placing };
   const zones = deployZones(placing() * Math.PI * 2, [player, enemy]);
   layDefault(player, zones.player);
   layDefault(enemy, zones.enemy);
@@ -626,6 +627,32 @@ export function layField({ player, enemy, neutral = [] }, chart = null) {
     layDefault(neutral, zones.neutral);
   }
   return { zones, placing };
+}
+
+/** The stretch of water each of `zones` keeps clear of land: the whole of it, or of one that takes in half the map or a port's offing, only the part ships are first laid in (`usual`). */
+export const watersOf = (zones) => Object.values(zones).map((z) => z.usual ?? z);
+
+/**
+ * Lay out a battle of a campaign, on open sea or among islands: the player comes in from the side of the map `chart.comes`, the way he's sailed there, and the enemy lies across it from him.
+ * Each may place his ships anywhere in his own half, but for the water between the two (`DEPLOY.gap`), and they're laid to begin with at the front of it (`usual`), as in any other battle. Any
+ * neutrals lie in the water between, off to one side: to seaward, if there's a coast. Gives the zones.
+ */
+function layMeeting({ player, enemy, neutral }, chart) {
+  const side = chart.comes, facing = ALONG[side](0, 0)[2], fronts = deployZones(facing, [player, enemy]), deep = MAP.half - DEPLOY.offshore - DEPLOY.gap / 2, across = 2 * (MAP.half - DEPLOY.offshore);
+  const zones = {
+    player: Object.assign(new Zone(...ALONG[side](0, DEPLOY.offshore + deep / 2), deep, across), { usual: fronts.player }),
+    enemy: Object.assign(new Zone(...ALONG[side](0, 2 * MAP.half - DEPLOY.offshore - deep / 2), deep, across), { usual: fronts.enemy }),
+  };
+  zones.enemy.facing += Math.PI;
+  layDefault(player, fronts.player);
+  layDefault(enemy, fronts.enemy);
+  if (neutral.length) {
+    const width = DEPLOY.gap - 2 * DEPLOY.clear, depth = Math.max(DEPLOY.width, rowsDepth(neutral, rowsOf(neutral, width)));
+    const off = fronts.player.width / 2 + DEPLOY.aside + depth / 2, { x, y, facing: inward } = neutralZone(fronts, neutral, streamOf(chart.seed, 'neutral')() < 0.5 ? 1 : -1, chart.make.coast), far = Math.hypot(x, y);
+    zones.neutral = new Zone((x / far) * off, (y / far) * off, inward, depth, width);
+    layDefault(neutral, zones.neutral);
+  }
+  return zones;
 }
 
 /** Where a zone lies along each side of the map: its middle, `t` along the side and `d` in from it, and the way to the battle. */
@@ -715,11 +742,11 @@ function roomFor(squadrons) {
 
 /**
  * What `team` fights with on the land of `chart`, of the `designs` it chose. In a port neither side brings a battery, and the one that holds it (`chart.holds`, the
- * French unless it says) always has the port's own after its ships.
+ * French unless it says) always has the port's own after its ships, `chart.hands` in each if they're short of them.
  */
 export function garrisoned(designs, chart, team) {
   if (!MAPS[chart?.map]?.port) return designs;
-  return [...designs.filter((d) => !HULLS[d.hull]?.fort), ...(team === (chart.holds ?? 'enemy') ? garrisonOf(chart.map) : [])];
+  return [...designs.filter((d) => !HULLS[d.hull]?.fort), ...(team === (chart.holds ?? 'enemy') ? garrisonOf(chart.map, chart.hands) : [])];
 }
 
 /** A squadron parted into its `ships` and its `forts`, which lie apart as they're first laid: a battery keeps no line. */

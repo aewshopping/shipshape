@@ -145,6 +145,8 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
     if (me.crewFrac === 1 && !me.floodFrac && !boatInReach(me, boats) && !enemies.some((s) => Math.hypot(s.x - me.x, s.y - me.y) < DEPLOY.slip)) return commandFromUV(0, 0, me);
     me.riding = false;
   }
+  // Moored under repair, or with half her people ashore, she lies there whatever comes, and only fights her guns.
+  if (me.moored && me.team === me.origin) course ??= commandFromUV(0, 0, me);
   const others = enemies.filter((s) => s !== main && Math.hypot(s.x - me.x, s.y - me.y) < GUNS.range * 1.6);
   const consorts = fleet.filter((s) => s !== me && !s.sinking && !s.escaped && !enemies.includes(s));
   const inWay = [...consorts, ...fleet.filter((s) => s.ruin)]; // hulls to keep clear of, and the ruins of batteries
@@ -1214,7 +1216,7 @@ export function planDeployment(all, zone, land = null) {
   for (const s of ships) s.inLine = false;
   // Under way at a speed of her captain's choosing, as a player sets it with the knob.
   for (const s of ships) {
-    s.speed = s.ownSpeed = (s.plan.mortar ? DEPLOY.way[0] / 2 : rand(DEPLOY.way[0], DEPLOY.way[1])) * s.topSpeedAt(s.heading);
+    s.speed = s.ownSpeed = s.moored ? 0 : (s.plan.mortar ? DEPLOY.way[0] / 2 : rand(DEPLOY.way[0], DEPLOY.way[1])) * s.topSpeedAt(s.heading);
     s.command = commandFromUV(holdSpeedU(s), 0, s);
   }
 }

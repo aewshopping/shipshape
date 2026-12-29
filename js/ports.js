@@ -579,7 +579,7 @@ export const PORTS = {
 };
 
 /** The batteries of `map`'s port, a design each with its name: whoever holds it has them all, always. None, if it's no port. */
-export const garrisonOf = (map) => (PORTS[MAPS[map]?.port]?.garrison ?? []).map(([hull, name, changes]) => ({ ...fit(designOf(hull, changes)), name }));
+export const garrisonOf = (map, hands = null) => (PORTS[MAPS[map]?.port]?.garrison ?? []).map(([hull, name, changes]) => ({ ...fit(designOf(hull, { ...changes, ...(hands && { crew: hands }) })), name }));
 
 /** A point of a port's plate, in the world's units. */
 export function placed({ plan }, x, y) {
