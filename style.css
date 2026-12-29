@@ -76,6 +76,9 @@
 @import url("css/voyage.css");
 @import url("css/fleet-page.css");
 
+/* Whoever tells the story of the campaign, over a battle or a page */
+@import url("css/speaker.css");
+
 /* Between turns, and after the battle */
 @import url("css/panel.css");
 @import url("css/report.css");

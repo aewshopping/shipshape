@@ -38,7 +38,11 @@ import { UI } from './ui.js';
 import { Audio } from './audio.js';
 import { PlanInput } from './input.js';
 import { DeckView } from './deckView.js';
+import { showNaming } from './namePage.js';
+import { Speaker } from './speaker.js';
+import { BEACH, briefing, newsTold } from './story.js';
 import { TitleScene } from './titleArt.js';
+import { BeachScene } from './beach.js';
 import { FOE, Campaign, PLACES, ROCK, battleAt } from './campaign.js';
 import { showFleet } from './fleetPage.js';
 import { furlSea, showCampaign, voyageWords } from './campaignPage.js';
@@ -90,6 +94,8 @@ const OLD_NAMES = { enemy: 'Admiral Thorne', computer: 'Admiral Barnacle Bottoms
 /** The weather the battle settings offer. */
 const WEATHERS = ['day', 'night'];
 const NAME_MAX = 24;
+/** ...and in the campaign, where "Admiral" goes before it. */
+const ADMIRAL_MAX = NAME_MAX - 'Admiral '.length;
 /** What a gun battery is called instead, in each side's places. */
 const FORT_NAMES = {
   player: ['King’s Battery', 'Queen’s Battery', 'Prince’s Battery', 'Castle Battery', 'Signal Battery', 'Chapel Battery', 'Mill Battery',
@@ -508,6 +514,9 @@ export class Game {
       }
     });
 
+    this.speaker = new Speaker(document.getElementById('app')); // whoever tells the story of the campaign
+    this.beach = null; // and how it begins, while that's on show (`beach.js`)
+    canvas.addEventListener('pointerdown', () => { if (this.beach) { if (this.beach.landed) this.speaker.press(); else this.beach.hurry(); } });
     this.scene = new TitleScene(document.getElementById('title-scene')); // the start screen's picture
     window.addEventListener('resize', () => this.resize());
     this.resize();
@@ -532,7 +541,8 @@ export class Game {
   /** The campaign's page: where the fleet lies, and where it may sail to fight. */
   #voyage() {
     this.scene.show(false);
-    this.campaign ??= new Campaign();
+    if (!this.campaign) { this.#naming(() => this.#modes()); return; }
+    if (!this.campaign.told.includes('beach')) { this.#onBeach(); return; }
     // Time goes by with no battle, and the page shows how things stand after it.
     const pass = (what) => {
       what(this.campaign);
@@ -550,13 +560,46 @@ export class Game {
       },
       onRepair: () => pass((c) => c.repair()),
       onWait: () => pass((c) => c.wait()),
-      onAnew: () => {
-        this.campaign = new Campaign();
-        this.#keepCampaign();
-        this.#voyage();
-      },
-      onBack: () => this.#modes(),
+      onAnew: () => this.#naming(() => this.#voyage()),
+      onBack: () => { this.speaker.hush(); this.#modes(); },
     });
+    this.#tell(newsTold(this.campaign));
+  }
+
+  /** A new campaign: what he's to be called, and it begins. `back`: where to go if he thinks better of it. */
+  #naming(back) {
+    this.speaker.hush();
+    showNaming(this.ui.overlay, { name: this.campaign?.name ?? '', most: ADMIRAL_MAX, onBack: back, onBegin: (name) => {
+      this.campaign = new Campaign({ name });
+      this.#keepCampaign();
+      this.#fillScreen();
+      this.#voyage();
+    } });
+  }
+
+  /** How it begins: the player on the beach, and the first mate rowing in with the news. */
+  #onBeach() {
+    this.ui.hideOverlay();
+    this.#light('day');
+    furlSea();
+    this.audio.unlock();
+    document.body.classList.add('ashore');
+    this.beach = new BeachScene(() => this.speaker.say(BEACH, () => {
+      this.beach = null;
+      document.body.classList.remove('ashore');
+      keepOnly(null);
+      this.campaign.told.push('beach');
+      this.#keepCampaign();
+      this.#voyage();
+    }));
+  }
+
+  /** Have something of the story told (`story.js`), if there is anything, and remember that it has been. */
+  #tell(tale) {
+    if (!tale) return;
+    this.campaign.told.push(tale.key);
+    this.#keepCampaign();
+    this.speaker.say(tale.lines);
   }
 
   /** The campaign's fleet: which ships sail to the battle at `place`, or, with none, only how they stand. */
@@ -570,8 +613,12 @@ export class Game {
 
   /** Begin the campaign's battle at `place`. */
   #engage(place) {
-    this.bout = { place, terms: battleAt(place, this.campaign), before: JSON.stringify(this.campaign), ended: null };
+    const terms = battleAt(place, this.campaign), tale = briefing(this.campaign, place, terms);
+    if (tale) this.campaign.told.push(tale.key); // (before the campaign's put by as it stands, or it would be told again)
+    this.speaker.hush();
+    this.bout = { place, terms, before: JSON.stringify(this.campaign), ended: null };
     this.start('one');
+    this.speaker.say(tale?.lines);
   }
 
   /**
@@ -1093,6 +1140,7 @@ export class Game {
   /** Back to the start screen, to muster for another, or to the campaign's page from a battle of it. */
   #menu() {
     const voyage = !!this.bout;
+    this.speaker.hush();
     // Broken off before it was decided, once the ships had sailed, a battle of the campaign costs him time; and before that too, if he came there to fight it, or he'd have found out for nothing where the Armament went meanwhile (but not at the Rock, where it would cost him the war).
     if (voyage && !this.bout.ended && (this.phase !== 'deploy' || ![ROCK, this.campaign.at].includes(this.bout.place))) {
       this.campaign.breakOff(this.bout.place);
@@ -1220,6 +1268,7 @@ export class Game {
   /** A captain has placed his ships: the next deploys, or the battle begins with every ship in sight. */
   #endDeploy() {
     if (this.phase !== 'deploy' || this.curtain) return;
+    this.speaker.hush();
     this.input.cancel();
     this.deployGrab = null;
     if (this.deployQueue.length) {
@@ -3890,7 +3939,11 @@ export class Game {
 
     // Before a battle only the start screen's picture shows, and it covers the map.
     if (this.phase === 'title') {
-      this.scene.frame(dt);
+      if (this.beach) {
+        const { w, h } = this.viewport;
+        this.beach.step(dt);
+        this.beach?.draw(this.ctx, this.sea, w, h, this.pixelRatio, this.time, dt); // (he may have landed, and been hushed at once)
+      } else this.scene.frame(dt);
       return;
     }
 

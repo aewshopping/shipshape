@@ -20,8 +20,10 @@ import { layLand } from '../js/chart.js';
 import { Combat } from '../js/combat.js';
 import { DEPLOY, HULLS, SIDES, SIM_STEP, TURN_TIME } from '../js/config.js';
 import { afloat, layField, watersOf } from '../js/fleet.js';
+import { printable } from '../js/pixelFont.js';
 import { Ship } from '../js/ship.js';
 import { shipOptions } from '../js/shipyard.js';
+import { ALL_TOLD, briefing } from '../js/story.js';
 
 const TURNS = 60;
 /** Campaigns whose battles are laid, to see that all their ships begin afloat. */
@@ -177,6 +179,12 @@ if (flag('only')) {
       if (s.hurt && (s.hurt.guns.some((g) => !board.guns.some((o) => o.id === g)) || s.hurt.masts.some((m) => !plan.masts[m]))) amiss.push(`${s.name} is hurt in what she hasn't got`);
     }
   }
+  // The story: something to tell at every place, in letters there are, and none of it too long to be said in one go.
+  for (const k of called.filter((p) => p !== ROCK)) {
+    const c = Object.assign(new Campaign({ seed: 1, beaten: true }), { log: [beyond(WAYS.find((w) => beyond(w, k)), k)] });
+    if (!briefing(c, k, battleAt(k, c, false))) amiss.push(`nothing's told of ${k}`);
+  }
+  for (const [key, lines] of Object.entries(ALL_TOLD)) for (const { says } of lines) if (!printable(says) || says.length > 135) amiss.push(`it can't be said (${key}, ${says.length}): ${says}`);
   // The patrols: always there, always with something to be had, never too much for the few he has.
   const gangs = new Map();
   for (let seed = 1; seed <= 200; seed++) for (const [men, tiers] of [[2, 'first'], [40, 'middling'], [300, 'last']]) for (const k of called.filter((p) => p !== ROCK)) {

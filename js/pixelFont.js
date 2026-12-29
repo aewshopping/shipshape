@@ -1,6 +1,7 @@
-// The start screen's lettering: a plain capital alphabet, seven pixels high,
-// for its buttons and motto, and the six big letters that spell SHIPSHAPE,
-// drawn small and smoothed up to twice the size.
+// The game's pixel lettering. For the start screen, a plain capital alphabet, seven pixels high,
+// for its motto, and the six big letters that spell SHIPSHAPE,
+// drawn small and smoothed up to twice the size. For those who speak in the campaign (`speaker.js`), the same
+// capitals with small letters, figures, stops and accents to go with them, set in lines.
 
 /** The small capitals, five pixels wide (I three), a row a string. */
 const SMALL = {
@@ -91,3 +92,108 @@ export function leaningText(text) {
 
 /** `text` in the title's big letters (only those that spell SHIPSHAPE). */
 export const bigText = (text) => set(text, BIG_GRIDS, 0);
+
+/** What goes with the capitals in print: each letter's rows from the top of a capital down, two more below the line for those with tails. */
+const PRINT = {
+  a: ['', '', '.###.', '....#', '.####', '#...#', '.####'],
+  b: ['#....', '#....', '####.', '#...#', '#...#', '#...#', '####.'],
+  c: ['', '', '.###', '#...', '#...', '#...', '.###'],
+  d: ['....#', '....#', '.####', '#...#', '#...#', '#...#', '.####'],
+  e: ['', '', '.###.', '#...#', '#####', '#....', '.###.'],
+  f: ['.##', '#..', '###', '#..', '#..', '#..', '#..'],
+  g: ['', '', '.####', '#...#', '#...#', '#...#', '.####', '....#', '.###.'],
+  h: ['#...', '#...', '###.', '#..#', '#..#', '#..#', '#..#'],
+  i: ['#', '.', '#', '#', '#', '#', '#'],
+  j: ['..#', '...', '..#', '..#', '..#', '..#', '..#', '#.#', '.#.'],
+  k: ['#...', '#...', '#..#', '#.#.', '##..', '#.#.', '#..#'],
+  l: ['#.', '#.', '#.', '#.', '#.', '#.', '.#'],
+  m: ['', '', '##.#.', '#.#.#', '#.#.#', '#.#.#', '#.#.#'],
+  n: ['', '', '###.', '#..#', '#..#', '#..#', '#..#'],
+  o: ['', '', '.###.', '#...#', '#...#', '#...#', '.###.'],
+  p: ['', '', '####.', '#...#', '#...#', '#...#', '####.', '#....', '#....'],
+  q: ['', '', '.####', '#...#', '#...#', '#...#', '.####', '....#', '....#'],
+  r: ['', '', '#.##', '##..', '#...', '#...', '#...'],
+  s: ['', '', '.###', '#...', '.##.', '...#', '###.'],
+  t: ['.#.', '.#.', '###', '.#.', '.#.', '.#.', '..#'],
+  u: ['', '', '#..#', '#..#', '#..#', '#..#', '.###'],
+  v: ['', '', '#...#', '#...#', '#...#', '.#.#.', '..#..'],
+  w: ['', '', '#...#', '#...#', '#.#.#', '#.#.#', '.#.#.'],
+  x: ['', '', '#...#', '.#.#.', '..#..', '.#.#.', '#...#'],
+  y: ['', '', '#..#', '#..#', '#..#', '#..#', '.###', '...#', '.##.'],
+  z: ['', '', '####', '...#', '.##.', '#...', '####'],
+  0: ['.###.', '#...#', '#..##', '#.#.#', '##..#', '#...#', '.###.'],
+  1: ['.#.', '##.', '.#.', '.#.', '.#.', '.#.', '###'],
+  2: ['.###.', '#...#', '....#', '...#.', '..#..', '.#...', '#####'],
+  3: ['.###.', '#...#', '....#', '..##.', '....#', '#...#', '.###.'],
+  4: ['...#.', '..##.', '.#.#.', '#..#.', '#####', '...#.', '...#.'],
+  5: ['#####', '#....', '####.', '....#', '....#', '#...#', '.###.'],
+  6: ['..##.', '.#...', '#....', '####.', '#...#', '#...#', '.###.'],
+  7: ['#####', '....#', '...#.', '..#..', '..#..', '..#..', '..#..'],
+  8: ['.###.', '#...#', '#...#', '.###.', '#...#', '#...#', '.###.'],
+  9: ['.###.', '#...#', '#...#', '.####', '....#', '...#.', '.##..'],
+  '.': ['', '', '', '', '', '', '#'],
+  ',': ['', '', '', '', '', '.#', '.#', '#.'],
+  ':': ['', '', '#', '', '', '', '#'],
+  ';': ['', '', '.#', '', '', '.#', '.#', '#.'],
+  '!': ['#', '#', '#', '#', '#', '', '#'],
+  '?': ['.###.', '#...#', '....#', '..##.', '..#..', '', '..#..'],
+  '‘': ['.#', '#.', '#.'],
+  '’': ['.#', '.#', '#.'],
+  '“': ['.#..#', '#..#.', '#..#.'],
+  '”': ['.#..#', '.#..#', '#..#.'],
+  '-': ['', '', '', '', '###'],
+  '–': ['', '', '', '', '#####'],
+  '(': ['.#', '#.', '#.', '#.', '#.', '#.', '.#'],
+  ')': ['#.', '.#', '.#', '.#', '.#', '.#', '#.'],
+  '&': ['.##..', '#..#.', '#..#.', '.##..', '#.#.#', '#..#.', '.##.#'],
+  '/': ['....#', '...#.', '...#.', '..#..', '.#...', '.#...', '#....'],
+  ' ': ['..'],
+};
+/** The marks set over a letter: how each is drawn, two pixels high. */
+const MARKS = {
+  '\u0300': ['#.', '.#'], '\u0301': ['.#', '#.'], '\u0302': ['.#.', '#.#'], '\u0303': ['.#.#', '#.#.'], '\u0308': ['#.#'], '\u030a': ['.#.', '#.#'], '\u0327': ['.#', '#.'],
+};
+/** Pixels from the top of a line of print to the top of its capitals (for the accents over them), from one line to the next, and between letters. */
+const HEADROOM = 2;
+export const LINE = 13;
+const APART = 1;
+
+/** One letter of print, with its accents: its width and its dots. Null if there's no such letter, for the page's own print to be used instead. */
+const cut = new Map();
+function letter(ch) {
+  if (!cut.has(ch)) {
+    const [base, ...marks] = ch.normalize('NFD'), plain = base === "'" ? '’' : base === '—' ? '–' : base, rows = PRINT[plain] ?? SMALL[plain];
+    if (!rows || marks.some((m) => !MARKS[m])) cut.set(ch, null);
+    else {
+      const w = Math.max(...rows.map((r) => r.length)), dots = [];
+      const under = marks.length && 'ij'.includes(base) ? 2 : 0; // (an accent takes the place of the dot)
+      rows.forEach((r, y) => { if (y >= under) [...r].forEach((c, x) => { if (c === '#') dots.push([x, y + HEADROOM]); }); });
+      for (const m of marks) {
+        const rows = MARKS[m], top = m === '\u0327' ? HEADROOM + 7 : base >= 'a' ? HEADROOM + (rows.length > 1 ? -1 : 0) : 0, x0 = Math.floor((w - rows[0].length) / 2);
+        rows.forEach((r, y) => [...r].forEach((c, x) => { if (c === '#') dots.push([x + x0, y + top]); }));
+      }
+      cut.set(ch, { w, dots });
+    }
+  }
+  return cut.get(ch);
+}
+
+/** Whether every letter of `text` can be printed. */
+export const printable = (text) => [...text.normalize('NFC')].every(letter);
+
+/** `text` in print, in lines no longer than `width` pixels, broken between words: `{ lines, dots }`, how many lines there are, and for each letter, in order, its own dots. */
+export function printed(text, width) {
+  const dots = [];
+  let x = 0, line = 0;
+  const wide = (word) => [...word].reduce((n, ch) => n + letter(ch).w + APART, 0);
+  text.normalize('NFC').split(' ').forEach((word, k) => {
+    const space = k ? letter(' ').w + 2 * APART : 0;
+    if (k && x + space + wide(word) - APART > width) { x = 0; line++; dots.push([]); } else if (k) { x += space; dots.push([]); }
+    for (const ch of word) {
+      const { w, dots: at } = letter(ch);
+      dots.push(at.map(([i, j]) => [x + i, line * LINE + j]));
+      x += w + APART;
+    }
+  });
+  return { lines: line + 1, dots };
+}

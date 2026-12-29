@@ -82,12 +82,12 @@ const land = (word) => ({ clime: CLIMES.findIndex((c) => c.word === word) });
 export const PLACES = {
   cyprus: { name: 'Cyprus', at: [60, 20] }, // (where he begins: nobody's there but a patrol, if he goes back)
   nile: { name: 'The Nile', at: [59, 25], // (where the Armament lies to begin with, and only those it left behind after that)
-    enemy: ships(['brig', 'Mutine', { crew: 12 }, { moored: true, held: 24, hurt: { guns: [0, 1, 5], masts: [1] } }], ['gunboat', 'Vautour', { crew: 14 }]) },
+    enemy: ships(['brig', 'Mutine', { crew: 12 }, { moored: true, held: 24, hurt: { guns: [0, 1, 2], masts: [1] } }], ['gunboat', 'Vautour', { crew: 14 }]) },
   lycia: { name: 'Lycian Shore', at: [57, 18], enemy: ships(['rowboat', 'Puce', { crew: 2 }]), neutral: ships(['trawler', 'Zeester'], ['whaler', 'Groene Leeuw']) },
   crete: { name: 'Crete', at: [50, 20], enemy: ships(['rowboat', 'Moustique', { crew: 2 }]), neutral: ships(['trawler', 'Haring'], ['trawler', 'Zeehond'], ['fluyt', 'Drie Gezusters']) },
   cyclades: { name: 'The Cyclades', at: [52, 16], enemy: ships(['gunboat', 'Guêpe', { crew: 16 }]), neutral: ships(['fluyt', 'Windhond'], ['trawler', 'Meermin']), make: { isles: 4 } },
   porte: { name: 'Sublime Porte', at: [56, 10], port: true, map: 'porte', holds: 'player', ally: true, lies: 'The Golden Horn, under the Seraglio', enemy: ships(['sloop', 'Hirondelle'], ['fluyt', 'Bonne Mère', { crew: 14 }, { held: 40 }]), neutral: ships(['fluyt', 'Oranjeboom']) },
-  sevastopol: { name: 'Black Sea', at: [64, 3], enemy: ships(['frigate', 'Sérieuse', { crew: 22 }, { moored: true, hurt: { guns: [0, 1, 4, 5, 9], masts: [0, 2] } }], ['gunboat', 'Bourrasque']), neutral: ships(['fluyt', 'Zeepaard']) },
+  sevastopol: { name: 'Black Sea', at: [64, 3], enemy: ships(['frigate', 'Sérieuse', { crew: 22 }, { moored: true, hurt: { guns: [0, 1, 2, 3], masts: [0, 2] } }], ['gunboat', 'Bourrasque']), neutral: ships(['fluyt', 'Zeepaard']) },
   cyrene: { name: 'Cyrenaica', at: [46, 23], enemy: ships(['sloop', 'Alouette', { crew: 10 }, { moored: true }]), neutral: ships(['whaler', 'Jonas']) },
   ionian: { name: 'Ionian Isles', at: [42, 16], enemy: ships(['brig', 'Hasard', { crew: 24 }], ['fluyt', 'Espérance', { crew: 12 }, { held: 30 }]), neutral: ships(['trawler', 'Kabeljauw']), make: { isles: 3 } },
   venice: { name: 'Venice Lagoon', at: [34, 2], enemy: ships(['galley', 'Bucentaure', { crew: 40 }, { held: 40 }], ['gunboat', 'Rialto']), neutral: ships(['fluyt', 'Halve Maen']), make: { ...land('Marsh'), shoals: 3, spits: 4 } },
@@ -95,13 +95,13 @@ export const PLACES = {
   tripoli: { name: 'Tripoli', at: [36, 23], port: true, map: 'tripoli', hands: 12, held: 50, lies: 'The harbour, behind its reef and shoals', enemy: ships(['gunboat', 'Scorpion']), neutral: ships(['trawler', 'Garnaal'], ['fluyt', 'Vliegende Vis']) },
   malta: { name: 'Malta', at: [38, 20], port: true, map: 'malta', hands: 9, lies: 'The harbour, behind its narrow mouth', enemy: ships(['frigate', 'Carthage', { crew: 26 }, { hurt: { guns: [0, 5], masts: [] } }], ['gunboat', 'Taon']), neutral: ships(['trawler', 'Bruinvis']) },
   naples: { name: 'Bay of Naples', at: [36, 11], enemy: ships(['brig', 'Fortune'], ['brig', 'Sardine'], ['fluyt', 'Marie-Galante', { crew: 34 }, { held: 10 }]), neutral: ships(['fluyt', 'Goudvink']) },
-  bon: { name: 'Cape Bon', at: [32, 18], enemy: ships(['galley', 'Sirène', {}, { held: 30 }], ['brig', 'Bécasse'], ['gunboat', 'Fauvette']), neutral: ships(['whaler', 'Walvis']), make: { coast: SIDES_OF_MAP.west, shore: 3 } },
+  bon: { name: 'Cape Bon', at: [32, 18], enemy: ships(['galley', 'Sirène', {}, { held: 30 }], ['brig', 'Bécasse', { crew: 26 }], ['gunboat', 'Fauvette']), neutral: ships(['whaler', 'Walvis']), make: { coast: SIDES_OF_MAP.west, shore: 3 } },
   genoa: { name: 'Ligurian Sea', at: [30, 4], enemy: ships(['bomb', 'Foudre'], ['brig', 'Ligurie'], ['sloop', 'Étincelle']), neutral: ships(['fluyt', 'Zilveren Maan']) },
-  barcelona: { name: 'Catalonia', at: [20, 9], enemy: ships(['frigate', 'Vestale'], ['brig', 'Lodi'], ['fluyt', 'Providence', { crew: 16 }, { held: 50 }]), neutral: ships(['fluyt', 'Gouden Leeuw']), wind: true, make: { shore: 3, bays: 3 } },
-  balearics: { name: 'Mallorca', at: [21, 13], enemy: ships(['frigate', 'Sensible'], ['sloop', 'Pie'], ['gunboat', 'Bourdon']), neutral: ships(['trawler', 'Zeemeeuw']), night: true, make: { shore: 3 } },
-  barbary: { name: 'Barbary Shore', at: [22, 16], enemy: ships(['frigate', 'Alceste'], ['galley', 'Hydre', {}, { held: 36 }]), neutral: ships(['fluyt', 'Zwarte Ruiter']), wind: true },
+  barcelona: { name: 'Catalonia', at: [20, 9], enemy: ships(['frigate', 'Vestale'], ['brig', 'Lodi'], ['sloop', 'Libellule'], ['fluyt', 'Providence', { crew: 16 }, { held: 50 }]), neutral: ships(['fluyt', 'Gouden Leeuw']), wind: true, make: { shore: 3, bays: 3 } },
+  balearics: { name: 'Mallorca', at: [21, 13], enemy: ships(['frigate', 'Sensible'], ['brig', 'Corneille'], ['sloop', 'Pie'], ['gunboat', 'Bourdon']), neutral: ships(['trawler', 'Zeemeeuw']), night: true, make: { shore: 3 } },
+  barbary: { name: 'Barbary Shore', at: [22, 16], enemy: ships(['frigate', 'Alceste'], ['brig', 'Grive'], ['galley', 'Hydre', {}, { held: 36 }]), neutral: ships(['fluyt', 'Zwarte Ruiter']), wind: true },
   gibraltar: { name: 'Gibraltar', at: [10, 18], port: true, map: 'gibraltar', holds: 'player', lies: 'The harbour, under the Rock' },
-  lisbon: { name: 'Atlantic', at: [3, 13], enemy: ships(['line', 'Swiftsure', { crew: 34 }, { held: 60, hurt: { guns: [0, 3, 6, 7, 10, 13], masts: [0, 2] } }], ['frigate', 'Minerve'], ['brig', 'Cigale']), neutral: ships(['whaler', 'Potvis']), wind: true },
+  lisbon: { name: 'Atlantic', at: [3, 13], enemy: ships(['line', 'Swiftsure', { crew: 34 }, { held: 60, hurt: { guns: [7, 8, 9, 10], masts: [0, 2] } }], ['frigate', 'Minerve'], ['frigate', 'Carrère'], ['brig', 'Cigale']), neutral: ships(['whaler', 'Potvis']), wind: true },
   toulon: { name: 'Toulon', at: [25, 6], port: true, map: 'toulon', lies: 'The arsenal, behind its two roads', enemy: ships(['line', 'Tonnant'], ['frigate', 'Junon'], ['bomb', 'Volcan']) },
 };
 /** A place as it's spoken of: "Malta", "the Gulf of Sirte". */

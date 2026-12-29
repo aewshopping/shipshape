@@ -1,0 +1,44 @@
+/* Somebody speaking (speaker.js): a dark box at the head of the screen, over whatever's there, his face at one end of it and his words beside it. */
+.speech {
+  position: absolute;
+  z-index: 22;
+  top: calc(8px + var(--safe-top));
+  left: calc(8px + var(--safe-left));
+  width: min(560px, calc(100% - 16px - var(--safe-left) - var(--safe-right)));
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  padding: 8px;
+  border: 2px solid rgba(255, 253, 246, 0.28);
+  border-radius: 6px;
+  background: rgba(5, 18, 30, 0.95);
+  font: inherit;
+  cursor: pointer;
+  touch-action: manipulation;
+  user-select: none;
+  -webkit-user-select: none;
+}
+
+.speech.right { left: auto; right: calc(8px + var(--safe-right)); flex-direction: row-reverse; }
+.speech canvas { flex: 0 0 auto; display: block; image-rendering: pixelated; pointer-events: none; }
+.speech-face { width: var(--face); height: var(--face); }
+.speech:focus-visible { outline: 3px solid var(--gold); outline-offset: 2px; }
+
+/* What's said, for those who have it read to them. */
+.speech-said { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* All said: a tap goes on. */
+.speech-more {
+  position: absolute;
+  right: 9px;
+  bottom: 8px;
+  border: 7px solid transparent;
+  border-top: 9px solid var(--gold);
+  border-bottom: 0;
+  visibility: hidden;
+}
+
+.speech.right .speech-more { right: calc(var(--face) + 20px); }
+.speech.said .speech-more { visibility: visible; animation: speech-more 1s steps(2, jump-none) infinite; }
+@keyframes speech-more { from { transform: none; } to { transform: translateY(-3px); } }
+@media (prefers-reduced-motion: reduce) { .speech.said .speech-more { animation: none; } }
