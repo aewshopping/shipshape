@@ -203,7 +203,7 @@ export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepai
       const forts = player.filter((d) => HULLS[d.hull].fort);
       if (enemy.length) mark('enemy', `${met ? `The Armament${facing ? ' is here' : ''}` : 'French'}: ${squadronWords(enemy)}`);
       if (neutral.length) mark('neutral', `Neutral: ${squadronWords(neutral)}`);
-      if (forts.length) mark('player', `Yours: your fleet, and ${plural(forts.length, 'battery', 'batteries')}`);
+      if (forts.length) mark('player', PLACES[chosen].ally ? `On your side: the Sultan’s ${plural(forts.length, 'battery', 'batteries')}` : `Yours: your fleet, and ${plural(forts.length, 'battery', 'batteries')}`);
       if (comes === 'may') mark('enemy', 'The Armament may be here before you.'); // (more to him than the land, and there isn't room for both)
       else if (!enemy.length) lines.push(chosen !== ROCK ? (campaign.log.includes(chosen) ? 'All quiet: you’ve been here already.' : campaign.foeAt === chosen ? 'The Armament will have sailed.' : 'All quiet: the Armament has sailed.') : campaign.beaten ? 'Safe in your hands.' : 'Its batteries are yours to command. Be there when the Armament comes.');
       else if (chosen === LAST) { if (campaign.beaten) lines.push('Nelson is held here.'); }

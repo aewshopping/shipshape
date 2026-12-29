@@ -76,6 +76,11 @@ export const DAY = Object.freeze({
   slate: ['#2c3345', '#434d63', '#5d6a82', '#7b89a0', '#a1aec0', '#c6d0dc'],  // slates
   ochre: ['#8a6434', '#b08548', '#cfa561', '#e3c07f', '#f0d7a2', '#faebc8'],  // render on a wall: ochre...
   rosy:  ['#8a5a4c', '#b07c69', '#cf9e88', '#e4bda8', '#f1d6c6', '#faeae0'],  // ...and rose
+  // Constantinople's (ottoman.js).
+  lead:  ['#3a4354', '#556174', '#75838f', '#98a6ad', '#bdc8ca', '#e2e8e4'],  // the sheets of lead on its domes
+  madder:['#5a2529', '#7d3733', '#a04c40', '#bb6751', '#d1866b', '#e4aa8f'],  // its flat red tiles
+  oxblood:['#4b1b1d', '#6c2927', '#8f3b33', '#ab5446', '#c4745f'],            // the paint on its wooden houses
+  judas: ['#7b3563', '#a64c82', '#cc72a4', '#e8a2c5'],                        // a Judas tree in flower
   silt:  ['#574d3f', '#756a55', '#948870', '#b1a68b', '#cbc2a7', '#e1dac2'],  // a delta's grey mud and sand
   reed:  ['#4a5330', '#667139', '#869045', '#a7ac59', '#c8c679', '#e2dca0'],  // reeds
   plume: ['#8d6f55', '#b3937a', '#d3b9a0'],                                   // ...their heads

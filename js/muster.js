@@ -24,6 +24,7 @@ export const LANDS = {
   malta: ['Malta', 'The harbours in 1764, with 6 wooden batteries.'],
   gibraltar: ['Gibraltar', 'The Rock and its harbour in 1786, with 6 batteries.'],
   toulon: ['Toulon', 'The harbour and its arsenal in 1794, with 8 batteries.'],
+  porte: ['Sublime Porte', 'Constantinople in 1786: the Seraglio, the Golden Horn and Scutari, with 5 batteries.'],
 };
 
 /**

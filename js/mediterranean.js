@@ -299,7 +299,7 @@ function look(name, { ground, edge = 'sand', bed = () => null, worked = null, ..
       return e > 1.5 ? c : mix(beach(ch, x, y, h, edge), c, smooth(-1.5, 1.5, e));
     },
     back: ({ survey }, ...box) => (behind(survey, ...box) ? country(survey) : null),
-    shared: () => patches.size * PIXELS * PIXELS * 4 + rubbleBytes() + graniteBytes(),
+    shared: () => [...patches.values()].flatMap((p) => [p.cv, p.plain]).reduce((s, cv) => s + (cv ? cv.width * cv.height * 4 : 0), 0) + rubbleBytes() + graniteBytes(), // (a crop's patch is smaller than the country's)
   };
 }
 

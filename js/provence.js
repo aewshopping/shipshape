@@ -310,7 +310,7 @@ export function townOf(plan) {
 }
 
 /** How far a point lies from a line of points, and how far along it that is. */
-function nearLine(pts, x, y) {
+export function nearLine(pts, x, y) {
   let near = Infinity, along = 0, run = 0;
   for (let k = 0; k < pts.length - 1; k++) {
     const [ax, ay] = pts[k], ex = pts[k + 1][0] - ax, ey = pts[k + 1][1] - ay, l = Math.sqrt(ex * ex + ey * ey), t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (l * l))), dx = x - ax - ex * t, dy = y - ay - ey * t, d = dx * dx + dy * dy;

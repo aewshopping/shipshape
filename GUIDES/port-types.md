@@ -1,6 +1,6 @@
 # Building ports: the harbour-master's guide
 
-For an agent adding a real harbour to the game, or changing the one we have. **Tripoli was the first built**, so most of what's here is what it taught, much of it by going wrong first; **Malta is the second**, **Gibraltar the third**, the first the player holds in the campaign, and **Toulon the fourth**, the last battle of it. Read `CLAUDE.md`, then this. A port is a map, so
+For an agent adding a real harbour to the game, or changing the one we have. **Tripoli was the first built**, so most of what's here is what it taught, much of it by going wrong first; **Malta is the second**, **Gibraltar the third**, the first the player holds in the campaign, **Toulon the fourth**, the last battle of it, and **the Sublime Porte the fifth**, a place to visit more than one to fight for. Read `CLAUDE.md`, then this. A port is a map, so
 `GUIDES/map-types.md` holds for it too (its trials above all), and its guns are batteries, for which see `GUIDES/battery-types.md`. `PLANS/heights.md` says why raised ground is as it is, and `TERRAIN.md` how land is drawn.
 
 1. How a port is made, and which file decides what
@@ -163,6 +163,18 @@ Five are built up a level; Lamalgue is on its bluff, and the two at the basins a
 Balaguier looked south-east at first, and no ship coming in passed under its guns. Turning it wasn't enough, as the channel lay just past its reach, so it was moved to the tip of its point as well. Its one weakness is the little bay to the south, which no guns bear on (`bare`: `port-check` lets it pass). Two of them stand on the
 south shore, which is a long way round by land from the other six: they can send men only to each other. Ordered blown up, all 24 get clear of seven of them, and about 22 of the Old Basin's (a dozen tries each).
 
+**The Sublime Porte has five, and isn't a port to keep ships out** (the owner's: "not intended to be a proper fighting map, rather an interesting place to visit"). They stand where Kauffer's plan has guns, or the Turks had them, six guns and 24 hands each, in stone:
+
+| | Where, on the plate | Shape | Stands on |
+| --- | --- | --- | --- |
+| 1 Seraglio Point (built up, a furnace) | 924,531 | pointed | the tip of the point, between the Horn and the Bosphorus |
+| 2 Cannon Gate | 962,612 | straight | the beach under the palace wall, looking across to Scutari |
+| 3 Tophana | 884,363 | straight | the quay of the cannon foundry |
+| 4 Galata (built up) | 815,448 | straight | the corner of Galata's walls, at the mouth of the Horn |
+| 5 Scutari | 1158,398 | pointed | the Asian cape, by the Maiden's Tower |
+
+They cross their fire at the mouth of the Golden Horn and nowhere else, so all of the Marmara, and most of the Bosphorus, is clear of them. What `port-check` would call faults anywhere else are marked as meant: every draught `left` a way in, all five `bare`, and Scutari `apart`, as it's in Asia and can send men to nobody. Take none of this for a pattern: any port to be fought for goes by section 4.
+
 * **Height and reach go together.** Raise any battery with rocks or houses about it a level (9), which gives it the longer reach (160) as well as the view.
 * **More guns don't close a gap, they only punish.** `port-check` gives the same turns under fire for four guns as for eight. What they change is the harm done (section 8 of the battery guide).
 * **After moving a post, or raising one, do all of it again**: `port-check` (its way up on foot, and to the others, too), a boat landed by it, `town-check` for its way out.
@@ -293,7 +305,7 @@ doors, run indoors from a gun, and are never drawn where a roof would hide them 
 | Style | Ports | Known by |
 | --- | --- | --- |
 | Barbary (the sample) | Tripoli | White and sand flat roofs, courts, domes, thin round minarets, striped awnings |
-| Ottoman | The Sublime Porte | Low red-tiled roofs and timber houses, great grey domes, pencil minarets, plane trees |
+| Ottoman (built, `ottoman.js`) | The Sublime Porte | Timber houses in ox-blood, ochre, blue and cream under low tiled roofs with deep eaves, each in its garden; great grey lead domes heaped up in half-domes, pencil minarets; the Seraglio's courts, cypresses and Judas trees; walls banded in brick and stone; burial grounds of white headstones under cypresses |
 | Italian | Naples, Genoa | Tall narrow houses in ochre and rose, red tiles, a square bell tower, an arcaded quay |
 | Provençal (built, `provence.js`; the owner's choice) | Toulon | Tall narrow houses in ochre, rose and cream with coloured shutters and low red-tiled roofs; a long Cours and a Champ de Bataille of plane trees, a square with a fountain; the cathedral's square bell tower with its iron cage; Vauban's star of white ramparts, with a ditch, a ravelin before each gate and a sloping bank beyond; the arsenal, with its ropewalk, storehouse and ships of the line on the slips; and the Grosse Tour, a great round tower at the narrows |
 | British garrison (built, `garrison.js`; the owner's choice for Gibraltar) | Gibraltar | Plain rendered houses in ochre, cream and rose with rows of sash windows and green shutters, low red-tiled roofs and square chimneys; long barracks with galleries, storehouses with arches, parades; a church with a clock tower, the Convent about its garden; the old Moors' castle and its square keep above; a long pale sea wall with sentries and sally ports |
@@ -377,7 +389,7 @@ doors, run indoors from a gun, and are never drawn where a roof would hide them 
 
 ---
 
-## 8. What Malta, Gibraltar and Toulon settled, and what the next port will still run into
+## 8. What Malta, Gibraltar, Toulon and the Sublime Porte settled, and what the next port will still run into
 
 What a port may now have, or do without:
 
@@ -388,6 +400,10 @@ What a port may now have, or do without:
 * **Islands** in it (`isles`), and a bottom that falls away steeper than a beach's (`shelf`).
 * **Several walled towns** (`wards`), and a town with no castle, mole or seawall. It must still have `quays`, `streets`, a `market`, `gates`, `roads` and `stairs`.
 * **A style of its own**: `style` in its `town`, a file beside `barbary.js` that answers `townOf` alike (`knights.js`), chosen in `townArt.js`, which the workers go by too; and its people's dress in `townsfolk.js` (`MALTESE`).
+
+* **A great city** (Constantinople's, `ottoman.js`): `sights`, each a building known by name with a drawing of its own, set where the plate has it, in among `wards` whose houses fit themselves round it; `parks`, walled gardens; `groves`, burial grounds; `rampart`, on a ward, which stretches of its edge are wall. What lies over the water is `country`, a second picture with nobody in it,
+  as Gibraltar's outworks are. It's the heaviest port by some way: 19 MB of town where Toulon's is 7, and 57 MB in all against 34 to 42 for the rest (`lab/map-weight.cjs`; the map page adds the most tiles there may be, so says about 85). It takes 14 s with one hand to paint, 5 to 10 in a browser. Any greater should be drawn smaller.
+* **A map's `figure` of two digits**: ports run to 10 and on. `readChart` tells one by the nought before its seed, so old numbers read as they did (`atlas.js`).
 
 * **A mountain** (Gibraltar's Rock): an entry in `bluffs` with a `foot` and a `crest` in place of a `rim` (`Mountain`), painted by `mountainArt.js`, and shown on the small charts too (`mountains` in `sketch.js`, `HELD.mountain` for what it holds). It takes about a second of the painting, and nothing but the squares it lies in waits for it. Trace its outline whole from the air first, as one shape. It shelters what's behind it from the sea, so `port-check` must be run after moving it: ended where the real one ends, it left open the back of a battery there was then at Windmill Hill, so it runs on further south.
 * **Moles, jetties and a dockyard** (`quays`, `seawalls`, `sheer`, `dockside`, `goods`, `bollards`: `js/ports.js` says what each is). Only for the look of it but where they stop shot and hulls, as any quay does. Its cliffs are to face away from the sun, so what's on the other side of it is its slope.
@@ -438,7 +454,7 @@ says nothing of the port (the owner's point). What the *place* decides is all in
 | P8 | The waterfront is all of a piece, from one end of the harbour to the other |
 | P9 | Every gate, every corner of the walls, every flight of steps and every fort has been looked at close up, one by one, on a sheet of them all: both of the faults the owner found in Malta's walls were at gates |
 
-**Give the owner a map to walk about in**, not only pictures: the faults at Malta's gates were found by zooming in on one. The owner has such a page for each port ("Tripoli harbour map", "Malta harbour map", "Gibraltar harbour map" and "Toulon harbour map", artifacts), which runs the game's own modules, so it shows the very port. Make the next from the last, as a page of its own, and leave
+**Give the owner a map to walk about in**, not only pictures: the faults at Malta's gates were found by zooming in on one. The owner has such a page for each port ("Tripoli harbour map", "Malta harbour map", "Gibraltar harbour map", "Toulon harbour map" and "Sublime Porte harbour map", artifacts), which runs the game's own modules, so it shows the very port. Make the next from the last, as a page of its own, and leave
 the others be. It needs the port's name, its list of places to go to and the `js` modules as they stand; its layer of the guns' reach is worked out beforehand (`node lab/port-check.mjs <port> --page` gives the line for it), so do that again whenever a post, a shape or a height changes.
 
 **And then play it**, from the campaign and from a custom battle, on a phone's screen: a few turns, looking for errors and for anything hidden or out of place. Don't have the computer fight it to find its odds (the owner's): its captains aren't up to taking a port yet, so the figures mean nothing.
@@ -475,6 +491,8 @@ Ideas that came to nothing: batteries out on the reef and the shoals; a longer r
 * **What guarded Gibraltar from the land is drawn, simply, and only for show** (`outworks.js`): the Inundation, the ditch and guns at the Landport, the walled ledges on the Rock, the Devil's Tower, the old trenches and the Spanish Lines. There are no gardens on the neutral ground: they were tried, and the owner saw an odd blob of little fields.
 * **Toulon has eight batteries**, two of them at ground level, with furnaces at the narrows alone; its town is Provençal; and both the arsenal and the Grosse Tour are there to know it by. It's as it was about 1794 (Faden's survey), near enough the game's 1798.
 * **The country about Toulon isn't bare**: fifteen farms stand far apart on it, of three kinds that repeat (`farms` in its `PORTS` entry; `farms.js`): a mas, a sheepfold with its pen, and a dovecote with a cottage. Buildings alone, with no fields and nobody about (the owner's), and only for show, so keep them 50 units or more from the water, clear of the roads and of the ways up to the batteries (`town-check` proves it). They're a second picture, as Gibraltar's outworks are, painted once the town's done: about a second's work and 1 MB.
+* **The Sublime Porte is a place to visit**, not a proper fighting map, and needn't be defensible: ships may come in under no guns at all. Its map is the point and both shores: Stamboul with the Seraglio and the great mosques, Galata over the Golden Horn, and Scutari with the Maiden's Tower.
+* **In the campaign it's the Sultan's, and he's the player's ally** (`ally` on the place): its batteries are there on his side while there's a Frenchman to fire at, but he can't command them, and they're nothing of his: they don't count in the gauge nor keep him in a battle his own ships are out of, and none is his after it.
 * **Gibraltar keeps its later moles**, and has six batteries, not eight, all with furnaces and all built into its walls.
 
 * **The Rock is plain warm stone**: a broad even slope toward the town, a dark sheer side to the east, a sharp crest, and green coming up at its foot. The real one has no gullies down its western side. Pines, oaks and bushes stand loosely on the ground to the west of it and as thickly on the lower part of that side, thinning as it climbs, with none on the crest or the dark side.

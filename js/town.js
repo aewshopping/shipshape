@@ -1,5 +1,5 @@
 // A port's town as the rules know it (`town` in ports.js): where its walls, its castle and its mole stand, and how high, so that shot from low guns stops against them and a gun raised on a platform fires
-// over the roofs. Every house is alike to them. What stands at each point as it's drawn is for its style to say (`barbary.js`, `knights.js`, `garrison.js`, `provence.js`), and `townArt.js` paints it. Nobody holds a town, fights in it, or does it any harm. No DOM here.
+// over the roofs. Every house is alike to them. What stands at each point as it's drawn is for its style to say (`barbary.js`, `knights.js`, `garrison.js`, `provence.js`, `ottoman.js`), and `townArt.js` paints it. Nobody holds a town, fights in it, or does it any harm. No DOM here.
 
 import { TERRAIN } from './config.js';
 import { boxOf, inBox, inRing } from './util.js';

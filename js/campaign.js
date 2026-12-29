@@ -71,7 +71,7 @@ const ships = (...list) => list.map(([hull, name, changes]) => ({ ...fit(designO
  * `neutral` ships to be had, and what else is settled about a
  * battle there: `night`, `wind`, or choices of its map (`make`) the tiles can't say. `port` is a famous one, with a picture of its own,
  * and `map` its real harbour, if that's been drawn (`ports.js`), with how that `lies`, in the page's words. The Rock's he `holds` himself, and the Armament comes in
- * against him there. (It's met in no other, but at sea off it, on the land the tiles show.)
+ * against him there. The Sublime Porte's is the Sultan's, his `ally`: its batteries fight on his side, but their own officers command them. (The Armament's met in no other, but at sea off it, on the land the tiles show.)
  */
 export const PLACES = {
   cyprus: { name: 'Cyprus', at: [60, 20] },
@@ -79,7 +79,7 @@ export const PLACES = {
   lycia: { name: 'Lycian Shore', at: [57, 19], enemy: ships(['rowboat', 'Puce', { crew: 2 }]), neutral: ships(['whaler', 'Groene Leeuw'], ['trawler', 'Zeester']) },
   crete: { name: 'Cretan Shore', at: [52, 20], enemy: ships(['rowboat', 'Moustique', { crew: 2 }]), neutral: ships(['trawler', 'Haring'], ['trawler', 'Zeehond'], ['fluyt', 'Drie Gezusters']) },
   cyclades: { name: 'The Cyclades', at: [52, 16], enemy: ships(['gunboat', 'Guêpe']), neutral: ships(['fluyt', 'Windhond'], ['trawler', 'Meermin']) },
-  porte: { name: 'Sublime Porte', at: [56, 10], port: true, enemy: ships(['sloop', 'Hirondelle']), neutral: ships(['fluyt', 'Oranjeboom']), make: { shoals: 0 } },
+  porte: { name: 'Sublime Porte', at: [56, 10], port: true, map: 'porte', holds: 'player', ally: true, lies: 'The Golden Horn, under the Seraglio', enemy: ships(['sloop', 'Hirondelle']), neutral: ships(['fluyt', 'Oranjeboom']) },
   sevastopol: { name: 'Sevastopol', at: [61, 3], port: true, enemy: ships(['frigate', 'Sérieuse', { crew: 22 }], ['gunboat', 'Bourrasque']), neutral: ships(['fluyt', 'Zeepaard']) },
   cyrene: { name: 'Cyrenaica', at: [46, 23], enemy: ships(['sloop', 'Alouette']), neutral: ships(['whaler', 'Jonas']) },
   ionian: { name: 'Ionian Isles', at: [42, 16], enemy: ships(['brig', 'Hasard']), neutral: ships(['trawler', 'Kabeljauw']) },
@@ -273,17 +273,18 @@ const BOAT = { ...fit(designOf('rowboat')), name: 'Wren' };
  * The battle at a place, as the muster page would give it: the same map each time it's fought in the same campaign. `men` is who
  * sails in each of his ships (`Campaign.companies`). If the Armament will be there when he is, it's the Armament he fights, and nobody else has
  * stayed to see it; and at the Rock he holds the harbour, its batteries after his ships. `enemy` is empty where there's nobody to fight: at the Rock before that, and anywhere he's been already.
+ * At a port of an `ally`'s its batteries are with him while there's anyone to fight.
  * (`met`: for the page to tell of it as far as he knows himself.)
  */
 export function battleAt(place, campaign, met = campaign.meets(place)) {
-  const { at, enemy = [], neutral = [], night = false, wind = false, make = {}, holds = 'enemy' } = PLACES[place], map = ((!met || holds === 'player') && PLACES[place].map) || MAP;
-  const garrison = holds === 'player' && met ? garrisonOf(map) : [], quiet = met || campaign.quiet(place);
+  const { at, enemy = [], neutral = [], night = false, wind = false, make = {}, holds = 'enemy', ally = false } = PLACES[place], map = ((!met || holds === 'player') && PLACES[place].map) || MAP;
+  const quiet = met || campaign.quiet(place), garrison = holds === 'player' && (met || (ally && !quiet)) ? garrisonOf(map) : [];
   // (A ship he took there is his, and can't be there when he comes again. What else is left of a place's guns and ships from the last time is still to be settled: for now it's all there.)
   const left = enemy.filter((s) => !campaign.fleet.some((o) => o.name === s.name));
   return {
     ships: { player: [...campaign.sailing.map((s) => ({ ...s, crew: s.hands })), ...structuredClone(garrison)], enemy: structuredClone(met ? campaign.armament : quiet ? [] : left), neutral: structuredClone(quiet ? [] : neutral) },
     men: campaign.companies.aboard,
-    weather: night ? 'night' : 'day', wind, terrain: map, holds,
+    weather: night ? 'night' : 'day', wind, terrain: map, holds, ally,
     maps: { [map]: MAPS[map].port ? asMade(map) : { ...asMade(MAP), ...PLAIN, ...landAbout(at), ...make } },
     chart: { code: 1 + Math.floor(streamOf(campaign.seed, place)() * 99999), kept: true },
   };

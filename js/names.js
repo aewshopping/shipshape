@@ -97,10 +97,16 @@ const NEUTRAL_CAPTAINS = [
   'Zeeman', 'van Gent', 'Roggeveen', 'van Wassenaer', 'Kortenaer',
 ];
 
+/** The Sultan's gunners, in the batteries of his own port. */
+const TURKISH = ['Hasan the Cannon', 'Black Mehmed', 'Osman One-Ear', 'Ali of Trebizond', 'Long Ibrahim', 'Yusuf the Quiet', 'Mustafa Half-Moustache', 'Kara Bekir', 'Selim Who Naps', 'Ahmed the Coffee', 'Deli Hüseyin', 'Süleyman the Lesser'];
+const TURKISH_FIRST = ['Ahmed', 'Mehmed', 'Mustafa', 'Hasan', 'Hüseyin', 'Ali', 'Osman', 'Ömer', 'Yusuf', 'Ibrahim', 'Ismail', 'Bekir', 'Halil', 'Murad', 'Salih'];
+const TURKISH_LAST = ['of Bursa', 'of Izmir', 'of Edirne', 'of Trebizond', 'of Sinop', 'of Konya', 'of Üsküdar', 'of Galata', 'of Varna', 'of Candia'];
+
 const SIDES = {
   player: { names: BRITISH, first: BRITISH_FIRST, last: BRITISH_LAST, captains: BRITISH_CAPTAINS, rank: 'Capt.' },
   enemy: { names: FRENCH, first: FRENCH_FIRST, last: FRENCH_LAST, captains: FRENCH_CAPTAINS, rank: 'Capitaine' },
   neutral: { names: NEUTRAL, first: NEUTRAL_FIRST, last: NEUTRAL_LAST, captains: NEUTRAL_CAPTAINS, rank: 'Schipper' },
+  sultan: { names: TURKISH, first: TURKISH_FIRST, last: TURKISH_LAST, captains: ['Hasan'], rank: 'Kapudan' },
 };
 
 /** Each side's names still to give out this run (refilled, freshly shuffled, when they're all used). */

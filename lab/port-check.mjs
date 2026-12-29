@@ -214,7 +214,7 @@ for (const name of ports) {
     console.log(`    ${k + 1}. ${f.name}: ${sea ? 'the open sea straight behind it' : 'no sea straight behind it'}${behind ? `, ${Math.round(100 * open)}% of the water to either side of its back under no guns` : ''}; another battery bears on ${Math.round(100 * helped)}% of the water close about it`);
     if (sea) wrong.push(`${f.name} has its back to the open sea`);
     if (behind > 3 && open > BACK) if (port.bare?.includes(f.name)) console.log('       (left so on purpose)'); else wrong.push(`${f.name} has its flanks open to water under no guns`);
-    if (helped < HELP) wrong.push(`${f.name} would have little help if it were attacked`);
+    if (helped < HELP && !port.bare?.includes(f.name)) wrong.push(`${f.name} would have little help if it were attacked`);
   });
   // Each must have a way up to it on foot, from water a boat can come to: that's how it's stormed, and how its people get away.
   console.log('  The way up to each, for men landed from boats lying in the road:');
@@ -229,7 +229,7 @@ for (const name of ports) {
   forts.forEach((f, k) => {
     const to = forts.map((o, j) => [j + 1, walk(f, o)]).filter(([, w]) => w);
     console.log(`    ${k + 1}. ${f.name}: ${to.map(([j, w]) => `${j} in ${Math.ceil(w.seconds / TURN_TIME)}`).join(', ') || 'none'}`);
-    if (forts.length > 1 && !to.length) wrong.push(`${f.name} has no way on foot to any other battery`);
+    if (forts.length > 1 && !to.length && !port.apart?.includes(f.name)) wrong.push(`${f.name} has no way on foot to any other battery`);
   });
   for (const [kind, who] of Object.entries(CLASSES)) {
     const wet = afloat(land, DRAUGHT[kind]), found = (ways[kind] = wayIn(wet, hot, from, to));

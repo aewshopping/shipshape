@@ -1,4 +1,4 @@
-// Paints a port's town (its plan in ports.js, and what stands on it house by house in `barbary.js`, `knights.js` for Malta's or `garrison.js` for Gibraltar's, `provence.js` for Toulon's): the light, the tilt, the shadows, the courses of the stone, and where its people may walk. It's kept not as a picture but as
+// Paints a port's town (its plan in ports.js, and what stands on it house by house in `barbary.js`, `knights.js` for Malta's or `garrison.js` for Gibraltar's, `provence.js` for Toulon's, `ottoman.js` for Constantinople's): the light, the tilt, the shadows, the courses of the stone, and where its people may walk. It's kept not as a picture but as
 // the number of each pixel's colour, a byte apiece, in squares with the empty ones left out (about 2 MB for Tripoli, against 32), and read out into the land's own tiles as they're painted (land.js). The numbers say
 // nothing of the light, so one painting does for day and night. It takes some seconds, so it's done by a hand below (`townWorker.js`), or here between frames where there's none to be had.
 // `node lab/town-check.mjs` proves it sound.
@@ -9,12 +9,13 @@ import { townOf as maltese } from './knights.js';
 import { townOf as farms } from './farms.js';
 import { townOf as outworks } from './outworks.js';
 import { townOf as provencal } from './provence.js';
+import { townOf as ottoman } from './ottoman.js';
 import { ART_UNIT as U, freshContext, hash } from './pixels.js';
 import { RAMPS, SHADE, paletteEpoch } from './palette.js';
 import { inBox } from './util.js';
 
 /** What stands in a town, by the `style` of its plan: the Barbary Coast's, unless it says. */
-const townOf = (plan) => ({ maltese, garrison, provencal, outworks, farms }[plan.style] ?? barbary)(plan);
+const townOf = (plan) => ({ maltese, garrison, provencal, ottoman, bosphorus: ottoman, outworks, farms }[plan.style] ?? barbary)(plan);
 
 const ISO = 0.35, CAST = 0.45, SX = -0.6, SY = -0.8; // as land.js has them
 const CLOTHS = ['red', 'blue', 'tan', 'gold', 'green'];
@@ -60,10 +61,105 @@ const GATEWAYS = {
     return a < 1 && f > 14 && f < 18 ? [ramp, base - 0.9] : null;
   },
 };
+/**
+ * What Constantinople's walls show, by the look of them (`ottoman.js`), at a pixel of one: `c` pixels along it from the middle of whatever it's of, `t` rows down from the top of its `tall` ones and `f` up from its foot, `ramp` and `base` what the wall
+ * is. A ramp and a tone, or null for plain wall. `p` is what stands there, and `low`, whether it stands on the ground.
+ */
+const FRONTS = {
+  // A mosque's: pale stone, a cornice, and round-headed windows in two rows, the upper small.
+  kulliye(c, t, f, tall, ramp, base) {
+    const n = mod(c, 8) - 3, a = Math.abs(n);
+    if (t === 1) return [ramp, base + 1.1];
+    if (t === 2) return [ramp, base - 0.6];
+    return (tall > 9 && t > 3 && t < 7 && a < (t === 4 ? 1 : 2)) || (f > 1 && f < 6 && a < (f === 5 ? 1 : 2)) ? ['ink', (t > 3 && t < 6) || f > 3 ? 0 : 1] : null;
+  },
+  // The drum of a dome: windows all round it, close together.
+  drum(c, t, f, tall, ramp, base, i) { return t === 1 ? [ramp, base + 1] : t < 5 && i % 4 < 2 ? ['ink', 1] : null; },
+  // An arcade: pointed arches on thin columns, dark within.
+  revak(c, t, f, tall, ramp, base, i) { const n = i % 7; return t < 3 ? [ramp, base + (t === 1 ? 1 : 0.2)] : n && !(t === 3 && n !== 3 && n !== 4) && !(t === 4 && (n === 1 || n === 6)) ? ['ink', t < 6 ? 0 : 1] : [ramp, base + 0.8]; },
+  // Shops under low arches.
+  arcade(c, t, f, tall, ramp, base) { const n = mod(c, 9) - 4; return t === 1 ? [ramp, base + 1] : f < arch(n / U, 0.6, 3, 2.4) ? ['ink', f < 2 ? 1 : 0] : null; },
+  // A wall with a grating in each of its windows, to see the garden through.
+  grille(c, t, f, tall, ramp, base) { const n = mod(c, 9); return t === 1 ? [ramp, base + 1.2] : f > 0 && n > 1 && n < 7 ? (n % 2 ? ['iron', 1] : ['fern', 2]) : null; },
+  // Stone and red brick by turns, as the emperors built and the Turks after them.
+  banded(c, t, f, tall, ramp, base, i, j) {
+    if (t === 1) return [ramp, base + 0.9];
+    if (tall > 9 && f % 5 > 2) return ['tile', f % 5 === 3 ? 2 : 3];
+    const n = Math.floor(f / 5), h = hash(Math.floor((i + n * 3) / 6), n, 47);
+    return f > 6 && f < 10 && i % 13 === 6 ? ['ink', 0] : [ramp, base + (h < 0.2 ? -0.8 : h < 0.35 ? 0.6 : 0)];
+  },
+  plain(c, t, f, tall, ramp, base) { return t === 1 ? [ramp, base + 0.9] : null; },
+  // A great door: a tall niche hung with stalactites, a little arch at the foot of it, and a gilt line of writing over it.
+  kapu(c, t, f, tall, ramp, base) {
+    const a = Math.abs(c);
+    if (t === 1) return [ramp, base + 1.2];
+    if (f < arch(c / U, 0.62, 4, 3)) return ['ink', f < 3 ? 1 : 0];
+    if (f < arch(c / U, 1.25, 7, 6) && f < tall - 2) return a + (f % 2) & 1 && f > 8 ? [ramp, base - 1.8] : [ramp, base - 0.8];
+    return f === tall - 3 && a < 7 ? ['gold', 1] : null;
+  },
+  // The Imperial Gate: a great block of marble with a dark deep arch, writing over it in gold, and a niche on either side.
+  imperial(c, t, f, tall, ramp, base) {
+    const a = Math.abs(c);
+    if (t < 3) return [ramp, base + (t === 1 ? 1.2 : 0.3)];
+    if (f < arch(c / U, 1.35, 8, 4.6)) return ['ink', f < 4 ? 1 : 0];
+    if (f < arch(c / U, 1.75, 8.6, 6.4)) return [ramp, base + 1.2];
+    if (t > 4 && t < 7 && a < 9) return t === 5 && a % 3 ? ['gold', 2] : ['fern', 1];
+    return a > 14 && a < 20 && f < 9 && f > 1 ? (f === 8 && (a === 15 || a === 19) ? null : [ramp, base - 1.7]) : null;
+  },
+  // A pavilion: all windows, between thin painted posts, in the shadow of its eaves.
+  kiosk(c, t, f, tall, ramp, base) { const n = mod(c, 5); return t < 3 ? [ramp, 0] : f < 2 ? ['lime', f ? 4 : 2] : n === 0 || t === 5 ? [ramp, base + 0.6] : ['ink', t < 7 ? 0 : 1]; },
+  // A wooden house: deep shadow under the eaves, the upper floor all windows, some behind a lattice, hung out over a plain floor below with a door in it.
+  konak(c, t, f, tall, ramp, base, i, j, p) {
+    const wide = Math.max(6, Math.round(p.w * U)), x = Math.floor(p.u * U), n = mod(x, 4), k = Math.floor(x / 4), up = Math.min(6, Math.max(4, tall - 5));
+    if (t === 1) return [ramp, Math.max(0, base - 2)];
+    if (t <= up) { if (t > 2 && t < 6 && n && n < 3 && x > 0 && x < wide - 1) return hash(k, p.k, 7) < 0.3 ? ['wood', (n + t) % 2 ? 3 : 1] : t === 5 ? ['white', 4] : ['ink', t === 3 ? 0 : 1]; return [ramp, base + 0.5]; }
+    if (t === up + 1) return [ramp, Math.max(0, base - 1.8)];
+    if (f < 4 && Math.abs(x - wide * (0.25 + hash(p.k, 3, 8) * 0.5)) < 1.6) return ['wood', f === 3 ? 2 : 0];
+    return hash(p.k, 5, 8) < 0.55 ? ['schist', 3.4 - (f === 0 ? 1 : 0)] : [ramp, base - 0.2];
+  },
+  // One of Galata's: tall and narrow, stone to the eaves on rows of brackets, with iron shutters.
+  galata(c, t, f, tall, ramp, base, i, j, p) {
+    const x = Math.floor(p.u * U), n = mod(x, 6), k = Math.floor(x / 6);
+    if (t === 1) return [ramp, base - 1.4];
+    if (t === 2) return x % 2 ? [ramp, base + 1] : [ramp, base - 0.8];
+    if (t % 6 === 2) return [ramp, base + 0.7];
+    if (f < 4 && n > 1 && n < 5 && hash(k, p.k, 8) < 0.4) return ['wood', n === 3 ? 0 : 1];
+    return t % 6 > 3 - (t > 6 ? 0 : 0) && n > 1 && n < 4 && f > 1 ? (hash(k + t - (t % 6), p.k, 7) < 0.25 ? ['iron', 2] : ['ink', 1]) : null;
+  },
+  // The Sublime Porte: a tall gate of green and gold, its doors standing open, between barred windows.
+  sublime(c, t, f, tall, ramp, base) {
+    const a = Math.abs(c);
+    if (t < 3) return ['gold', t === 1 ? 0 : 2];
+    if (f < arch(c / U, 1.5, 7, 3)) return ['ink', f < 3 ? 1 : 0];
+    if (a < 11) return [a === 10 || f > 11 ? 'gold' : 'fern', a === 10 || f > 11 ? 1 : 3];
+    return f > 2 && f < 9 && a % 6 > 1 ? ['ink', f % 2] : ['lime', 4 - (f ? 0 : 1.5)];
+  },
+  // The Tower of Galata: rough courses, a ring of round-headed windows under the cap and another lower down, and slits.
+  kule(c, t, f, tall, ramp, base, i, j) {
+    const n = Math.floor(f / 3), h = hash(Math.floor((i + (n % 2) * 3) / 6), n, 48);
+    if (t === 1 || t === 11 || t === 18) return [ramp, base + 1];
+    if (t > 3 && t < 9 && i % 6 > 1 && i % 6 < (t === 4 ? 4 : 5)) return ['ink', t < 6 ? 0 : 1];
+    if ((t > 12 && t < 16 && i % 9 === 4) || (f > 7 && f < 11 && i % 15 === 7)) return ['ink', 0];
+    return h < 0.3 ? [ramp, base + (h < 0.15 ? -0.8 : 0.6)] : null;
+  },
+  // A square tower: a pair of windows under its cap on each side, and a string course under those.
+  justice(c, t, f, tall, ramp, base) { const a = Math.abs(c); return t === 1 || t === 11 ? [ramp, base + 1] : t > 3 && t < 10 && a > 1 && a < 6 && !(t === 4 && (a === 2 || a === 5)) ? ['ink', t < 6 ? 0 : 1] : a < 2 && f > 4 && f < 8 ? ['ink', 1] : null; },
+  // The open end of a galley shed, with her stern in it.
+  slip(c, t, f, tall, ramp, base) { const a = Math.abs(c); return t === 1 ? [ramp, base + 1] : a > 15 || (t < 4 && a > 12) ? null : f < 6 && a < 8 - (f < 2 ? 3 : 0) ? ['wood', f === 5 ? 5 : f === 4 ? 1 : 3 - a / 5] : ['ink', 0]; },
+  // An aqueduct: arch over arch, with the sky through them.
+  valens(c, t, f, tall, ramp, base, i) {
+    const n = mod(c, 14) - 7;
+    if (t === 1 || t === 9) return [ramp, base + 0.9];
+    if (f < arch(n / U, 0.75, 4, 3) || (t > 3 && t < 9 && f - (tall - 8) < arch(n / U, 0.7, 2, 2.6))) return ['silt', 1];
+    const h = hash(Math.floor(i / 5), Math.floor(f / 3), 49); return h < 0.3 ? [ramp, base + (h < 0.15 ? -0.8 : 0.5)] : null;
+  },
+};
+const mod = (a, n) => ((a % n) + n) % n;
 const UP = 56, DOWN = 48;       // rows to the north whose shadows may reach a row, and to the south whose roofs may
+const STAND = 64;               // pixels a side of the pieces its trees are looked for in
 const BIT = 32;                 // pixels a side of the pieces it's asked in whether there's anything there at all
-/** Whether nobody walks about in it: a fortress's outworks, and the farms in the country round a town. There's little to paint of either. */
-const quiet = (plan) => plan.style === 'outworks' || plan.style === 'farms';
+/** Whether nobody walks about in it: a fortress's outworks, the farms in the country round a town, and the villages over the water from Constantinople. There's little to paint of any of them. */
+const quiet = (plan) => ['outworks', 'farms', 'bosphorus'].includes(plan.style);
 const HANDS = 4;                // hands at most set to painting it (and half as many to a fortress's outworks, where there's little to paint)
 const WASH = [10, 26, 52, 92];  // what a shadow is on open water: a wash of this over it, as near as may be to what `SHADE` makes of it
 /** Where its people may walk (`walk`), a square of `CELL` pixels of art at a time: nowhere a roof or an awning hides the ground, so nobody need be drawn behind one. */
@@ -82,7 +178,7 @@ const SLAB = { h: 1.7, m: 'quay', tone: 3 };
 const paved = (clear, p, x, y) => {
   if (clear.some((f) => (f.high ? f.under(x, y) > 0.7 : f.holds(x, y) || f.walled(x, y)))) return BARE;
   if (p.m === 'wall') return p;
-  const q = p.m === 'quay' && p.h < 2 ? p : SLAB;
+  const q = (p.m === 'quay' && p.h < 2) || p.m === 'park' ? p : SLAB;
   // (A fort's walls throw their shadow on it. They're no part of the town's own picture, so they're asked here.)
   if (clear.some((f) => f.high && f.shades(x, y))) return { ...q, dim: true };
   for (let t = 0.4; t < WALL_CAST; t += 0.5) if (clear.some((f) => !f.high && f.walled(x + SX * t, y + SY * t))) return { ...q, dim: true };
@@ -112,7 +208,7 @@ export function frameOf(box) {
  */
 export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
   const { standing, open, planted, style, box, keeps } = townOf(plan), { x: X0, y: Y0, W, H } = frameOf(box), WIDE = Math.ceil(W / CELL);
-  const at = clearOf(standing, clear, keeps, plan.sheer), trees = planted(X0, Y0, W / U, H / U, ISO);
+  const at = clearOf(standing, clear, keeps, plan.sheer), trees = planted(X0, Y0, W / U, H / U, ISO).filter((t) => t.up || !kept(clear, keeps, X0 + t.i / U, Y0 + t.j / U)); // (nothing grows up through a fort)
   const table = [], codes = new Map();
   const codeOf = (ramp, tone, dim) => {
     const key = `${ramp}${tone}${dim ? '-' : ''}`;
@@ -121,7 +217,11 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
     return c;
   };
   /** A tree's leaves, hiding what's behind and shading what's under. */
-  const under = (i, j) => trees.some((t) => Math.abs(t.i - i) < (t.wide ? t.wide + 3 : 9) && j < t.j + 3 && j > t.j - (t.wide ? t.high + 4 : 34));
+  const hides = (t, i, j) => Math.abs(t.i - i) < (t.wide ? t.wide + 3 : 9) && j < t.j + 3 && j > t.j - (t.wide ? t.high + 4 : 34);
+  // (There may be thousands of them, so they're looked for a stand at a time: those whose feet lie in the same piece of the picture, or the next.)
+  const stands = new Map(), standOf = (v) => Math.floor(v / STAND);
+  for (const t of trees) for (let b = standOf(t.j - (t.wide ? t.high + 4 : 34)); b <= standOf(t.j + 3); b++) for (let a = standOf(t.i - (t.wide ? t.wide + 3 : 9)); a <= standOf(t.i + (t.wide ? t.wide + 3 : 9)); a++) { const n = b * 4096 + a; if (!stands.has(n)) stands.set(n, []); stands.get(n).push(t); }
+  const under = (i, j) => !!stands.get(standOf(j) * 4096 + standOf(i))?.some((t) => hides(t, i, j));
 
   /** What the ground is to walk on at a pixel of the picture: nothing (0) where something hides it, or there's no room to stand. */
   function footing(i, j, row) {
@@ -194,7 +294,7 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
         for (let t = 1; t <= tall; t++) {
           let r = p.whole && tall < 4 ? ramp : p.face ?? ramp, k = base - (t === tall && tall > 4 && after.at[i].m ? 0.7 : 0);
           const f = tall - t; // rows above its foot
-          if (p.look === 'galleries' && tall > 5) {
+          if (FRONTS[p.look]) [r, k] = FRONTS[p.look](Math.round((p.u ?? 0) * U), t, f, tall, ramp === style.of.roof || p.face ? r : ramp, base, i, j, p) ?? [r, k]; else if (p.look === 'galleries' && tall > 5) {
             // A Maltese front: a cornice, tall dark windows in rows, here and there the closed wooden balcony on the first floor in its painter's colour, and a door in the street.
             const at = i + Math.abs(p.k) * 5, c = ((at % 7) + 7) % 7, n = Math.floor(at / 7), out = c < 5 && t > 5 && t < 11 && tall > 11 && hash(n, p.k, 6) < 0.24;
             if (t === 2) k -= 0.8; else if (out) { r = ['fern', 'fern', 'red', 'blue', 'wood', 'fern'][Math.abs(p.k) % 6]; k = t === 6 ? 3 : t === 10 ? 0 : c % 2 && t < 9 ? 0 : 1; } else if ((c === 1 || c === 2) && ((t > 3 && t < 7) || (t > 8 && t < 12 && f > 1)) && hash(n, p.k, 7) < 0.85) { r = c === 1 ? 'ink' : 'wood'; k = c === 1 ? 1 : 0; } else if (c > 3 && c < 6 && f < 4 && low === 0 && hash(n, p.k, 8) < 0.35) { r = 'wood'; k = c === 4 ? 1 : 0; }

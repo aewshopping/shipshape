@@ -35,7 +35,7 @@ say(!far.length, 'a road or a quay leads from every gate', `${far.length} of its
 // Each battery's people have a way out on foot, over dry ground and through nobody's wall, to somewhere the blast won't reach as it's blown up.
 const shut = survey.works.flatMap((w, n) => {
   const steps = w.out.flatMap(([x, y], k) => { if (!k) return []; const [a, b] = w.out[k - 1], l = Math.hypot(x - a, y - b); return Array.from({ length: Math.ceil(l) }, (_, i) => [a + ((x - a) * i) / l, b + ((y - b) * i) / l]); }), [ex, ey] = w.out.at(-1);
-  const bad = steps.find(([x, y]) => ch.at(x, y) < 0.012 || (!w.rise(x, y) && (town.standing(x, y).h > 3 || survey.town.housed(x, y)))), away = Math.hypot(ex - w.x, ey - w.y);
+  const bad = steps.find(([x, y]) => ch.at(x, y) < 0.012 || (!w.rise(x, y) && ((town.standing(x, y).h > 3 && !plan.gates.some((g) => Math.hypot(x - g.x, y - g.y) < 4)) || survey.town.housed(x, y)))), away = Math.hypot(ex - w.x, ey - w.y);
   return bad ? [`${n + 1}: blocked at ${bad.map(Math.round)}`] : away < 48 ? [`${n + 1}: only ${away.toFixed(0)} units off`] : [];
 });
 say(!shut.length, 'every battery has a way out on foot', `the ways out of its batteries: ${shut.join('; ')}`);

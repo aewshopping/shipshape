@@ -23,6 +23,8 @@ const DEEP = -0.62;  // the open sea
 const WALL = 2;       // units within the foot of a wall that its ground is as high as it goes
 const CLEAR = 88;    // units to seaward of its outermost bank that a port is charted: past that there's nothing but open sea, which needs no chart
 
+/** Which way across a mosque lies at Constantinople, that it may look to Mecca, in degrees on the plate of it. */
+const QIBLA = -40.4;
 /**
  * The ports. `source` is the plate; `land` the shore, a ring of points with the land inside it; `rock` bare rock standing on it or out of the sea (its middle,
  * half its length and breadth, and the degrees it's turned); `bluffs` ground that stands high (`Bluff`: the points of its edge, each with how high it is there, the low ground on its left hand; `back` in units), or a mountain (`Mountain`: its `foot`, a ring, and its `crest`); `banks` what lies under water, each a ring with its depth (`DRAUGHT`: 0.04 floats
@@ -32,10 +34,11 @@ const CLEAR = 88;    // units to seaward of its outermost bank that a port is ch
  * A harbour with several built moles has `seawalls`, a line of parapet for each; `sheer`, how far the foot of its quays stands out, units, if they rise straight from deep water with no boulders about them; and `dockside`, what stands along them (`DOCKSIDE`, town.js): each a kind, its middle, the way it lies in degrees and, for some, how long it is in units. `bollards` are lines of them along its edges, and `goods` the heaps of cargo and gear set down on it, each a kind (`GOODS`, quayArt.js) and its place.
  * One of several towns together has `wards` instead of `walls` (`knights.js`, Malta's `style`): each its own `walls`, the way its `lanes` lie, in degrees, the `axis` its blocks are laid out from, where its main streets cross, and what `great` building or square fills any of them (counted along the lanes and across, 0 the first beyond the axis, -1 the first before it; `old` if its cross lanes don't meet). It needn't have a castle, a mole or a seawall.
  * A town shut in by a star of ramparts (`provence.js`, Toulon's `style`) has a `moat`, the line of the foot of its walls that the ditch runs before, with `curtains`, where in it each stretch between two bastions begins, and `ravelins`, outworks standing in the ditch, each a ring; its wards say which of their `walls` are `rampart`, and where the `houses` and the parade (`champ`) lie within them. `tower` is a great round one that stands alone: its middle, and how far to its wall, units.
+ * A great city (`ottoman.js`, the Porte's `style`) has `sights`, each a building known by name, its middle and the way it lies; `parks`, walled gardens, each a ring, as its `castle` is; `groves`, burial grounds; and wards whose `rampart` says which of their `walls` stand, by pairs of their points. `country` is what lies over the water from it, of the same things, with nobody about.
  * `farms` are the farms in the country round it (`farms.js`), each its kind, its middle and how far it's turned from looking due south, in degrees.
  * `posts` are where its batteries stand and the way they face, in degrees clockwise from east, and the fort each is the front of (`Plinth`, bluffs.js: how `high` it's built up, its `shape`, the ramp of its stone (`of`) if it isn't
  * the honey-coloured sort, `sheer` if it's part of a quay's own wall, `lodge` for the ramp of its guardhouse's roof, `wings`, lines of parapet that carry the walls of one at ground level on along the quay it's built into, and the `way` out of it, that its people run by); `moorings` where its ships ride at
- * anchor and `traders` where any neutrals do; `road` the middle of the anchorage, which its batteries are there to keep an attacker from, and `inner` the water inside the port, a ring, that none comes to but past their guns (only `lab/port-check.mjs` asks for either); `left` any draught with a way in under no guns, left so on purpose (that check lets it pass), and `bare` any battery with water behind it that no guns bear on, likewise; and `enter` the side of the map an attacker comes in by, with how far along it the middle of where his ships are
+ * anchor and `traders` where any neutrals do; `road` the middle of the anchorage, which its batteries are there to keep an attacker from, and `inner` the water inside the port, a ring, that none comes to but past their guns (only `lab/port-check.mjs` asks for either); `left` any draught with a way in under no guns, left so on purpose (that check lets it pass), `apart` any battery with no way by land to another, and `bare` any battery with water behind it that no guns bear on, likewise; and `enter` the side of the map an attacker comes in by, with how far along it the middle of where his ships are
  * laid to begin with lies, and its length, units (how far in his zone comes, the reach of its batteries settles: `layHarbour`).
  */
 export const PORTS = {
@@ -442,6 +445,117 @@ export const PORTS = {
     bare: ['Fort Balaguier'], // (it looks on the way in to the narrows, where it's wanted, and so not on the mouth of the little bay to the south of it)
     enter: { side: 'east', along: 60, width: 420 },
   },
+  porte: {
+    name: 'Sublime Porte', source: "F. Kauffer and J.-B. Lechevalier, Plan de Constantinople, surveyed 1776 to 1786, printed at Weimar, 1803; its true north, and the shore beyond its edges, from Helmuth von Moltke's survey of 1836",
+    plan: { scale: 1.4, x: 1145, y: 640, turn: 12.4 }, shelf: 2.2, strip: 60,
+    // Stamboul, between the Golden Horn and the Marmara: the city, and the Seraglio on the point of it.
+    land: [
+      [330, 180], [368, 252], [398, 298], [430, 336], [480, 394], [530, 418], [560, 443], [585, 470], [605, 488], [622, 498], [634, 511], [652, 526], [678, 539], [704, 547], [732, 553], [756, 560], [778, 566], [802, 567], [830, 561], [856, 555], [880, 545], [904, 531],
+      [918, 523], [929, 519], [939, 526], [950, 543], [960, 562], [967, 582], [972, 605], [974, 632], [973, 655], [969, 678], [961, 698], [950, 717], [937, 732], [920, 748], [895, 763], [866, 774], [838, 781], [808, 787], [778, 792], [748, 796], [718, 799], [688, 802], [660, 806], [634, 813], [612, 824], [588, 832], [555, 834], [520, 834], [480, 842], [430, 856], [340, 890], [0, 950], [0, 180],
+    ],
+    isles: [
+      // Galata, with Pera on the hill behind it, the Arsenal up the Horn to the west, and the villages up the European side of the Bosphorus.
+      [[300, 60], [388, 180], [424, 236], [456, 280], [480, 312], [503, 332], [535, 338], [570, 336], [598, 344], [618, 357], [632, 368], [646, 369], [658, 361], [670, 364], [678, 380], [680, 408], [681, 434], [685, 456], [694, 473], [708, 486], [724, 494], [744, 498], [764, 495], [784, 486], [802, 473], [817, 458], [828, 443], [836, 427], [845, 411], [858, 395], [878, 376], [896, 358], [908, 343], [911, 325], [913, 308], [912, 292], [919, 276], [928, 258],
+        [940, 238], [952, 219], [965, 200], [982, 186], [1002, 176], [1022, 164], [1042, 151], [1062, 137], [1084, 121], [1108, 106], [1140, 90], [1180, 70], [1230, 44], [1290, 8], [1350, -40], [1400, -110], [1420, -420], [200, -420]],
+      // Asia: Scutari on its cape, the Harem shore, the bay of Haidar Pasha, Kadikeui, and the point of Moda.
+      [[1640, -120], [1585, -20], [1530, 40], [1480, 84], [1430, 114], [1385, 130], [1356, 141], [1333, 156], [1313, 177], [1298, 201], [1283, 221], [1264, 241], [1248, 262], [1237, 279], [1231, 296], [1221, 311], [1206, 320], [1186, 323], [1170, 332], [1159, 350], [1152, 374], [1149, 396], [1153, 416], [1163, 434], [1173, 451], [1182, 470], [1192, 488], [1206, 502], [1221, 518], [1236, 533], [1250, 546], [1261, 562], [1265, 580], [1259, 598],
+        [1257, 614], [1266, 629], [1283, 637], [1300, 641], [1313, 652], [1324, 668], [1340, 682], [1355, 698], [1375, 708], [1400, 711], [1430, 708], [1450, 711], [1458, 728], [1458, 750], [1456, 772], [1450, 793], [1443, 812], [1441, 830], [1445, 850], [1449, 872], [1449, 894], [1447, 916], [1445, 938], [1448, 962], [1452, 986], [1462, 1006], [1476, 1023], [1491, 1034], [1501, 1020], [1510, 1005], [1524, 994], [1537, 978], [1548, 952], [1556, 930], [1558, 910], [1566, 896], [1582, 890], [1604, 902],
+        [1636, 922], [1666, 950], [1686, 990], [1690, 1036], [1676, 1080], [1652, 1114], [1636, 1146], [1652, 1168], [1690, 1166], [1760, 1172], [1900, 1210], [2300, 1260], [2300, -120]],
+      [[1108, 435], [1111, 428], [1117, 425.4], [1123, 428], [1126.4, 435], [1123, 442], [1117, 444.4], [1111, 442]], // the rock the Maiden's Tower stands on
+    ],
+    rock: [],
+    banks: [
+      { deep: 0.3, at: [[560, 380], [900, 350], [1000, 160], [1300, 60], [1330, 150], [1180, 330], [1170, 480], [1290, 660], [1460, 730], [1450, 1050], [1640, 1180], [1300, 1200], [1100, 900], [700, 850], [560, 860], [560, 820], [700, 780], [960, 700], [960, 540], [820, 570], [640, 520], [540, 430]] },
+      { deep: 0.14, at: [[480, 330], [600, 345], [640, 372], [676, 372], [679, 430], [640, 470], [600, 480], [540, 425], [470, 385]] }, // the head of the harbour, where only the Sultan's galleys lie
+      { deep: 0.14, at: [[1090, 426], [1112, 412], [1150, 400], [1175, 440], [1170, 460], [1130, 452], [1104, 448]] }, // between the Maiden's Tower and Scutari
+      { deep: 0.14, at: [[1380, 712], [1450, 716], [1452, 790], [1436, 820], [1410, 800], [1394, 750]] }, { deep: 0.13, at: [[1500, 1020], [1560, 920], [1640, 930], [1680, 1000], [1650, 1100], [1600, 1080]] }, // the bays either side of Kadikeui
+      { deep: 0.05, at: [[1446, 1000], [1476, 1026], [1491, 1052], [1512, 1040], [1512, 1002]] }, // off the point of Moda
+    ],
+    skerries: [[1488, 1048], [1496, 1041], [1106, 431], [1127, 441]],
+    awash: [[1484, 1056], [1500, 1052], [1108, 446], [1262, 640], [1250, 606], [950, 728], [962, 716]],
+    palms: [],
+    garrison: [
+      ['bastion', 'Seraglio Point', { extra: 1, crew: 24, furnace: true }], ['battery', 'Cannon Gate', { extra: 2, crew: 24 }], ['battery', 'Tophana Battery', { extra: 2, crew: 24 }], ['battery', 'Galata Battery', { extra: 2, crew: 24 }], ['bastion', 'Scutari Battery', { extra: 1, crew: 24 }],
+    ],
+    posts: [
+      [924, 531, -62, { high: 9, of: 'lime', shape: 'point', sheer: true, lodge: 'tile', gate: 'right', way: [[945, 557], [949, 568], [950, 580]] }],
+      [962, 612, -5, { of: 'lime', shape: 'line', sheer: true, lodge: 'tile', gate: 'left', way: [[950, 584], [949, 568], [945, 557]] }],
+      [884, 362.6, 46, { of: 'lime', shape: 'line', sheer: true, lodge: 'tile', gate: 'right', way: [[867, 378], [860, 388], [848, 402]] }],
+      [815, 448, 38, { high: 9, of: 'lime', shape: 'line', sheer: true, lodge: 'tile', gate: 'right', way: [[787, 463], [788, 477], [774, 490]] }],
+      [1158, 398, 176, { of: 'lime', shape: 'point', sheer: true, lodge: 'tile', way: [[1172, 400], [1180, 416], [1196, 436]] }],
+    ],
+    moorings: [[880, 468, 60], [852, 504, 40], [912, 420, 60], [826, 520, 20], [942, 460, 60], [790, 525, 10], [930, 372, 55], [752, 527, 5]], traders: [[1400, 800, 80], [1330, 760, 60], [1380, 900, 90], [760, 880, 0]], road: [890, 462],
+    inner: [[690, 440], [760, 500], [830, 470], [880, 520], [800, 560], [660, 520], [540, 430], [400, 300], [460, 260], [640, 360]],
+    // (By the owner's wish it's a place to visit, not to storm: nobody has to come in under its guns, and its batteries needn't cover each other.)
+    left: ['shallow', 'middling', 'deep'], bare: ['Seraglio Point', 'Cannon Gate', 'Tophana Battery', 'Galata Battery', 'Scutari Battery'], apart: ['Scutari Battery'],
+    // Every mosque in it looks toward Mecca (`QIBLA`, in degrees on the plate: the way each lies across).
+    town: {
+      style: 'ottoman', sheer: -0.5,
+      castle: [[859, 566], [884, 557], [903, 545], [918, 549], [930, 555], [940, 568], [941, 590], [939, 636], [948, 652], [963, 664], [960, 682], [954, 696], [944, 714], [932, 728], [920, 738], [908, 700], [901, 677], [855, 662], [853, 640], [854, 600]], // the Seraglio, in its park, with a strip of beach outside its walls for the batteries
+      parks: [[[628, 640], [664, 636], [672, 672], [640, 682]]], // the Old Palace, where the last Sultan's ladies are sent
+      wards: [
+        // (`rampart`, the first and last corners of each length of the sea walls.)
+        { name: 'Stamboul', lanes: 14, axis: [700, 650], rampart: [[0, 17], [22, 34]], walls: [
+          [454, 380], [492, 410], [526, 425], [555, 449], [580, 476], [600, 494], [617, 505], [630, 518], [648, 533], [675, 547], [690, 555], [704, 557], [732, 563], [756, 570], [778, 576], [802, 577], [830, 571], [857, 565],
+          [854, 600], [853, 640], [855, 662], [901, 677], [915, 741], [892, 755], [864, 767], [837, 774], [807, 780], [777, 785], [747, 789], [717, 792], [687, 795], [659, 799], [632, 806], [609, 817], [545, 828], [500, 700]] },
+        { name: 'Galata', lanes: 28, axis: [752, 450], built: 'stone', green: 0.03, rampart: [[0, 16]], walls: [[694, 438], [696, 452], [704, 466], [714, 477], [727, 484.5], [744, 488], [762, 485.5], [780, 477], [797, 465], [810, 451], [820, 438], [827, 423], [824, 413], [800, 408], [768, 411], [735, 413], [705, 422]] },
+        { name: 'Tophana', lanes: -46, axis: [850, 380], plain: true, walls: [[804, 392], [827, 395], [838, 409], [843, 404], [852, 393], [866, 372], [868, 358], [862, 344], [846, 346], [820, 372]] },
+      ],
+      sights: [
+        ['seraglio', 895, 618, 18], ['sophia', 832, 684, QIBLA], ['ahmed', 851, 731, QIBLA], ['suleiman', 669, 598, QIBLA], ['valide', 806, 608, QIBLA], ['bayezid', 700, 694, QIBLA], ['osmania', 775, 665, QIBLA], ['osmania', 652, 728, QIBLA], ['cami', 608, 672, QIBLA], ['cami', 716, 588, QIBLA], ['cami', 847, 368, QIBLA],
+        ...[[812, 757], [797, 771], [748, 762], [690, 765], [655, 770], [605, 740], [610, 580], [570, 500], [548, 560], [545, 700], [560, 780], [748, 594], [700, 735], [770, 735], [580, 620], [630, 552], [885, 712], [740, 450], [792, 432]].map(([x, y]) => ['mescit', x, y, QIBLA]),
+        ['hippodrome', 813, 724, QIBLA - 90], ['column', 755, 699, 0], ['porte', 812, 654, -50], ['bazaar', 728, 648, -4], ['spices', 767, 590, 50], ['aqueduct', 612, 633, -12], ['fountain', 853, 681, 18], ['yali', 651, 655, 0],
+        ...[[738, 683, 0], [741, 620, 14], [700, 622, 8], [690, 575, 14], [640, 700, -10], [725, 463, 20]].map((at) => ['han', ...at]), ...[[839, 704, QIBLA], [776, 700, 0], [800, 645, 10], [660, 748, -8], [600, 540, 40], [765, 460, 0], [580, 730, 0]].map((at) => ['hamam', ...at]),
+        ['kiosk', 868, 556, -10], ['kiosk', 891, 549, -34], ['kiosk', 963, 662, 100], ['light', 919, 739, 0],
+        ['kule', 768, 411, 0], ['arab', 718, 440, 20], ['foundry', 833, 397, -46], ['sheds', 690, 398, 90], ['yali', 637, 359, 0], ['stocks', 606, 335, 20], ['stocks', 584, 327, 8],
+      ],
+      quays: [
+        [[690, 541], [704, 543.5], [732, 549.5], [756, 556.5], [778, 562.5], [802, 563.5], [830, 557.5], [856, 551.5], [872, 547], [875, 559], [857, 565], [830, 571], [802, 577], [778, 576], [756, 570], [732, 563], [704, 557], [688, 554]], // under the walls of Stamboul, from the wood gate to the Sultan's boathouse
+        [[681, 438], [682, 457], [691, 475], [706, 489], [723, 497.5], [744, 501.5], [765, 498.5], [786, 489], [804, 476], [820, 461], [811, 450], [797, 465], [780, 477], [762, 485.5], [744, 488], [727, 484.5], [714, 477], [704, 466], [696, 452], [694, 438]], // Galata's
+        [[838, 425], [848, 413], [861, 398], [878, 382], [870, 368], [864, 376], [853, 390], [841, 405], [830, 418]], // Tophana's
+        [[560, 340], [571, 340], [598, 348], [617, 361], [631, 372], [646, 373], [657, 365.5], [667, 368], [674, 382], [676, 408], [677, 438], [694, 438], [692, 408], [690, 382], [676, 358], [658, 351], [640, 356], [622, 346], [602, 334], [572, 326], [560, 326]], // the Arsenal's
+      ],
+      stairs: [[790, 563, -88], [846, 553.8, -103], [716, 546, -78], [755, 500, 82], [712, 492, 117], [854, 405.8, 41], [639, 372.5, 86]],
+      gates: [[710, 558.3, -78], [790, 576.5, -88], [846, 567.2, -104], [732, 790.6, 84], [903, 748.3, 58], [744, 488, 90], [788, 471.6, 52], [695, 446, 172], [785, 409.4, -80]],
+      market: [772, 566.5, 7],
+      streets: [
+        [[846, 706], [834, 699], [818, 700], [790, 696], [755, 699], [722, 706], [676, 712], [634, 712], [585, 706], [520, 706]], // the Divan Yolu, the street of the councillors, from Saint Sophia out toward the land walls
+        [[790, 577], [788, 594], [784, 625], [790, 650], [794, 680], [800, 698]], [[878, 670], [864, 678], [850, 690], [840, 698]], [[710, 558], [714, 572], [736, 584], [728, 604], [724, 634]], [[732, 790], [728, 760], [733, 730], [738, 700]], [[903, 748], [896, 730], [888, 700], [878, 672]], [[846, 567], [842, 600], [840, 640], [846, 662]], [[704, 634], [690, 626], [684, 660], [676, 712]], [[676, 640], [640, 634], [560, 640]],
+        [[744, 488], [752, 470], [756, 440], [768, 421]], [[695, 446], [735, 432], [775, 425], [815, 432]], [[785, 410], [784, 424], [784, 452], [788, 471]], [[796, 460], [786, 463]], [[812, 405], [822, 386], [828, 362], [850, 348]],
+        [[897, 551], [878, 573], [865, 600], [861, 622]], [[897, 551], [918, 556], [936, 572], [935, 610], [928, 640], [930, 676], [922, 722]], [[929, 650], [944, 654], [960, 662]], [[930, 690], [910, 690]], // the walks in the Seraglio's park
+      ],
+      roads: [[[732, 790.6], [732.6, 793.6]], [[903, 748.3], [905, 750.8]], [[785, 409.4], [788, 396], [790, 370], [782, 340], [776, 300], [790, 230], [830, 140], [880, 40], [900, -80]]], // (the last, out by Pera to the villages up the Bosphorus)
+      bollards: [[[694, 543.6], [708, 546]], [[724, 549.4], [754, 557.6]], [[800, 565.2], [836, 557.8]], [[692, 473], [705, 486]], [[722, 495.2], [744, 499.8]], [[766, 496.6], [784, 488]], [[660, 367.6], [666, 369]]],
+      goods: [
+        ['casks', 700, 549], ['sacks', 732, 555], ['bales', 742, 558.6], ['cargo', 752, 562], ['coils', 810, 566], ['sacks', 818, 566.4], ['barrels', 826, 563], ['cargo', 836, 562], ['boat', 858, 556], // Stamboul's
+        ['cargo', 734, 494], ['barrels', 740, 494.6], ['bales', 768, 491.6], ['casks', 801, 472], ['coils', 698, 474], ['sacks', 708, 482], ['anchor', 690, 460], ['crane', 728, 495.6],
+        ['shot', 851, 403], ['guns', 845, 412], ['shot', 860, 393], // Tophana's, for the fleet
+        ['logs', 660, 358], ['planks', 622, 353], ['logs', 614, 350], ['anchors', 652, 364], ['coils', 666, 363], ['crane', 624, 362], ['guns', 683, 424], ['anchor', 684, 432],
+      ],
+    },
+    // The other shores, with nobody about them: Pera and the villages up the Bosphorus, Scutari and its burial grounds, the Maiden's Tower, Kadikeui.
+    country: {
+      style: 'bosphorus',
+      wards: [
+        { name: 'Pera', lanes: -30, axis: [780, 360], built: 'stone', green: 0.35, plain: true, walls: [[706, 412], [735, 404], [768, 402], [800, 399], [816, 372], [842, 344], [850, 316], [820, 296], [780, 300], [764, 330], [752, 370], [715, 396]] },
+        { name: 'Kassim Pasha', lanes: 20, axis: [650, 330], green: 0.25, plain: true, walls: [[624, 340], [642, 350], [660, 345], [682, 356], [696, 374], [704, 372], [706, 340], [670, 312], [630, 306], [600, 318]] },
+        { name: 'Fundukli', lanes: 80, axis: [900, 300], green: 0.25, plain: true, walls: [[888, 352], [900, 340], [904, 308], [904, 290], [912, 270], [933, 234], [957, 196], [977, 180], [962, 166], [936, 196], [906, 236], [882, 276], [872, 310], [866, 338]] },
+        { name: 'Beshiktash', lanes: -28, axis: [1120, 80], green: 0.3, plain: true, walls: [[1094, 104], [1110, 95], [1142, 79], [1160, 70], [1146, 40], [1108, 62], [1082, 90]] },
+        { name: 'Scutari', lanes: 14, axis: [1230, 380], green: 0.3, plain: true, walls: [[1242, 288], [1231, 312], [1209, 329], [1186, 332], [1174, 340], [1166, 354], [1177, 368], [1183, 384], [1183, 410], [1175, 428], [1180, 448], [1197, 482], [1230, 484], [1270, 474], [1306, 452], [1328, 410], [1318, 360], [1290, 312], [1264, 284]] },
+        { name: 'Kadikeui', lanes: -8, axis: [1476, 815], green: 0.3, plain: true, walls: [[1466, 768], [1454, 810], [1451, 830], [1455, 854], [1478, 864], [1504, 848], [1510, 808], [1496, 774]] },
+      ],
+      sights: [
+        ['valide', 1290, 372, QIBLA], ['cami', 1243, 321, QIBLA], ['cami', 1234, 368, QIBLA], ['cami', 1198, 382, QIBLA], ['cami', 895, 316, QIBLA], ['cami', 1116, 82, QIBLA], ...[[1262, 420], [1210, 440], [1290, 430], [1478, 818], [928, 220], [810, 350], [650, 326]].map(([x, y]) => ['mescit', x, y, QIBLA]),
+        ['yali', 1036.6, 142.6, -35], ['yali', 1175.6, 61.4, -28], ['yali', 1220.8, 502.8, 47], ['yali', 1276, 588, 90], ['hamam', 1222, 410, 14], ['maiden', 1117, 435, -12.4], ['mill', 1516, 776, 20], ['mill', 1532, 800, -10], ['mill', 1508, 890, 0], ['fountain', 1224, 334, 0],
+      ],
+      groves: [
+        [[1296, 474], [1332, 452], [1372, 456], [1400, 480], [1404, 524], [1384, 560], [1340, 568], [1306, 538]], // the great burial ground of Scutari, under its cypresses: every Turk would lie in Asia
+        [[1282, 262], [1310, 246], [1332, 268], [1316, 292]], [[716, 352], [738, 326], [756, 334], [744, 366], [716, 388]], // the little field of the dead, behind Pera
+      ],
+      streets: [[[790, 400], [792, 370], [784, 340], [778, 300]], [[1172, 400], [1180, 416], [1196, 436], [1222, 452], [1262, 440], [1290, 450]], [[1226, 318], [1226, 350], [1212, 400], [1200, 438]], [[1246, 300], [1262, 340], [1262, 396], [1276, 440]], [[646, 352], [676, 330]], [[1460, 820], [1508, 812]]],
+    },
+    enter: { side: 'south', along: -60, width: 420 },
+  },
 };
 
 /** The batteries of `map`'s port, a design each with its name: whoever holds it has them all, always. None, if it's no port. */
@@ -495,9 +609,20 @@ function layTown(port) {
   if (town.dockside) out.dockside = town.dockside.map(([what, x, y, way, long = 0]) => ({ what, long, ...facing([x, y, way]) }));
   out.market = [...placed(port, town.market[0], town.market[1]), town.market[2]];
   if (town.mosques) out.mosques = town.mosques.map(([x, y, w, h]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, w, h }; });
+  return Object.assign(out, layParts(port, town));
+}
+
+/** The parts of a `town`, or of the country about one, that either may have: its wards, whatever great stands in them (`sights`: what, where, and which way across it lies), its parks and burial grounds. */
+function layParts(port, town) {
+  const ring = (pts) => pts.map(([x, y]) => placed(port, x, y)), out = {};
   if (town.wards) out.wards = town.wards.map((w) => ({ ...w, walls: ring(w.walls), ...(w.houses && { houses: ring(w.houses) }), ...(w.champ && { champ: ring(w.champ) }), ...turnOf(bearingOf(port, w.lanes)), axis: placed(port, ...w.axis) }));
+  if (town.sights) out.sights = town.sights.map(([what, x, y, way]) => { const [px, py] = placed(port, x, y); return { what, x: px, y: py, ...turnOf(bearingOf(port, way)) }; });
+  for (const k of ['parks', 'groves', 'streets']) if (town[k]) out[k] = town[k].map(ring);
   return out;
 }
+
+/** The country over the water from a town, laid out likewise: villages and all that's in them, burial grounds, and nobody about. */
+const layCountry = (port) => ({ style: port.country.style, ...layParts(port, port.country) });
 
 /** What stands before its landward side (`outworks.js`), laid in the world: every point of it, and every run of them. */
 function layOutworks(port) {
@@ -523,7 +648,7 @@ export function portRecipe(name, seed, make) {
     clumps: port.palms.map(([x, y, palms], k) => { const [px, py] = placed(port, x, y); return { x: px, y: py, palms: Math.round(palms * [0, 0.4, 1, 1.6, 2.2][make.green]), wide: 9 + palms, seed: seedOf(k) }; }).filter((c) => c.palms),
     bluffs: (port.bluffs ?? []).map((b) => ({ ...b, ...Object.fromEntries(['rim', 'foot', 'crest'].filter((k) => b[k]).map((k) => [k, b[k].map(([x, y, h]) => [...placed(port, x, y), h])])) })),
     plinths: port.posts.map(([x, y, turn, fort]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, ...turnOf(bearingOf(port, turn)), ...fort, way: ring(fort.way), ...(fort.wings && { wings: fort.wings.map(ring) }) }; }),
-    town: port.town && layTown(port), outworks: port.outworks ? layOutworks(port) : port.farms && layFarms(port),
+    town: port.town && layTown(port), outworks: port.outworks ? layOutworks(port) : port.country ? layCountry(port) : port.farms && layFarms(port),
     gullies: [], spits: [], stacks: [],
     // (The noise that shapes the shore itself is always the same.)
     dunes: 4177, rough: 612, coral: 9341, awash: { seed: 77, coral: 0.72 }, paint: { wet: seedOf(90), ripples: seedOf(91), scrub: seedOf(92) },

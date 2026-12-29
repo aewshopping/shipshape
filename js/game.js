@@ -43,7 +43,7 @@ import { Campaign, PLACES, ROCK, battleAt } from './campaign.js';
 import { showFleet } from './fleetPage.js';
 import { furlSea, showCampaign, voyageWords } from './campaignPage.js';
 import { showModes } from './modes.js';
-import { shortName, promoted } from './names.js';
+import { nameCrew, shortName, promoted } from './names.js';
 import { clamp01 } from './util.js';
 
 /** The ways a captain may give up his ship, orders for one turn and only one of them at a time. */
@@ -410,7 +410,7 @@ export class Game {
         const leads = this.#leads(ship);
         return {
           robot: ship.robot,
-          lock: leads && !ship.robot ? 'A fleet\'s flagship can\'t be left to her captain: take her out of the flagship\'s place first' : null,
+          lock: ship.ally ? 'An ally\'s battery: its own officers command it' : leads && !ship.robot ? 'A fleet\'s flagship can\'t be left to her captain: take her out of the flagship\'s place first' : null,
           fleets: !sailing && !ship.fort && this.fleetOf(ship.team).filter((s) => s.alive && !s.fort).length >= 2,
         };
       },
@@ -815,7 +815,7 @@ export class Game {
   /** Hand `ship` to her own captain (`on`), or take her back: from the next turn, if the ships are sailing. */
   #setRobot(ship, on) {
     if (!this.deck.command.can(ship)) return;
-    if (on && this.#leads(ship)) return;
+    if (ship.ally || (on && this.#leads(ship))) return;
     ship.robot = on;
     if (!on) ship.orders.sparing = false; // his own captain again: his irons are for whom he likes
     // A flagship with nobody left astern gives up her place: her own captain leads no fleet.
@@ -971,6 +971,8 @@ export class Game {
       ship.design = chosen;
       if (chosen.hurt) ship.comeHurt(chosen.hurt); // (a campaign's ship, not repaired since her last battle)
       if (team === 'player' && this.terms.men?.[k]) signOn(ship, this.terms.men[k]);
+      // The batteries of an ally's port are on his side, but not his: their own officers have them, the whole battle through.
+      if (ship.fort && this.terms.ally && team === this.terms.holds) { ship.ally = ship.robot = true; nameCrew(ship.board.crew, 'sultan'); }
       return ship;
     };
     const squadrons = {};
@@ -1808,7 +1810,7 @@ export class Game {
    * battle's strength (`balance`), and the same in words for its label.
    */
   #gauge() {
-    const share = balance(this.ships);
+    const share = balance(this.ships.filter((s) => !s.ally));
     const pct = Math.round(share * 100);
     const lead = pct > 50 ? 'player' : 'enemy';
     const holds = this.mode === 'two' ? `${this.admiralOf(lead)} holds` : lead === 'player' ? 'You hold' : 'The enemy holds';
@@ -2135,6 +2137,7 @@ export class Game {
     for (const ship of this.ships) {
       const held = this.#holder(ship);
       if (ship.neutral) continue; // no part of it, whatever becomes of her
+      if (ship.ally && held === ship.origin) continue; // (his allies ashore don't fight his battle for him once he's gone)
       if (held && !(ship.fort && ship.alive && !ship.board.crewAlive)) sides.add(held);
       if (ship.sinking || ship.escaped) continue;
       for (const o of this.ships) {
