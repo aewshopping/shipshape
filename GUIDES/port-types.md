@@ -14,7 +14,7 @@ For an agent adding a real harbour to the game, or changing the one we have. **T
 9. The trials
 10. Decisions taken and ideas dropped, so they aren't proposed again without new reason
 
-**If you read nothing else:** get the guns right before you draw a house; prove every claim about them with `port-check`, never by eye; make each battery part of something; and show the owner a close picture of each new thing before you build it in.
+**If you read nothing else:** get the guns right before you draw a house; prove every claim about them with `port-check`, never by eye; make each battery part of something, and its height plain to see; and show the owner a close picture of each new thing before you build it in.
 
 ---
 
@@ -114,7 +114,7 @@ batteries with `--forts=` and another reach with `--reach=` before you change an
 | 5 English Fort | the point across the bay, 796,572 | a bluff two levels up, north, over the bay's mouth | down the slope behind |
 | 6 English Redoubt | beside it, 842,576 | the same, turned west of north, across the first one's front | the same |
 
-Each has six guns, three to a side, and 24 hands. No sea lies behind any of them, and a neighbour covers 73% or more of the water about each. A ship of any size is under fire for 1.1 turns by the quickest way to the
+Each has six guns, three to a side, and 24 hands. No sea lies behind any of them, and a neighbour covers 72% or more of the water about each. A ship of any size is under fire for 1.1 turns by the quickest way to the
 road, and then lies in it. A gunboat used to be able to reach it untouched over the reef, left so on purpose; now she gets into the bay that way, but not to the anchorage.
 
 **Malta has six** too, four pointed and two straight, all built up a level, with the same guns and hands, but of **timber and earth** (`wall: 'wood'` in its `garrison`; the owner's choice, as every road to the Rock goes by Malta): round shot smashes through them and soon has them down, and they burn. Only the battery is wooden: the fort behind is stone, and the two go well together. True north is at the top of the map, so the harbour opens to the north-east:
@@ -139,7 +139,7 @@ St Elmo's guns at its mouth and none within.
 | 5 Mole Head Battery | 1463,1665 | pointed | the South Mole near its head, beside the southern way in |
 | 6 New Mole Fort | 1511,1727 | pointed | the dockyard's sea wall, where the New Mole had its fort |
 
-All are built up a level. Another covers 79% or more of the water about each but the Devil's Tongue, furthest out, with 60%. A frigate is under fire for 2.3 turns by the quickest way to the road, and then lies in it under two of them. It had eight at first: the owner took out the two straight ones to the south
+All are built up a level. Another covers 78% or more of the water about each but the Devil's Tongue, furthest out, with 59%. A frigate is under fire for 2.3 turns by the quickest way to the road, and then lies in it under two of them. It had eight at first: the owner took out the two straight ones to the south
 (Jumper's Bastion, Windmill Hill) as doing nothing for its defence, and the one at Rosia, left with no other to cover it, came into the dockyard's wall.
 
 **They're part of the harbour's own walls** (the owner's; Tripoli's are the model). At first each stood on the quay as if set down there. Now the Line Wall runs from the back corner of one to the next, and a mole's parapet into its fort, in the same stone at the same height, with their fronts standing out into the water: `sheer` on the post, and
@@ -175,10 +175,28 @@ A battery set down by itself on a platform looked like a toy left on the shore, 
 for the ground raised under it. The battery works, fights and falls as it does anywhere.
 
 * **It must fill its front.** Four guns in a front 44 units long looked lost; there's room for eight in a row, or six about a point (`line`, `point`), as all Tripoli's are. Nobody can bring any other battery to it: whoever holds the port has its `garrison`, no more and no less.
-* **It joins what's beside it**: the castle's battery is built against the castle in its red stone, the mole's stands at the head of the quay. With low ground about it, it has boulders at its foot.
-* **Whether it stands high must be plain at a glance** (the owner's), as a ship can grapple and board one at ground level and never one that's built up. One built up shows a great face of wall below its parapet, with a pale moulding round it (`RAISED.footing`, `CORDON` in `masonry.js`), and lays a shadow nearly twice as long as anything else's over beach, quay and sea (`RAISED.shade`, `Plinth.shades`). One at ground level shows only its parapet, flush with the
-  quay and paved with the same stones, and a short shadow just past the quay's edge (`RAISED.low`; the owner's: without any it looked flat). Don't give a low one a face or a long shadow, nor a high one less. The Grapple button leaves out those that stand too high (`steepTo`), and a tap on one says why.
-* **One on a mole at ground level is the end of the mole**, not a thing set on it (the owner's): shape the quay's own ring to the battery's front, `sheer` with no `high`, and let its `wings` run on along the quay's edge, in the same stone. The rules know the quay it holds isn't in the way of its own guns (`Island.top`), and that nobody walks through a wing (`footing`).
+* **It's built into whatever it's part of** (the owner's): a mole, a town, its walls or another fort. It must look as if the same masons raised both, never like a battery set down on something that was there before. That holds for one at ground level and one that's built up alike:
+
+  | Part of | How it's built in |
+  | --- | --- |
+  | A mole or quay | It *is* the end or the corner of it: shape the quay's own ring to the battery's front, in the same stone and paving, `sheer`, with no strip of quay left outside its walls (only the low kerb across its back marks it off from the rest). At ground level its `wings` carry its parapet on along the quay's edge |
+  | Town walls | A bastion of them: the `seawalls` or town walls run right into its sides, in the same stone, with no gap or overlap where they meet |
+  | A town | It closes the end of a street or a quay, its yard paved as they are and its gate opening on to them, not on to the back of a house |
+  | A castle or older fort | An outwork of it: built against its walls and in its stone (`of`), as Tripoli's castle battery is in red |
+  | Nothing: open shore | The front of a fort of its own, with boulders at its foot where the ground about it is low |
+
+  Settle this as the battery is placed, for its post, the quay's ring and the walls have to be drawn together. Toulon's two at the basins were first set on top of moles already drawn, and the owner sent them back.
+* **How high it stands must be plain at a glance** (the owner's), whether the height comes from the battery's own walls or it has none, as a ship can grapple and board one at ground level and never one that's built up. Where a bluff does the raising, the cliff shows it; where the battery is what's raised, the battery must:
+
+  | | Built up (`high` in its post) | At ground level |
+  | --- | --- | --- |
+  | Its walls | A great face of wall below the parapet, with a pale moulding round it (`RAISED.footing`, `CORDON` in `masonry.js`) | Only its parapet, flush with the quay or ground |
+  | Its shadow | Nearly twice as long as anything else's, over beach, quay and sea (`RAISED.shade`) | Short, but always there, just past the quay's edge (`RAISED.low`): with none it looked flat |
+  | Its gate | A ramp down | On the level |
+  | Irons and boarders | Can't reach it: men must land and storm it | Can, from a ship alongside |
+
+  Both shadows are `Plinth.shades`. Never give a low one a face or a long shadow, nor a high one less, and look at the two in one picture, close to and from far out, to see they can't be taken for each other. The Grapple button leaves out those that stand too high (`steepTo`), and a tap on one says why.
+* **The rules know one at ground level is part of its quay**: the quay it holds isn't in the way of its own guns (`Island.top`), and nobody walks through a wing (`footing`).
 * **It has a way out on foot** (the owner's): a gate, a ramp down if it's built up, and a path (`way`), clear of the blast (48 units), over dry ground and through nobody's wall. Its people run down it when it's ordered blown up. `town-check` proves each one. Their train burns longer than any other battery's (`FORT.train`), as they've further to run. At Tripoli all 24 get clear of four of the six, about 22 of the castle's and 20 of the Lantern Battery's, whose way doubles back along the mole.
 * See them with `node lab/snap.cjs "town.html?at=354,468,2;334,562,2" <file.png> 1980` (points of the plate, and how many pixels of the screen to one of art; `&guns=4` for another number of guns).
 
@@ -415,7 +433,8 @@ says nothing of the port (the owner's point). What the *place* decides is all in
 | P4 | Batteries stand out from the houses at every step of the glass, and no roof hides one |
 | P5 | Ships at the quay, their colours and their shadows show clearly against it, by day and by night |
 | P6 | People keep to the lanes, none on a roof, in a wall or in the sea, and the streets look neither empty nor crowded |
-| P7 | Every battery looks built into the place, at any number of guns it may have there |
+| P7 | Every battery looks built into the mole, wall, town or fort it's part of, with one stone and no seam, at any number of guns it may have there |
+| P7a | Which batteries are built up and which are at ground level can be told at a glance, by their walls and shadows, close to and from far out, by day and by night |
 | P8 | The waterfront is all of a piece, from one end of the harbour to the other |
 | P9 | Every gate, every corner of the walls, every flight of steps and every fort has been looked at close up, one by one, on a sheet of them all: both of the faults the owner found in Malta's walls were at gates |
 
@@ -435,6 +454,7 @@ The owner's, and not to be reopened without a reason:
 * **Little is drawn far from the town.** The rocks in the bay to the east were mostly taken out. (It's only for the look of it: they took no time to speak of.)
 * **Levels and reaches**: low 125 units, elevated 160, high 200. A cliff's guns are blind within 30 units of it; an elevated battery's aren't. High ground is a bluff that slopes away behind.
 * **Houses and walls stop shot from low guns only**, and nobody fights in a town.
+* **A battery that's part of a mole, a town, its walls or a fort is built into it**, not set down on it; and **one raised by its own walls looks it, as one at ground level looks low** (section 5).
 * **Batteries are fronts of forts, and the fort is only for the look of it.** All six of Tripoli's are pointed, with six guns, three to a side. Each has a path its people can flee by.
 * **Whoever holds a port always has its batteries, as planned**, in a custom battle too, and chooses only ships besides, or none.
 * **The campaign's battles at Tripoli, Malta and Toulon are fought in their harbours** (`map` on the place, and its `garrisonOf` among its `enemy`), but the Armament is met at sea off a port (`battleAt`), except at Gibraltar, where the player holds the harbour and all its batteries and it comes in against him.
