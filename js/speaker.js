@@ -50,6 +50,9 @@ export class Speaker {
 
   get speaking() { return !!this.box; }
 
+  /** How far down the screen the box comes, in CSS pixels: 0 with nobody speaking. */
+  get reach() { return this.box?.getBoundingClientRect().bottom ?? 0; }
+
   /** Say `lines`, one after another, each `{ who, says }`, in place of anything now being said; `then`, once the last is closed. */
   say(lines, then = null) {
     this.hush();

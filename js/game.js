@@ -619,6 +619,7 @@ export class Game {
     this.bout = { place, terms, before: JSON.stringify(this.campaign), ended: null };
     this.start('one');
     this.speaker.say(tale?.lines);
+    if (this.speaker.speaking) this.#refit();
   }
 
   /**
@@ -3141,7 +3142,7 @@ export class Game {
     // phone, below it; on a wide screen it floats in the middle, over the sea.
     const panel = this.deck.isOpen && small ? this.deck.panel.getBoundingClientRect() : null;
     const pads = {
-      padTop: panel ? panel.bottom + 10 : small ? 130 : 90,
+      padTop: panel ? panel.bottom + 10 : small ? Math.max(130, this.speaker.reach + 40) : 90, // (clear of whoever's speaking, too, with room for her knob)
       padBottom: 240,
       padSide: 10,
     };

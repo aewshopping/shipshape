@@ -69,7 +69,7 @@ const ON = 'Now for Toulon, and Nelson.';
 
 /** What came of the last turn, in a line or two; before the first, how the story stands. */
 function newsOf({ news, beaten, left }) {
-  if (!news) return `The Armament is repairing at the Nile. In ${PAUSE} turns it sails for Gibraltar, nobody knows by what road. You have a rowing boat and Thomas Softy. Be there first.`;
+  if (!news) return `The Armament is repairing at the Nile. In ${PAUSE} turns it sails for Gibraltar, nobody knows by what road. Be there first.`;
   const { outcome, met, lost, taken = [], freed } = news;
   if (outcome === 'again') return 'Beaten off. Your fleet is as it was: muster it, and try again.';
   if (outcome === 'off' && met) return 'You got clear of the Armament, with all your ships.';
