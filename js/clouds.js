@@ -11,7 +11,7 @@ import { RAMPS as R, SHADE as TINT, word, onRelight, lightNow } from './palette.
 import { SUN, canvasOf, hash } from './pixels.js';
 
 // How high the glass must be before any cloud shows: the clouds come in as the screen's height spans from
-// `SHOW_FROM` world units to `SHOW_FULL` (the farthest the glass draws back is 960), and at their thickest
+// `SHOW_FROM` world units to `SHOW_FULL` (the farthest the glass draws back of itself is 960), and at their thickest
 // are drawn `THICKNESS` opaque, so a ship beneath one can still be made out.
 const SHOW_FROM = 450;
 const SHOW_FULL = 700;
