@@ -1,7 +1,6 @@
 /* The campaign's page: the chart between its head and what's known of the place picked out, slid about and zoomed as the battle is. */
 .voyage .muster-head { align-items: center; }
-.voyage .muster-head .anew { min-height: 44px; width: 140px; padding: 0; border: 0; font-size: 16px; font-weight: 700; color: var(--ink-dim); opacity: 1; text-align: right; }
-.voyage .muster-head .anew:disabled { visibility: hidden; }
+.voyage .muster-head .anew { min-height: 44px; width: 112px; padding: 0; font-size: 16px; font-weight: 700; opacity: 1; }
 .voyage .muster-head .anew.confirm { color: var(--gold); }
 
 .voyage-map {

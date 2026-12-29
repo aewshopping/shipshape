@@ -71,7 +71,7 @@ const land = (word) => ({ clime: CLIMES.findIndex((c) => c.word === word) });
 /**
  * The places, from east to west and so from the easiest to the hardest: where each lies (`at`, a tile of sea), its `name`, the French there the first time he comes (`enemy`: none at the Rock but the
  * Armament, when it comes; and at the Nile only once that's gone) and the `neutral` ships to be had, and what else is settled about a
- * battle there: `night`, `wind`, or choices of its map (`make`) the tiles can't say. What brings those ships there is told by `story.js`, and what's here must bear it out.
+ * battle there: `night`, or choices of its map (`make`) the tiles can't say. What brings those ships there is told by `story.js`, and what's here must bear it out.
  * How it stands with a ship: `held`, how many of Nelson's men are prisoners in her hold (else a share of her crew, `HELD`); `hurt`, guns and masts she's without (`Shipboard.hurts`);
  * and `moored`, that she lies at anchor and won't leave it, whatever comes. A place's own `held` are prisoners ashore, freed by winning it. There's always
  * something to be had at each of them: ships, sailors, or both (`lab/campaign-check.mjs`).
@@ -97,11 +97,11 @@ export const PLACES = {
   naples: { name: 'Bay of Naples', at: [36, 11], enemy: ships(['brig', 'Fortune'], ['brig', 'Sardine'], ['fluyt', 'Marie-Galante', { crew: 34 }, { held: 10 }]), neutral: ships(['fluyt', 'Goudvink']) },
   bon: { name: 'Cape Bon', at: [32, 18], enemy: ships(['galley', 'Sirène', {}, { held: 30 }], ['brig', 'Bécasse', { crew: 26 }], ['gunboat', 'Fauvette']), neutral: ships(['whaler', 'Walvis']), make: { coast: SIDES_OF_MAP.west, shore: 3 } },
   genoa: { name: 'Ligurian Sea', at: [30, 4], enemy: ships(['bomb', 'Foudre'], ['brig', 'Ligurie'], ['sloop', 'Étincelle']), neutral: ships(['fluyt', 'Zilveren Maan']) },
-  barcelona: { name: 'Catalonia', at: [20, 9], enemy: ships(['frigate', 'Vestale'], ['brig', 'Lodi'], ['sloop', 'Libellule'], ['fluyt', 'Providence', { crew: 16 }, { held: 50 }]), neutral: ships(['fluyt', 'Gouden Leeuw']), wind: true, make: { shore: 3, bays: 3 } },
+  barcelona: { name: 'Catalonia', at: [20, 9], enemy: ships(['frigate', 'Vestale'], ['brig', 'Lodi'], ['sloop', 'Libellule'], ['fluyt', 'Providence', { crew: 16 }, { held: 50 }]), neutral: ships(['fluyt', 'Gouden Leeuw']), make: { shore: 3, bays: 3 } },
   balearics: { name: 'Mallorca', at: [21, 13], enemy: ships(['frigate', 'Sensible'], ['brig', 'Corneille'], ['sloop', 'Pie'], ['gunboat', 'Bourdon']), neutral: ships(['trawler', 'Zeemeeuw']), night: true, make: { shore: 3 } },
-  barbary: { name: 'Barbary Shore', at: [22, 16], enemy: ships(['frigate', 'Alceste'], ['brig', 'Grive'], ['galley', 'Hydre', {}, { held: 36 }]), neutral: ships(['fluyt', 'Zwarte Ruiter']), wind: true },
+  barbary: { name: 'Barbary Shore', at: [22, 16], enemy: ships(['frigate', 'Alceste'], ['brig', 'Grive'], ['galley', 'Hydre', {}, { held: 36 }]), neutral: ships(['fluyt', 'Zwarte Ruiter']) },
   gibraltar: { name: 'Gibraltar', at: [10, 18], port: true, map: 'gibraltar', holds: 'player', lies: 'The harbour, under the Rock' },
-  lisbon: { name: 'Atlantic', at: [3, 13], enemy: ships(['line', 'Swiftsure', { crew: 34 }, { held: 60, hurt: { guns: [7, 8, 9, 10], masts: [0, 2] } }], ['frigate', 'Minerve'], ['frigate', 'Carrère'], ['brig', 'Cigale']), neutral: ships(['whaler', 'Potvis']), wind: true },
+  lisbon: { name: 'Atlantic', at: [3, 13], enemy: ships(['line', 'Swiftsure', { crew: 34 }, { held: 60, hurt: { guns: [7, 8, 9, 10], masts: [0, 2] } }], ['frigate', 'Minerve'], ['frigate', 'Carrère'], ['brig', 'Cigale']), neutral: ships(['whaler', 'Potvis']) },
   toulon: { name: 'Toulon', at: [25, 6], port: true, map: 'toulon', lies: 'The arsenal, behind its two roads', enemy: ships(['line', 'Tonnant'], ['frigate', 'Junon'], ['bomb', 'Volcan']) },
 };
 /** A place as it's spoken of: "Malta", "the Gulf of Sirte". */
@@ -212,7 +212,7 @@ function patrolAt(place, { seed, turn, men, fleet }) {
     taken.add(name);
     return name;
   };
-  return { enemy: ships(...french.map(([hull, changes]) => [hull, named(FRENCH), changes])), neutral: ships(...dutch.map((hull) => [hull, named(DUTCH)])), night: roll() < 0.25, wind: roll() < 0.25 };
+  return { enemy: ships(...french.map(([hull, changes]) => [hull, named(FRENCH), changes])), neutral: ships(...dutch.map((hull) => [hull, named(DUTCH)])), night: roll() < 0.25 };
 }
 
 /** How far short of a bend a way begins to turn, in tiles. */
@@ -355,7 +355,7 @@ export const FOE = 'Amiral Bouillabaisse';
  */
 export function battleAt(place, campaign, met = campaign.meets(place)) {
   const been = campaign.quiet(place), patrol = !met && been && place !== ROCK, first = PLACES[place];
-  const { enemy = [], neutral = [], night = false, wind = false } = patrol ? patrolAt(place, campaign) : met ? { ...first, enemy: campaign.armament, neutral: [] } : first;
+  const { enemy = [], neutral = [], night = false } = patrol ? patrolAt(place, campaign) : met ? { ...first, enemy: campaign.armament, neutral: [] } : first;
   const holds = first.holds ?? (patrol && campaign.won.includes(place) ? 'player' : 'enemy');
   const map = ((!met || first.holds === 'player') && first.map) || MAP, forts = MAPS[map].port && enemy.length ? garrisonOf(map, first.hands) : [];
   // (A ship he took there is his, and can't be there when he comes again. What else is left of a place's guns and ships from the last time is still to be settled: for now it's all there.)
@@ -367,7 +367,7 @@ export function battleAt(place, campaign, met = campaign.meets(place)) {
       enemy: [...left(enemy), ...(holds === 'enemy' ? forts : [])], neutral: left(neutral),
     },
     men: campaign.companies.aboard,
-    weather: night ? 'night' : 'day', wind, terrain: map, holds, hands: first.hands, ally: !!first.ally, met, patrol, comes: MAPS[map].port ? null : sideFor(place, campaign, met, make.coast),
+    weather: night ? 'night' : 'day', wind: true, terrain: map, holds, hands: first.hands, ally: !!first.ally, met, patrol, comes: MAPS[map].port ? null : sideFor(place, campaign, met, make.coast),
     maps: { [map]: make },
     chart: { code: 1 + Math.floor(streamOf(campaign.seed, `${place}:${campaign.turn}`)() * 99999), kept: true },
   };

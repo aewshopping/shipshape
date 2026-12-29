@@ -125,7 +125,7 @@ all at once, and again to go on. The Armament isn't hunting you, but if it's at 
 from the ships you take on the way, be there first and hold it, and then sail for Toulon to free Nelson.
 
 Drag the map to look about, and pinch or turn the wheel to zoom; tap one of the gold places you can sail to, and what waits there is told under the map: the French and
-any prisoners they hold, the neutrals, the land about, and whether it's by night or in a wind. **Set Sail** takes you there to fight.
+any prisoners they hold, the neutrals, the land about, and whether it's by night. There's always a wind, as an arrow under the enemy's card shows. **Set Sail** takes you there to fight.
 
 * **Turns.** To sail to the next place and fight there takes a turn, win or lose. The Armament lies at the Nile for four turns, repairing, and then goes a place
   a turn, as you do. You can see where the Armament lies, but not which way it will go: that differs from one campaign to the next. The page warns you of any
@@ -154,7 +154,7 @@ any prisoners they hold, the neutrals, the land about, and whether it's by night
   stronger than nearly any fleet you'll have by then.
 * The land about a battle is what the map shows there, on the same sides, but no two battles have quite the same coast, except at the ports. You come in by the side you sailed from. At Tripoli it's the harbour itself, with six batteries of six heavy guns: two on the mole, one under the
   castle, one on the beach and two on the English Fort's height. At Malta too, with two batteries on each point of its mouth and two on the anchorage, but these are wooden: round shot breaks them down, and they burn. All must be taken, blown up or silenced to win there. A deep ship can't come in without passing under their guns; men in boats can storm any of them.
-* The game remembers how far you've come. **Start again** (tap it twice) begins a new campaign.
+* The game remembers how far you've come. **Restart**, on the campaign's page or where you choose your battle, begins a new one (tap it twice).
 
 ### Battle settings
 

@@ -516,7 +516,7 @@ export class Game {
 
     this.speaker = new Speaker(document.getElementById('app')); // whoever tells the story of the campaign
     this.beach = null; // and how it begins, while that's on show (`beach.js`)
-    canvas.addEventListener('pointerdown', () => { if (this.beach) { if (this.beach.landed) this.speaker.press(); else this.beach.hurry(); } });
+    canvas.addEventListener('pointerdown', () => { if (this.beach) { if (this.beach.landed && !this.beach.leaving) this.speaker.press(); else this.beach.hurry(); } });
     this.scene = new TitleScene(document.getElementById('title-scene')); // the start screen's picture
     window.addEventListener('resize', () => this.resize());
     this.resize();
@@ -535,7 +535,7 @@ export class Game {
   /** The choice between the campaign and a battle of the player's own making. */
   #modes() {
     this.scene.show(false);
-    showModes(this.ui.overlay, voyageWords(this.campaign), (key) => (key === 'campaign' ? this.#voyage() : this.#muster()), () => this.#title());
+    showModes(this.ui.overlay, voyageWords(this.campaign), (key) => (key === 'campaign' ? this.#voyage() : this.#muster()), () => this.#title(), this.campaign && (() => this.#naming(() => this.#modes())));
   }
 
   /** The campaign's page: where the fleet lies, and where it may sail to fight. */
@@ -577,21 +577,21 @@ export class Game {
     } });
   }
 
-  /** How it begins: the player on the beach, and the first mate rowing in with the news. */
+  /** How it begins: the player on the beach, the first mate rowing in with the news, and the two of them rowing off once it's told. */
   #onBeach() {
     this.ui.hideOverlay();
     this.#light('day');
     furlSea();
     this.audio.unlock();
     document.body.classList.add('ashore');
-    this.beach = new BeachScene(() => this.speaker.say(BEACH, () => {
+    this.beach = new BeachScene(() => this.speaker.say(BEACH, () => this.beach.leave(() => {
       this.beach = null;
       document.body.classList.remove('ashore');
       keepOnly(null);
       this.campaign.told.push('beach');
       this.#keepCampaign();
       this.#voyage();
-    }));
+    })));
   }
 
   /** Have something of the story told (`story.js`), if there is anything, and remember that it has been. */

@@ -11,9 +11,9 @@ const MODES = [
 
 /**
  * Show the page in `root` (the overlay). `voyage`: the words under Campaign.
- * `onChoose(key)` when one is chosen, `onBack()` for the start screen.
+ * `onChoose(key)` when one is chosen, `onBack()` for the start screen, and `onAnew()`, if there's a campaign begun, to give it up for a new one (at a second tap).
  */
-export function showModes(root, voyage, onChoose, onBack) {
+export function showModes(root, voyage, onChoose, onBack, onAnew = null) {
   root.innerHTML = `
     <div class="muster modes">
       <header class="muster-head"><h2>Choose your battle</h2></header>
@@ -22,6 +22,7 @@ export function showModes(root, voyage, onChoose, onBack) {
         <button class="key mode${key === 'campaign' ? ' main' : ''}" type="button" data-mode="${key}"${key === 'challenge' ? ' disabled' : ''}>
           <span class="mode-name">${name}</span><span class="mode-what">${key === 'campaign' ? voyage : words}</span>
         </button>`).join('')}
+        ${onAnew ? '<button class="key anew" type="button">Restart campaign</button>' : ''}
       </main>
       <footer class="muster-foot"><button class="key back" type="button">Back</button></footer>
     </div>`;
@@ -36,4 +37,13 @@ export function showModes(root, voyage, onChoose, onBack) {
     if (b) leave(() => onChoose(b.dataset.mode));
   });
   root.querySelector('.back').addEventListener('click', () => leave(onBack), { once: true });
+  const anew = root.querySelector('.anew');
+  let sure = null;
+  anew?.addEventListener('click', () => {
+    clearTimeout(sure);
+    if (anew.classList.toggle('confirm')) {
+      anew.textContent = 'Tap again to restart';
+      sure = setTimeout(() => { anew.classList.remove('confirm'); anew.textContent = 'Restart campaign'; }, 3000);
+    } else leave(onAnew);
+  });
 }

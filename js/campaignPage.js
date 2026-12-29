@@ -89,7 +89,7 @@ function newsOf({ news, beaten, left }) {
 export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepair, onWait, onAnew, onBack }) {
   root.innerHTML = `
     <div class="muster voyage">
-      <header class="muster-head"><h2>Campaign</h2><button class="key anew" type="button">Start again</button></header>
+      <header class="muster-head"><h2>Campaign</h2><button class="key anew" type="button">Restart</button></header>
       <main class="voyage-map" aria-label="The Mediterranean" tabindex="-1"><div class="voyage-sea" style="--w:${WIDTH}; --h:${HEIGHT}">
         ${Object.keys(PLACES).map((k) => `<button class="place" type="button" data-place="${k}" style="--x:${spotOf(k)[0]}; --y:${spotOf(k)[1]}"><span></span></button>`).join('')}
       </div></main>
@@ -198,7 +198,7 @@ export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepai
       if (comes) mark('enemy', comes === 'may' ? 'The Armament may be here next turn.' : campaign.foeAt === campaign.at ? 'The Armament is here. Stay, and it will fight you again.' : 'The Armament will be here next turn.');
     } else {
       const comes = facing ? 'sure' : campaign.forecast(chosen), met = comes === 'sure';
-      const terms = battleAt(chosen, campaign, met), { weather, wind, maps, terrain, patrol, ships: { player, enemy, neutral } } = terms, held = prisonersAt(chosen, campaign, terms);
+      const terms = battleAt(chosen, campaign, met), { weather, maps, terrain, patrol, ships: { player, enemy, neutral } } = terms, held = prisonersAt(chosen, campaign, terms);
       const forts = player.filter((d) => HULLS[d.hull].fort), theirs = enemy.filter((d) => HULLS[d.hull].fort).length;
       if (enemy.length) mark('enemy', `${met ? `The Armament${facing ? ' is here' : ''}` : patrol && !theirs ? 'French patrol' : 'French'}: ${[theirs ? plural(theirs, 'battery', 'batteries') : '', squadronWords(enemy.filter((d) => !HULLS[d.hull].fort)), held ? plural(held, 'prisoner') : ''].filter(Boolean).join(', ')}`);
       if (neutral.length) mark('neutral', `Neutral: ${squadronWords(neutral)}`);
@@ -206,7 +206,7 @@ export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepai
       if (comes === 'may') mark('enemy', 'The Armament may be here before you.'); // (more to him than the land, and there isn't room for both)
       else if (!enemy.length) lines.push(campaign.beaten ? 'Safe in your hands.' : 'Its batteries are yours to command. Be there when the Armament comes.');
       else if (chosen === LAST) { if (campaign.beaten) lines.push('Nelson is held here.'); }
-      else if (chosen !== ROCK) lines.push([MAPS[terrain].port ? PLACES[chosen].lies : landWords(maps[terrain]), weather === 'night' ? 'by night' : '', wind ? 'windy' : ''].filter(Boolean).join(', '));
+      else if (chosen !== ROCK) lines.push([MAPS[terrain].port ? PLACES[chosen].lies : landWords(maps[terrain]), weather === 'night' ? 'by night' : ''].filter(Boolean).join(', '));
     }
     about.replaceChildren(...lines.flatMap((l, i) => (i ? [document.createElement('br'), l] : [l])));
     sail.textContent = done ? 'Restart' : sailing ? (sailing.way ? 'Sailing' : 'Waiting') : facing ? 'To Battle' : waiting && !chosen ? 'Wait' : 'Set Sail';
@@ -296,15 +296,14 @@ export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepai
   });
   // A campaign isn't thrown away by a stray tap: the first only asks.
   let sure = null;
-  const calm = () => { clearTimeout(sure); sure = null; anew.textContent = 'Start again'; anew.classList.remove('confirm'); };
+  const calm = () => { clearTimeout(sure); sure = null; anew.textContent = 'Restart'; anew.classList.remove('confirm'); };
   anew.addEventListener('click', () => {
     if (sailing) return;
     if (sure) { calm(); leave(onAnew); return; }
-    anew.textContent = 'Tap to confirm';
+    anew.textContent = 'Tap again';
     anew.classList.add('confirm');
     sure = setTimeout(calm, 3000);
   });
-  anew.disabled = !campaign.news;
   fleet.addEventListener('click', () => { if (!sailing) leave(onFleet); });
   $('.back').addEventListener('click', () => { if (!sailing) leave(onBack); });
 
