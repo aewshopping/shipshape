@@ -40,6 +40,7 @@ export class Ship {
     this.struck = false;   // surrendered: too few crew left to fight her, or taken by boarders
     this.captured = false; // taken by boarders: her people are prisoners
     this.escaped = false;  // got clear away off the edge of the map: out of the battle
+    this.awaited = false;  // not come yet (`await`)
     this.exploded = false; // blown up: nothing left of her
     this.scuttled = false; // going down, or put on the bottom, by her own captain's order
     this.capturedBy = null;
@@ -109,7 +110,7 @@ export class Ship {
     // Her admiral's standing order leaving her to her captain's discretion (he sails and fights her himself): the
     // computer plans her each turn, as it does the enemy's, once her admiral has given his own orders.
     this.robot = false;
-    this.ally = false;   // a battery of an ally's, on her side but under its own officers: never her admiral's to command, nor any part of his strength
+    this.ally = false;   // an ally's, a battery or a ship, on her side but under its own officers: never her admiral's to command, nor any part of his strength
     this.wind = null; // where the battle's wind blows from (radians), or null in a calm: it slows her into it
     this.inLine = false; // in a fleet: keeping her station in the line, rather than lining up
     this.pressing = false; // lining up in a fleet: crowding on sail to take her station (FLEET.press)
@@ -717,6 +718,26 @@ export class Ship {
     this.alive = false;
     this.escaped = true;
     this.lash = this.group = null;
+  }
+
+  /** She's still below the horizon, no more in the battle than if she'd escaped from it, till she comes up (`comeUp`). */
+  await() {
+    this.escape();
+    this.awaited = true;
+  }
+
+  /** ...and here she is, where she's been laid, making so much (`way`) of her best speed. */
+  comeUp(way) {
+    this.escaped = this.awaited = false;
+    this.alive = true;
+    this.speed = this.ownSpeed = way * this.topSpeedAt(this.heading);
+  }
+
+  /** Those who work her throw out those who had charge of her, and she's `team`'s from now on, guns and all. */
+  goOver(team) {
+    for (const c of this.board.crew) c.team = team;
+    this.commission(team);
+    this.pressed = 0;
   }
 
   /** She strikes her colours: too few hands left to fight her, or by her captain's order. */

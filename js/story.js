@@ -5,7 +5,7 @@
 // The player only ever listens (the owner's choice, so nobody need pretend to be somebody else): never give him words, or say what he
 // feels, does or looks like, or he or she. He's "Admiral" to all of them.
 
-import { LAST, PAUSE, ROCK } from './campaign.js';
+import { LAST, PAUSE, ROCK, START } from './campaign.js';
 
 /** Lines all said by one of them. */
 const said = (who, ...lines) => lines.map((says) => ({ who, says }));
@@ -14,41 +14,47 @@ const softy = (...lines) => said('softy', ...lines);
 /** On the beach, at the very beginning. */
 export const BEACH = softy(
   'Admiral! There you are. It’s Thomas Softy, your old first mate. No, please, don’t get up.',
-  'I’m sorry to spoil your retirement. I’ve been four days rowing here, and it isn’t with good news.',
+  'I’m sorry to spoil your retirement, and with bad news too.',
   'Nelson caught the French at the Nile, and lost. He’s a prisoner, and so are most of his men, shut up in the holds of French ships.',
   'Now their Armament makes for Gibraltar. Once they have the Rock, there’s nothing left between them and England.',
   'The Admiralty has nobody else to ask, Admiral. So it’s asking you.',
-  'As for a fleet, there’s my boat. But there are ships all the way from here to Gibraltar, for anybody with the nerve to take them.',
-  'I’ll hold her steady. Mind the wet bit.',
+  'A few of us got away in the Kestrel. She’s only a sloop, but there’s nothing her size to touch her. She’s lying round the point.',
+  'There’s one other thing. We were followed.',
+  'I’ll hold the boat steady. Mind the wet bit.',
 );
 
 /** What's told at each place the first time he comes to it to fight. */
 const PLACES_TOLD = {
+  [START]: softy(
+    'That’s her, Admiral. The Colibri. She’s been behind us since the Nile, and I’ve had enough of looking at her.',
+    'She’s a gun short of us on each side, near enough, and her people can’t agree which end is the front.',
+    'Drag the gold ring to lay our course, then Set Sail. Get her square on our side, and the guns will see to themselves.',
+  ),
   lycia: softy(
-    'Two Dutchmen, a trawler and a whaler. And two Frenchmen in a rowing boat, helping themselves to the catch.',
-    'The Dutch take no side, and they give up to the first man aboard. Take either and we’ll have a proper deck under us.',
-    'Row up close, tap the trumpet and order Grapple. When the ropes hold, order Board. I’ll be right behind you.',
+    'Two Dutch merchantmen, Admiral, and a French sloop and a gunboat that want whatever’s in them.',
+    'There’s a brig in it for whoever sees them clear, their master says. He cried a bit when he said it.',
+    'They’ll sail themselves, and make for the open sea. All we need do is get in the way.',
   ),
   crete: softy(
-    'Three Dutch traders, two trawlers and a fluyt, and one French picket boat to see they behave.',
-    'They take no side: they’ll sail with the first man aboard. Grapple from the trumpet, and when the ropes hold, Board.',
-    'The French boat has two men in it. So has ours. I make that a fair fight, and I don’t care for those.',
+    'Two brigs under French colours. Only one of them isn’t French, Admiral. That’s the Speedy! They took her at the Nile.',
+    'They’ve still got her own people aboard to work her, with a few soldiers to keep them at it. I wouldn’t like to be the soldiers.',
+    'Let’s not get between the pair of them just yet. And I’d go easy on the Speedy.',
   ),
   nile: softy(
     'The Armament has gone and left the Mutine behind. A brig, short of a mast and most of one broadside, and she can’t leave her anchor.',
-    'Two dozen of Nelson’s men are locked up below. Take her whole if you can, Admiral. If she sinks, they go with her.',
+    'Two dozen of Nelson’s men are locked up below. I’d like them back, Admiral, and I’m not fussy what becomes of the brig.',
     'There’s a gunboat with her that can move. It’ll have views about all this.',
   ),
   cyclades: softy(
-    'That’s a French gunboat, going through a Dutch merchantman’s papers. And her cheese.',
-    'Its guns all point ahead, so keep off its bow. There’s a fluyt and a trawler here for whoever wins the argument.',
+    'A French gunboat and a sloop, going through a Dutch merchantman’s papers. And her cheese.',
+    'The gunboat’s guns all point ahead, so keep off its bow. There’s a fluyt and a trawler here for whoever wins the argument.',
   ),
   porte: [
     ...said('bey',
-      'Welcome to the Sultan’s waters, Admiral. The French think we’ve not decided whose side we are on.',
-      'The Bonne Mère, the fat one, has forty Englishmen aboard. I would not sink her, if I were you.',
-      'My gunners will help. They take no orders from you, but they have been hoping for this all week.'),
-    ...softy('Forty hands, Admiral. I could do with a sit down.'),
+      'Welcome, Admiral. The Sultan has heard about you and your little ship. He laughed for some time.',
+      'He has no love for the French, and no wish to say so out loud. So here is the Yildiz, his best galley. Nobody gave her to you.',
+      'Her people will serve you well. Take her out to sea, off the edge of the chart, and she is yours.'),
+    ...softy('He’s giving us a galley, Admiral. I’ve looked for the catch, and I can’t find it.'),
   ],
   sevastopol: softy(
     'The Sérieuse, a frigate, hiding up here to mend. Two masts out of her, half her crew ashore, and hardly a gun left in her port side.',
@@ -59,8 +65,8 @@ const PLACES_TOLD = {
     'She won’t shift while they’re gone. If we’re quick, they’ll come back to a beach and no ship.',
   ),
   ionian: softy(
-    'The Hasard is seeing a prison ship to Venice: the Espérance, with thirty of Nelson’s men battened down.',
-    'She’ll run while the brig keeps us busy. Shoot at her sails if you must, Admiral, but not at her hull. They’re in it.',
+    'A brig and a sloop, seeing a prison ship to Venice: the Espérance, with thirty of Nelson’s men battened down.',
+    'She’ll run while the others keep us busy. Fire away, Admiral. If she goes down, I’ve ten good swimmers told off to fetch them.',
   ),
   venice: softy(
     'The Bucentaure, a galley. That’s forty of our own men chained to her oars, poor souls.',
@@ -68,7 +74,7 @@ const PLACES_TOLD = {
   ),
   sirte: softy(
     'It’s black as a boot, and there are shoals all about us.',
-    'A sloop and a gunboat are out there, waiting for some Dutchman to run aground. Let’s not do it for him.',
+    'A brig, a sloop and a gunboat are out there, waiting for some Dutchman to run aground. Let’s not do it for him.',
   ),
   tripoli: softy(
     'Tripoli. The Pasha’s taken French money, and six batteries’ worth of French gunners. Only a dozen men to each, though.',
@@ -118,7 +124,7 @@ const TOULON = {
   ),
   late: softy(
     'He’s in there, Admiral. Behind eight batteries and whatever they’ve got that still floats.',
-    'We started this in a rowing boat. I’ve stopped telling people what can’t be done.',
+    'We started this with one sloop. I’ve stopped telling people what can’t be done.',
   ),
 };
 /** A patrol, moved in where he's been: the first time he meets one, and after that a word or two, till there are no more of them. */
@@ -149,24 +155,41 @@ export function briefing(campaign, place, terms) {
   const fresh = (key, lines) => (lines && !campaign.told.includes(key) ? { key, lines } : null);
   if (terms.met) return fresh(...(place === ROCK ? ['rock', ARMAMENT_TOLD.rock] : campaign.told.includes('sea') ? ['again', ARMAMENT_TOLD.again] : ['sea', ARMAMENT_TOLD.sea]));
   if (terms.patrol) return PATROLS_TOLD.map((lines, n) => fresh(`patrol ${n}`, lines)).find(Boolean) ?? null;
+  if (terms.play) return { key: place, lines: PLACES_TOLD[place] }; // (it's a story, and it's all told again if it's to be fought again)
   if (place === LAST) return campaign.beaten ? fresh('nelson', TOULON.late) : fresh(LAST, TOULON.early);
   return fresh(place, PLACES_TOLD[place]);
 }
 
+/** What's said as a battle goes on, by the `key` of the cue it goes with (`play` in `PLACES`): every time it's fought. */
+const CUES_TOLD = {
+  signal: softy('Somebody’s waving a shirt out of the Speedy’s hatch. It’s nowhere near clean enough for a flag of truce. I think it’s a signal.', 'A bit longer, Admiral. They’re up to something.'),
+  rising: softy('There they go! The soldiers are over the side, and the Speedy’s ours again!', 'She’ll take her orders from you now, Admiral. That’s two brigs’ worth of trouble for the other one.'),
+  ambush: [
+    ...softy('Found the catch. Sails to the west, Admiral, two of them, and they’re French!', 'We can run for the open sea with her, or stand and fight. Or get back under the Sultan’s guns, up by the point.'),
+    ...said('bey', 'My gunners take no orders from you, Admiral. But if a Frenchman should sail in front of them, accidents happen.'),
+  ],
+};
+/** ...and what's to be said then. */
+export const cueTold = (key) => CUES_TOLD[key] ?? null;
+
 /** What's to be said over the campaign's chart, the first of them that's due (`when`) and hasn't been. */
 const CHART_TOLD = [
   { key: 'free', when: (c) => c.over, lines: [
-    ...said('nelson', 'So you’re the one. They told me a rowing boat, and I took it for a joke.', 'The Armament beaten, and now Toulon. You’ve left me nothing to do, Admiral, and I never was so glad of it.',
+    ...said('nelson', 'So you’re the one. They told me it was done with one sloop to begin with, and I took it for a joke.', 'The Armament beaten, and now Toulon. You’ve left me nothing to do, Admiral, and I never was so glad of it.',
       'I’d give you my right hand, but I left it in Tenerife. You’ll have to take my word: England is safe.'),
     ...softy('Shall I bring the boat round, Admiral? I expect your beach is where we left it.')] },
   { key: 'lost', when: (c) => c.lost, lines: [
     ...said('bouillabaisse', 'Gibraltar is mine, and England is next. You were very nearly a nuisance.', 'Do go back to your beach. It suited you.'),
     ...softy('We could always start again, Admiral. I’ve still got the boat.')] },
-  { key: 'chart', when: () => true, lines: softy(
+  { key: 'thanks', when: (c) => c.news?.joined?.includes('Halcyon'), lines: softy(
+    'The Dutchmen are clear, and their master’s as good as his word. The Halcyon’s ours, crew and all.', 'He’s stopped crying. Now I’ve started.') },
+  { key: 'galley', when: (c) => c.fleet.some((s) => s.name === 'Yildiz'), lines: softy(
+    'She’s ours, Admiral, and nobody gave her to us. I’ve written that down in case anybody asks.', 'Her guns all point ahead. So does everybody’s breakfast, the way she goes.') },
+  { key: 'chart', when: (c) => !c.opening, lines: softy(
     'This is the chart, Admiral, and that’s us at Cyprus, off in the corner. The gold places are as far as we can get in a turn.',
     `The Armament’s mending at the Nile, and there it stays for ${['no', 'one', 'two', 'three', 'four', 'five'][PAUSE]} turns. Then it’s off to Gibraltar, and nobody knows by what road.`,
-    'We must be there first. But there’s no use being first in a rowing boat, so we’d best pick up a fleet on the way.',
-    'I’d begin with the Lycian Shore or Crete. Small pickings. But then, so are we.') },
+    'We must be there first. But there’s no use being first with a sloop, so we’d best find some friends on the way.',
+    'The Lycian Shore and Crete are nearest, and there’s trouble at both. And I hear the Sultan’s in a giving mood, up at the Porte.') },
   { key: 'gibraltar', when: (c) => c.at === ROCK && !c.beaten, lines: [
     ...said('governor', 'Welcome to Gibraltar, Admiral. I was expecting the French. I can’t tell you what a pleasure it is to be wrong.',
       'The batteries are yours, and my dockyard will see to your ships. When you’re ready, we’ll wait for them together.',
@@ -174,13 +197,13 @@ const CHART_TOLD = [
   { key: 'beaten', when: (c) => c.beaten, lines: [
     ...softy('We’ve beaten them, Admiral. The whole Armament. I had to sit down for a minute.', 'And there’s word of Nelson! They’ve taken him to Toulon and locked him up behind every gun they’ve got left.', 'I’ll tell the others, shall I? They’ll only ask where we’re going.')] },
   { key: 'beaten off', when: (c) => c.news?.outcome === 'lost', lines: softy(
-    'Well. We’re alive, and I’ve known days I couldn’t say that.', 'There’s always a boat to be had on some beach, Admiral. We’ve done it before with less. No, that’s not true. With the same.') },
+    'Well. We’re alive, and I’ve known days I couldn’t say that.', 'There’s always a boat to be had on some beach, Admiral. We’ve done it before with less. No, that’s not true. But we’ll do it.') },
   { key: 'sailed', when: (c) => !c.beaten && c.turn > PAUSE, lines: softy(
     'The Armament’s out, Admiral. It moves when we do, a place a turn, and it isn’t saying which way it’ll go.', 'If it’s going to be somewhere next turn, you’ll be told so, tap by tap. I’d have a look before we sail into it.') },
-  { key: 'fleet', when: (c) => c.fleet.some((s) => s.hull !== 'rowboat'), lines: softy(
-    'We’ve a ship! A real one, with an inside.', 'Tap Fleet to see what we have. You choose who sails to the next fight, and how many hands go in each.') },
+  { key: 'fleet', when: (c) => c.fleet.length > 1, lines: softy(
+    'That’s two of us! I make that a fleet.', 'Tap Fleet to see what we have. You choose who sails to the next fight, and how many hands go in each.') },
   { key: 'freed', when: (c) => c.news?.freed > 0, lines: softy(
-    'Nelson’s men, Admiral, straight out of the hold and asking for work.', 'There are more of them below in every Frenchman afloat. But we only get them if we take the ship, not if we sink her.') },
+    'Nelson’s men, Admiral, straight out of the hold and asking for work.', 'There are more of them below in every Frenchman afloat. Beat her and they’re free. If she sinks, we fish them out, so blaze away.') },
   { key: 'hurt', when: (c) => c.mendable, lines: softy(
     'We’ve lost guns or masts, and they won’t grow back. Repair will see to every ship we have, but it costs us a turn.') },
 ];
@@ -188,4 +211,4 @@ const CHART_TOLD = [
 export const newsTold = (campaign) => CHART_TOLD.find(({ key, when }) => !campaign.told.includes(key) && when(campaign)) ?? null;
 
 /** Everything there is to be said, for `lab/campaign-check.mjs`: each lot of lines by its key. */
-export const ALL_TOLD = { beach: BEACH, ...PLACES_TOLD, ...TOULON, ...ARMAMENT_TOLD, ...Object.fromEntries(PATROLS_TOLD.map((l, n) => [`patrol ${n}`, l])), ...Object.fromEntries(CHART_TOLD.map(({ key, lines }) => [`chart: ${key}`, lines])) };
+export const ALL_TOLD = { beach: BEACH, ...PLACES_TOLD, ...CUES_TOLD, ...TOULON, ...ARMAMENT_TOLD, ...Object.fromEntries(PATROLS_TOLD.map((l, n) => [`patrol ${n}`, l])), ...Object.fromEntries(CHART_TOLD.map(({ key, lines }) => [`chart: ${key}`, lines])) };

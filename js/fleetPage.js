@@ -2,8 +2,8 @@
 // and how many hands go in her. The rules of it (who she must have, who's left) are the campaign's (`Campaign`, campaign.js), and it's
 // changed as he taps. Whoever stays behind, ship or sailor, is safe there, and with him again after it.
 
-import { HULLS } from './config.js';
-import { called, fullHands, leastHands, mostHands } from './campaign.js';
+import { HULLS, SQUADRON_MAX } from './config.js';
+import { called, fullHands, leastHands, mostAt, mostHands } from './campaign.js';
 import { paintShipOn } from './report.js';
 import { Ship } from './ship.js';
 import { deriveStats, designOf, fit, shipOptions } from './shipyard.js';
@@ -20,6 +20,8 @@ const gunsOf = (ship) => (ship.guns ?? 0) + deriveStats(ship).plan.bowGuns.lengt
  * `onChange()` whenever he's changed something, `onFight()` as he goes to battle, `onBack()` for the chart (but not once he's sailed: he's seen what the Armament did meanwhile).
  */
 export function showFleet(root, campaign, place, { onChange, onFight, onBack }) {
+  const most = place ? mostAt(place, campaign) : SQUADRON_MAX;
+  if (campaign.sailing.length > most) { campaign.muster(most); onChange(); } // (there's room for no more, so his best)
   root.innerHTML = `
     <div class="muster fleet-page">
       <header class="muster-head"><h2></h2></header>
@@ -52,13 +54,13 @@ export function showFleet(root, campaign, place, { onChange, onFight, onBack }) 
   /** Set down how it stands: nothing moves, only what it says. */
   const tell = () => {
     const { sailing, ashore, men, fleet } = campaign;
-    $('.fleet-tally p').textContent = `${plural(men.length, 'sailor')}, ${ashore ? `${ashore} staying ashore` : 'all aboard'}. ${sailing.length} of ${plural(fleet.length, 'ship')} to sail.`;
+    $('.fleet-tally p').textContent = `${plural(men.length, 'sailor')}, ${ashore ? `${ashore} staying ashore` : 'all aboard'}. ${sailing.length} of ${plural(fleet.length, 'ship')} to sail${most < fleet.length ? `, ${most} at most` : ''}.`;
     for (const [k, ship] of campaign.fleet.entries()) {
       const row = rows[k], short = campaign.short(ship), [less, more] = row.querySelectorAll('.step'), [stay, sail] = row.querySelectorAll('.choice button');
       stay.setAttribute('aria-checked', String(!ship.hands));
       sail.setAttribute('aria-checked', String(!!ship.hands));
       stay.disabled = !!ship.hands && sailing.length === 1;
-      sail.disabled = !ship.hands && !!short;
+      sail.disabled = !ship.hands && (!!short || sailing.length >= most);
       row.classList.toggle('stays', !ship.hands);
       const hint = row.querySelector('.hint'), { guns = [], masts = [] } = ship.hurt ?? {}, all = gunsOf(ship);
       hint.textContent = !ship.hands && short ? `${plural(short, 'sailor')} short` : ship.hurt ? `${guns.length ? `${all - guns.length} of ` : ''}${plural(all, 'gun')}, crew ${fullHands(ship)}` : `${all ? plural(all, 'gun') : 'No guns'}, full crew ${fullHands(ship)}`;
@@ -91,9 +93,9 @@ export function showFleet(root, campaign, place, { onChange, onFight, onBack }) 
     const b = e.target.closest('button[data-act]');
     if (!b) return;
     const ship = campaign.fleet[b.closest('.berth')?.dataset.k];
-    if (b.dataset.act === 'share') campaign.muster();
+    if (b.dataset.act === 'share') campaign.muster(most);
     else if (b.dataset.act === 'hands') campaign.crew(ship, Number(b.dataset.by) * stepOf(ship));
-    else if ((b.dataset.act === 'sail') !== !!ship.hands) campaign.turnOut(ship);
+    else if ((b.dataset.act === 'sail') !== !!ship.hands) campaign.turnOut(ship, most);
     tell();
     onChange();
   });

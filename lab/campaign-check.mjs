@@ -15,7 +15,7 @@ import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { CLIMES, CORNERS_OF_MAP, SIDES_OF_MAP, spell, writeChart } from '../js/atlas.js';
 import { planEnemyMove, planTransfers } from '../js/ai.js';
-import { ACROSS, ARMAMENT, COMES, Campaign, DOWN, LAST, PLACES, ROCK, START, TILES, WAYS, battleAt, beyond, curveOf, isLand, leastHands, mostHands, roadOf, turnsTo } from '../js/campaign.js';
+import { ACROSS, ARMAMENT, COMES, Campaign, DOWN, LAST, PLACES, ROCK, START, TILES, WAYS, battleAt, beyond, curveOf, isLand, leastHands, mostAt, mostHands, roadOf, turnsTo } from '../js/campaign.js';
 import { layLand } from '../js/chart.js';
 import { Combat } from '../js/combat.js';
 import { DEPLOY, HULLS, SIDES, SIM_STEP, TURN_TIME } from '../js/config.js';
@@ -23,7 +23,8 @@ import { afloat, layField, watersOf } from '../js/fleet.js';
 import { printable } from '../js/pixelFont.js';
 import { Ship } from '../js/ship.js';
 import { shipOptions } from '../js/shipyard.js';
-import { ALL_TOLD, briefing } from '../js/story.js';
+import { Staged, layAt } from '../js/staged.js';
+import { ALL_TOLD, briefing, cueTold } from '../js/story.js';
 
 const TURNS = 60;
 /** Campaigns whose battles are laid, to see that all their ships begin afloat. */
@@ -43,14 +44,14 @@ const whereIs = (key) => (key === 'sea' ? 'malta' : key);
 
 /** The campaign numbered `seed` as it stands on the eve of the battle at `key`, by the shortest road there, every ship repaired (`early`: before the Rock's been held). */
 function eveOf(key, seed, early = false) {
-  const place = whereIs(key), c = new Campaign({ seed });
+  const place = whereIs(key), c = new Campaign({ seed, won: place === START ? [] : [START] });
   for (const k of roadTo(place, seed).slice(1, -1)) {
     if (early && k === ROCK) break;
     if (k === ROCK && place === LAST) c.turn = COMES - 1;
-    const { ships: { enemy, neutral }, men } = battleAt(k, c), sailed = men.flat();
-    if (!enemy.length) { c.arrive(k); continue; }
+    const { ships: { player, enemy, neutral }, men, play } = battleAt(k, c), sailed = [...men, ...player.filter((s) => s.gift).map((s) => Array(s.crew).fill({}))].flat();
+    if (!enemy.length && !play) { c.arrive(k); continue; }
     c.settle(k, { outcome: 'won', lost: [], men: Array.from({ length: Math.ceil((sailed.length + neutral.reduce((n, s) => n + s.crew, 0)) * 0.75) }, (_, i) => ({ captain: !i, admiral: !i })),
-      taken: [...neutral, ...enemy.map((s) => ({ ...s, french: true }))].filter((s) => s.hull !== 'rowboat' && !HULLS[s.hull].fort) }); // (a battery taken stays where it is)
+      reward: play?.reward, taken: [...player.filter((s) => s.gift), ...neutral, ...enemy.map((s) => ({ ...s, french: true }))].filter((s) => s.hull !== 'rowboat' && !HULLS[s.hull].fort) }); // (a battery taken stays where it is)
   }
   if (place === ROCK) c.turn = COMES - 1;
   if (key === 'sea') c.turn = 7; // (it's off Malta a turn later)
@@ -59,35 +60,43 @@ function eveOf(key, seed, early = false) {
 
 /** A battle as the game lays it: its ships in their zones, and the land. */
 function lay(place, seed) {
-  const { ships, terrain: map, maps, holds, hands, comes, chart: { code } } = battleAt(whereIs(place), eveOf(place, seed));
+  const eve = eveOf(place, seed), most = mostAt(whereIs(place), eve);
+  if (eve.sailing.length > most) eve.muster(most);
+  const { ships, terrain: map, maps, holds, hands, comes, play, chart: { code } } = battleAt(whereIs(place), eve);
   const chart = { map, make: maps[map], seed: code, holds, hands, comes };
   let berth = 0;
   const sides = Object.fromEntries(['player', 'enemy', 'neutral'].map((team) => [team, ships[team].map((d, k) => new Ship({
     name: `${team} ${k}`, team, x: 0, y: 0, heading: 0, idBase: 200 * berth++, ...shipOptions(d),
   }))]));
-  const { placing, zones } = layField(sides, chart);
-  const all = [...sides.player, ...sides.enemy, ...sides.neutral];
+  const { placing, zones } = layField(sides, chart), awaited = (play?.cues ?? []).flatMap((c) => c.come ?? []).map((d) => new Ship({ name: d.name, team: 'enemy', x: 0, y: 0, heading: 0, idBase: 200 * berth++, ...shipOptions(d) }));
+  const all = [...sides.player, ...sides.enemy, ...sides.neutral], land = layLand(writeChart(chart), map, watersOf(zones), placing, all);
+  if (play?.at) layAt(sides.player.filter((s) => !s.fort), play.at, land);
+  for (const s of awaited) s.await();
   for (const s of all) {
     const design = s.neutral ? null : ships[s.team][sides[s.team].indexOf(s)];
     if (design?.hurt) s.comeHurt(design.hurt);
     s.moored = !!design?.moored;
+    s.ally = !!design?.ally;
+    if (s.team === 'player') s.riding = false; // (he doesn't wait for them to come to him)
+    s.name = design?.name ?? s.name;
   }
-  return { chart, all, zones, land: layLand(writeChart(chart), map, watersOf(zones), placing, all) };
+  return { chart, all, zones, land, staged: new Staged(play?.cues ?? [], [...all, ...awaited], land), awaited };
 }
 
 /** The battle at `place` fought by the computer on both sides: who won, and in how many turns. */
 function fight(place, seed) {
-  const { all, land } = lay(place, seed), ships = all.filter((s) => !s.neutral); // (the computer's captains leave neutrals alone)
+  const { all, land, staged, awaited } = lay(place, seed), ships = [...all, ...awaited].filter((s) => !s.neutral); // (the computer's captains leave neutrals alone)
   const combat = new Combat();
   combat.land = land;
   const fighting = (s) => s.alive && !s.sinking && !s.escaped && s.side === s.team;
-  const left = (team) => ships.some((s) => s.team === team && fighting(s));
+  const left = (team) => (team === 'enemy' && staged.awaited) || ships.some((s) => s.team === team && !s.ally && fighting(s));
   for (const s of ships) {
     s.speed = s.moored ? 0 : s.stats.maxSpeed * DEPLOY.way[0];
     s.foe = ships.find((o) => o.team !== s.team);
   }
   let turn = 0;
   for (; turn < TURNS && left('player') && left('enemy'); turn++) {
+    staged.next(turn + 1);
     for (const s of ships.filter(fighting)) {
       s.command = planEnemyMove(s, null, { ships, boats: combat.boarding.boats, island: land }) ?? s.command;
       planTransfers(s, ships, combat.boarding);
@@ -100,7 +109,7 @@ function fight(place, seed) {
       combat.takeEvents();
     }
   }
-  return { turn, won: left('player') === left('enemy') ? null : left('player') ? 'player' : 'enemy' };
+  return { turn, won: left('player') === left('enemy') ? null : left('player') ? 'player' : 'enemy', convoy: ships.filter((s) => s.ally && !s.fort).every((s) => s.escaped || s.side === 'player') };
 }
 
 /** A squadron in a few words: "2 brig, sloop". */
@@ -128,7 +137,7 @@ if (flag('only')) {
     const dry = curveOf(w, 40).filter(([x, y]) => isLand(Math.floor(x), Math.floor(y)));
     if (dry.length) amiss.push(`${w.from} to ${w.to} runs ashore at ${[...new Set(dry.map((p) => p.map(Math.floor).join(',')))].join(' and ')}`);
   }
-  const places = Object.keys(PLACES), called = places.filter((k) => k !== START);
+  const places = Object.keys(PLACES), called = places.filter((k) => k !== START), comers = ({ play }) => (play?.cues ?? []).flatMap((c) => c.come ?? []);
   if (turnsTo(START, ROCK) !== ROAD) amiss.push(`the Rock is ${turnsTo(START, ROCK)} turns off, not ${ROAD}`);
   if (Number.isFinite(turnsTo(START, ROCK, (w) => w.from !== 'malta' && w.to !== 'malta'))) amiss.push('there is a road to the Rock that misses Malta');
   // The Armament's roads: always as long, always by Malta, and never the same few.
@@ -171,7 +180,7 @@ if (flag('only')) {
 
   // Every place but the first and the Rock has French there, a ship of them or a neutral to be had, and hands besides; and what's wrong with a ship is a thing she has.
   for (const k of called) {
-    const { enemy = [], neutral = [], held = 0 } = PLACES[k], prizes = [...enemy, ...neutral].filter((s) => s.hull !== 'rowboat');
+    const { neutral = [], held = 0 } = PLACES[k], enemy = [...PLACES[k].enemy ?? [], ...comers(PLACES[k])], prizes = [...enemy, ...neutral].filter((s) => s.hull !== 'rowboat');
     if (k !== ROCK && (!enemy.length || !prizes.length)) amiss.push(`nothing to be won at ${k}`);
     if (k !== ROCK && !neutral.length && !held && !enemy.some((s) => s.held !== 0)) amiss.push(`no hands to be had at ${k}`);
     for (const s of enemy) {
@@ -181,14 +190,19 @@ if (flag('only')) {
   }
   // The story: something to tell at every place, in letters there are, and none of it too long to be said in one go.
   for (const k of called.filter((p) => p !== ROCK)) {
-    const c = Object.assign(new Campaign({ seed: 1, beaten: true }), { log: [beyond(WAYS.find((w) => beyond(w, k)), k)] });
+    const c = Object.assign(new Campaign({ seed: 1, beaten: true, won: [START] }), { log: [beyond(WAYS.find((w) => beyond(w, k)), k)] });
     if (!briefing(c, k, battleAt(k, c, false))) amiss.push(`nothing's told of ${k}`);
   }
   for (const [key, lines] of Object.entries(ALL_TOLD)) for (const { says } of lines) if (!printable(says) || says.length > 135) amiss.push(`it can't be said (${key}, ${says.length}): ${says}`);
+  // Whatever's to happen in a battle has words to go with it, and is of a ship that's there.
+  for (const { enemy = [], play } of Object.values(PLACES)) for (const { key, of, rise = of } of play?.cues ?? []) {
+    if (!cueTold(key)) amiss.push(`nothing's said of the ${key}`);
+    if (rise && !enemy.some((s) => s.name === rise)) amiss.push(`the ${key} is of a ship that isn't there`);
+  }
   // The patrols: always there, always with something to be had, never too much for the few he has.
   const gangs = new Map();
   for (let seed = 1; seed <= 200; seed++) for (const [men, tiers] of [[2, 'first'], [40, 'middling'], [300, 'last']]) for (const k of called.filter((p) => p !== ROCK)) {
-    const c = new Campaign({ seed, log: [START, ...called, beyond(WAYS.find((w) => beyond(w, k)), k)], turn: seed % 9, beaten: true, men: Array.from({ length: men }, (_, i) => ({ captain: !i, admiral: !i })) });
+    const c = new Campaign({ seed, won: [START], log: [START, ...called, beyond(WAYS.find((w) => beyond(w, k)), k)], turn: seed % 9, beaten: true, men: Array.from({ length: men }, (_, i) => ({ captain: !i, admiral: !i })) });
     if (k === LAST) continue;
     const { ships, patrol } = battleAt(k, c), fr = ships.enemy.filter((s) => !HULLS[s.hull].fort), all = [...ships.enemy, ...ships.neutral].map((s) => s.name);
     if (!patrol || !fr.length || !(ships.neutral.length || fr.some((s) => s.hull !== 'rowboat')) || new Set(all).size !== all.length) amiss.push(`an ill patrol at ${k} in campaign ${seed}`);
@@ -200,14 +214,14 @@ if (flag('only')) {
   // Which way he comes from is which way he sailed: the same place, by each of its ways.
   const doors = [];
   for (const k of called.filter((p) => !PLACES[p].map)) for (const w of WAYS.filter((v) => beyond(v, k))) {
-    const from = beyond(w, k), { comes, maps } = battleAt(k, Object.assign(new Campaign({ seed: 1, beaten: true }), { log: [from] }));
+    const from = beyond(w, k), { comes, maps } = battleAt(k, Object.assign(new Campaign({ seed: 1, beaten: true, won: [START] }), { log: [from] }));
     if (maps.islands.coast & SIDES_OF_MAP[comes]) amiss.push(`he comes to ${k} overland, from ${from}`);
     doors.push(`${k} from ${from}: ${comes}`);
   }
   console.log(`He comes in by: ${doors.join('; ')}\n`);
 
   // Campaigns won, lost, fled, broken off and stopped for repairs at hazard, met by the Armament and not, kept and taken up again: his men and ships must always add up.
-  const names = [...ARMAMENT, ...Object.values(PLACES).flatMap(({ enemy = [], neutral = [] }) => [...enemy, ...neutral])].map((s) => s.name);
+  const names = [...ARMAMENT, ...Object.values(PLACES).flatMap((p) => [...p.enemy ?? [], ...p.neutral ?? [], ...comers(p), ...p.play?.gift ?? [], ...p.play?.escort ?? [], ...p.play?.reward ?? []])].map((s) => s.name);
   if (new Set(names).size !== names.length) amiss.push('two ships have one name');
   const ends = { won: 0, late: 0, fallen: 0, met: 0 };
   for (let seed = 1; seed <= 400; seed++) {
@@ -226,7 +240,7 @@ if (flag('only')) {
         did = place;
         if (!place) { amiss.push(`campaign ${seed}: nowhere to go from ${c.at}`); break; }
         for (const s of c.fleet) if (Math.random() < 0.3) c.turnOut(s); else c.crew(s, Math.round(Math.random() * 12 - 6));
-        const { ships, men } = battleAt(place, c), { enemy, neutral } = ships, outcome = pick(['won', 'won', 'won', 'away', 'lost']), turn = c.turn, met = c.meets(place), tells = place === c.at ? 'sure' : c.forecast(place), here = place === c.at, been = c.quiet(place), crew = c.men.length;
+        const { ships, men, play } = battleAt(place, c), { player, neutral } = ships, enemy = [...ships.enemy, ...comers({ play })], outcome = pick(['won', 'won', 'won', 'away', 'lost']), turn = c.turn, met = c.meets(place), tells = place === c.at ? 'sure' : c.forecast(place), here = place === c.at, been = c.quiet(place), crew = c.men.length;
         ends.met += met;
         if (met ? !tells : tells === 'sure' && place !== c.at) amiss.push(`campaign ${seed}: told ${tells} of the Armament at ${place}, and it was ${met ? '' : 'not '}there`);
         if (ships.player.some((d, k) => men[k] && (men[k].length !== d.crew || men[k].some((m) => !m)))) amiss.push(`campaign ${seed}: a ship's company at ${place} isn't her crew`);
@@ -241,7 +255,7 @@ if (flag('only')) {
           c.settle(place, { outcome, men: outcome === 'lost' ? [] : men.flat().filter(() => Math.random() < 0.7),
             lost: outcome === 'lost' ? c.sailing.map((s) => s.name) : c.sailing.filter(() => Math.random() < 0.25).map((s) => s.name),
             hurts: Object.fromEntries(c.sailing.map((s) => [s.name, hurt(s)])), beat: enemy.filter(() => outcome === 'won' || Math.random() < 0.2).map((s) => s.name),
-            taken: outcome === 'won' ? [...neutral, ...enemy.filter((d) => !HULLS[d.hull].fort).map((s) => ({ ...s, french: true }))].filter(() => Math.random() < 0.6).map((s) => ({ ...s, hurt: hurt(s) })) : [] });
+            reward: outcome === 'won' ? play?.reward : undefined, taken: outcome === 'won' ? [...player.filter((d) => d.gift), ...neutral, ...enemy.filter((d) => !HULLS[d.hull].fort).map((s) => ({ ...s, french: true }))].filter(() => Math.random() < 0.6).map((s) => ({ ...s, hurt: hurt(s) })) : [] });
         }
         if (met && ['away', 'off'].includes(c.news.outcome) && (c.at !== place || c.facing || !(c.next.length || c.lost))) amiss.push(`campaign ${seed}: clear of the Armament at ${place}, but lying at ${c.at}, and not free to sail`);
         if (!['again', 'fallen'].includes(c.news.outcome) && c.turn !== turn + (here ? 0 : 1)) amiss.push(`campaign ${seed}: ${c.turn - turn} turns gone at ${place}`);
@@ -263,7 +277,7 @@ if (flag('only')) {
 
   const fights = Math.round(+(flag('fights') ?? 0)), lots = [], came = {};
   const chosen = flag('at')?.split(',');
-  const battles = [...called, 'sea'];
+  const battles = [START, ...called, 'sea'];
   for (const k of battles) for (let n = 1; n <= fights && (chosen?.includes(k) ?? true); n++) lots.push([k, n]);
   /** Another of this script on each of a `list` of errands, as many at once as the machine has hands for: what each says. */
   const sendOut = async (list, errand) => {
@@ -288,7 +302,7 @@ if (flag('only')) {
     const got = came[k];
     console.log([p.name.padEnd(19), CLIMES[clime].word.padEnd(10), (edges.filter(([, bit]) => coast & bit).map(([s]) => s).join(' ') || 'open sea').padEnd(22), `isles ${isles}`, `from ${sides.join('/')}`,
       Object.values(battleAt(whereIs(k), eveOf(k, 1)).ships).map(count).filter(Boolean).join(' against '), code,
-      ...(got ? [`won ${got.filter((g) => g.won === 'player').length}, lost ${got.filter((g) => g.won === 'enemy').length} of ${got.length}, ${Math.round(got.reduce((s, g) => s + g.turn, 0) / got.length)} turns`] : [])].join('  '));
+      ...(got ? [`won ${got.filter((g) => g.won === 'player').length}, lost ${got.filter((g) => g.won === 'enemy').length} of ${got.length},${PLACES[k]?.play?.escort ? ` the convoy whole in ${got.filter((g) => g.convoy).length},` : ''} ${Math.round(got.reduce((s, g) => s + g.turn, 0) / got.length)} turns`] : [])].join('  '));
   }
   console.log(amiss.length ? `\nAmiss:\n  ${amiss.join('\n  ')}` : '\nNothing amiss.');
   process.exitCode = amiss.length ? 1 : 0;

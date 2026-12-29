@@ -68,9 +68,9 @@ const hurtWords = ({ guns, masts }) => [guns ? plural(guns, 'gun') : '', masts ?
 const ON = 'Now for Toulon, and Nelson.';
 
 /** What came of the last turn, in a line or two; before the first, how the story stands. */
-function newsOf({ news, beaten, left }) {
-  if (!news) return `The Armament is repairing at the Nile. In ${PAUSE} turns it sails for Gibraltar, nobody knows by what road. Be there first.`;
-  const { outcome, met, lost, taken = [], freed } = news;
+function newsOf({ news, beaten, left, log }) {
+  if (!news) return 'A French sloop has followed the Kestrel to Cyprus.';
+  const { outcome, met, lost, taken = [], freed, joined = [] } = news;
   if (outcome === 'again') return 'Beaten off. Your fleet is as it was: muster it, and try again.';
   if (outcome === 'off' && met) return 'You got clear of the Armament, with all your ships.';
   if (outcome === 'off') return 'You broke off the battle. The turn is lost.';
@@ -79,7 +79,7 @@ function newsOf({ news, beaten, left }) {
   if (outcome === 'waited') return '';
   if (outcome === 'lost') return `Beaten: every ship that sailed is lost.${met ? ' The Armament sails on.' : ''}`;
   const said = [taken.length ? `${plural(taken.length, 'ship')} taken` : '', lost ? `${lost} lost` : ''].filter(Boolean).join(', ') || 'No ships taken or lost';
-  return `${met && beaten ? 'The Armament is beaten! ' : outcome === 'away' ? 'Got clear. ' : ''}${said}.${freed ? ` ${freed} of Nelson’s men freed.` : ''}${beaten && met ? ` ${ON}` : ''}`;
+  return `${met && beaten ? 'The Armament is beaten! ' : outcome === 'away' ? 'Got clear. ' : ''}${said}.${freed ? ` ${freed} of Nelson’s men freed.` : ''}${joined.map((name) => ` The ${name} joins you.`).join('')}${log.length < 2 ? ` The Armament sails from the Nile in ${PAUSE} turns, for Gibraltar. Be there first.` : ''}${beaten && met ? ` ${ON}` : ''}`;
 }
 
 /**
@@ -197,14 +197,15 @@ export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepai
       const comes = campaign.forecast(campaign.at);
       if (comes) mark('enemy', comes === 'may' ? 'The Armament may be here next turn.' : campaign.foeAt === campaign.at ? 'The Armament is here. Stay, and it will fight you again.' : 'The Armament will be here next turn.');
     } else {
-      const comes = facing ? 'sure' : campaign.forecast(chosen), met = comes === 'sure';
-      const terms = battleAt(chosen, campaign, met), { weather, maps, terrain, patrol, ships: { player, enemy, neutral } } = terms, held = prisonersAt(chosen, campaign, terms);
+      const comes = campaign.opening ? null : facing ? 'sure' : campaign.forecast(chosen), met = comes === 'sure';
+      const terms = battleAt(chosen, campaign, met), { weather, maps, terrain, patrol, play, ships: { player, enemy, neutral } } = terms, held = prisonersAt(chosen, campaign, terms);
       const forts = player.filter((d) => HULLS[d.hull].fort), theirs = enemy.filter((d) => HULLS[d.hull].fort).length;
       if (enemy.length) mark('enemy', `${met ? `The Armament${facing ? ' is here' : ''}` : patrol && !theirs ? 'French patrol' : 'French'}: ${[theirs ? plural(theirs, 'battery', 'batteries') : '', squadronWords(enemy.filter((d) => !HULLS[d.hull].fort)), held ? plural(held, 'prisoner') : ''].filter(Boolean).join(', ')}`);
       if (neutral.length) mark('neutral', `Neutral: ${squadronWords(neutral)}`);
+      if (play) mark('player', play.word);
       if (forts.length) mark('player', PLACES[chosen].ally ? `On your side: the Sultan’s ${plural(forts.length, 'battery', 'batteries')}` : `Yours: your fleet, and ${plural(forts.length, 'battery', 'batteries')}`);
       if (comes === 'may') mark('enemy', 'The Armament may be here before you.'); // (more to him than the land, and there isn't room for both)
-      else if (!enemy.length) lines.push(campaign.beaten ? 'Safe in your hands.' : 'Its batteries are yours to command. Be there when the Armament comes.');
+      else if (!enemy.length && !play) lines.push(campaign.beaten ? 'Safe in your hands.' : 'Its batteries are yours to command. Be there when the Armament comes.');
       else if (chosen === LAST) { if (campaign.beaten) lines.push('Nelson is held here.'); }
       else if (chosen !== ROCK) lines.push([MAPS[terrain].port ? PLACES[chosen].lies : landWords(maps[terrain]), weather === 'night' ? 'by night' : ''].filter(Boolean).join(', '));
     }

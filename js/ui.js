@@ -277,6 +277,11 @@ export class UI {
     else delete document.body.dataset.stage;
   }
 
+  /** Whether a side has a card at all: not while there's nobody of theirs in the battle yet. */
+  showCard(team, on) {
+    this.cardEls[team].classList.toggle('none', !on);
+  }
+
   /** Show `name` on a side's card: in a squadron, the ship of that side on show. */
   setCardName(team, name) {
     const el = this.cardShips[team];

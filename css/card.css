@@ -17,6 +17,9 @@
   box-shadow: 0 4px 14px rgba(0, 0, 0, 0.18);
 }
 
+/* Nobody of that side's in the battle yet: its place is kept. */
+.card.none { visibility: hidden; }
+
 .card-name {
   display: block;
   font-size: 17px;

@@ -120,9 +120,9 @@ Every ship has exactly the same speed, turning, guns, crew and range.
 **Start** offers a **Campaign**, a **Custom battle** and a **Challenge battle** (still to be built).
 
 First say what you're to be called. The Armament has beaten Nelson at the Nile, taken him prisoner, and is to sail for Gibraltar. You get the news on a beach in
-Cyprus from Thomas Softy, your old first mate, who has a rowing boat and tells you how things stand all through the campaign. Tap what's being said to have it
+Cyprus from Thomas Softy, your old first mate, who has a good sloop waiting, the Kestrel, and a French one close behind her: that's your first battle, to be fought till you win it. He tells you how things stand all through the campaign. Tap what's being said to have it
 all at once, and again to go on. The Armament isn't hunting you, but if it's at Gibraltar before you the war is lost: build a fleet
-from the ships you take on the way, be there first and hold it, and then sail for Toulon to free Nelson.
+on the way, be there first and hold it, and then sail for Toulon to free Nelson.
 
 Drag the map to look about, and pinch or turn the wheel to zoom; tap one of the gold places you can sail to, and what waits there is told under the map: the French and
 any prisoners they hold, the neutrals, the land about, and whether it's by night. There's always a wind, as an arrow under the enemy's card shows. **Set Sail** takes you there to fight.
@@ -132,10 +132,11 @@ any prisoners they hold, the neutrals, the land about, and whether it's by night
   place it may be at next turn.
 * **Repair.** Guns and masts lost in a battle stay lost (a mast is replaced by a shorter one) in your ships and in those you take. **Repair** replaces them all, throughout
   the fleet, and takes a turn. Or sail on as you are.
-* **Ships.** Every ship you hold when a battle is won is yours to keep, and is made good before the next. Begin with neutrals: the
+* **Ships** come to you in more ways than one. Some places have a story to them: a convoy to be seen clear, whose owners pay with a brig; a crew who'll take their ship back from the French if you give them time; a present from the Sultan, if you
+  can get her away. Things change as those battles go on, so listen to Softy, and only so many of your ships can go. Then every ship you hold when a battle is won is yours to keep, and is made good before the next, and the
   first of your men on a neutral's deck wins her over, crew and all. A ship you lose is gone for good.
 * **Sailors.** All your ships are manned from one company. It grows by the crews of the neutrals you win over and by Nelson's men, held
-  prisoner in the French ships you take, more in some than in others, and in one or two of the ports: no others. The dead stay dead, and
+  prisoner in the French ships you beat, more in some than in others, and in one or two of the ports. Win, and they're freed whether you took the ship or sank her, so there's no need to hold your fire. The dead stay dead, and
   the wounded keep their wooden legs. Only you, the admiral, always live to fight the next battle.
 * **Fleet.** Before each battle, once you have more than one ship, you choose which of them sail and how many hands go in each. **Share out**
   does it for you. Whoever stays behind is safe, whatever comes of the battle.
@@ -147,7 +148,7 @@ any prisoners they hold, the neutrals, the land about, and whether it's by night
 * **The way** is yours to choose: any line on the map can be sailed, either way. The quickest roads all go by Malta. The Sublime Porte, the Black Sea beyond
   it, the Venice Lagoon, Tripoli, the Ligurian Sea, Catalonia, Toulon and the Atlantic lie off them: each has ships to be had, and costs you turns. The further west, the harder the
   fighting. Go back to a place you've been to and there's always a French patrol in it, the stronger the more ships and men you have, so there are ships and sailors to be had anywhere for a turn. A port you've won stays yours, batteries and all.
-* **The Sublime Porte** is the Sultan's, and he's your friend: his five batteries fire on any Frenchman who comes within their reach, but their own officers command them, and if your ships are lost they won't win the day for you.
+* **The Sublime Porte** is the Sultan's, and he's your friend. He gives you a fine galley: get her off the edge of the map, or beat whoever tries to stop you, and she's yours. His five batteries fire on any Frenchman who comes within their reach, but their own officers command them, and if your ships are lost they won't win the day for you.
 * **Gibraltar** is where the Armament is best met: you fight it in the harbour under the Rock, and hold the port and all six of its stone batteries, with their red-hot shot, besides your fleet. Come early and there's no battle till it does; **Wait**
   passes the time, and your fleet is repaired meanwhile. Lose there, or abandon the battle, and the campaign is over: nothing is left to stop the invasion of England.
 * **Toulon**, behind eight stone batteries, three of them with red-hot shot, is the last battle of all, once the Armament is beaten, wherever that was. Lose it then and you may try again with the fleet you had. You can go there sooner and try your luck, as at any other place, but it's
@@ -776,6 +777,7 @@ All code is plain ES modules in `js/`:
 | `campaignArt.js`, `campaignPage.js` | The campaign's map painted in square tiles, and the page it's on |
 | `fleetPage.js` | The page before a campaign's battle: which ships sail, and the hands in each |
 | `story.js`, `speaker.js`, `portraits.js` | The campaign's story, the box it's told in, and the faces of those who tell it |
+| `staged.js` | What's set to happen as a campaign's battle goes on: ships that come over the horizon, or change sides |
 | `namePage.js`, `beach.js` | How a campaign begins: the player's name, and Thomas Softy rowing in to the beach |
 | `modes.js` | The page that offers the campaign, a custom battle or a challenge |
 | `sea.js` | The sea: its darker patches, the swell and the pixel wave crests |
