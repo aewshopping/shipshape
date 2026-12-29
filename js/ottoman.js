@@ -26,6 +26,8 @@ const BLOCK = { long: 27, deep: 20, lane: 2.1, lots: 3 }; // a block of houses, 
 const LEAST = 0.8;            // units within the ward that every corner of a house must be
 const WALL = { thick: 3, high: 5.6, tower: 7.8, every: 25, broad: 5.4, out: 2.6 }; // the sea walls: how thick and high, and their towers: how high, how far from one to the next, how broad and how far they stand out
 
+const GREAT = { r: 3.9, high: 9.6 }; // a tower of the Seraglio's wall where a battery's built into it: half its breadth, eight-sided, and how high
+
 const mod = (a, n) => ((a % n) + n) % n;
 /** Half the way from the middle of the nearest of a row of things, `each` units apart, to `a`. */
 const inRow = (a, each) => mod(a + each / 2, each) - each / 2;
@@ -358,7 +360,7 @@ const COLOURS = [...Array.from({ length: 22 }, (_, s) => [0, -s, 'wood', s % 2 ?
 
 /** The town of a `plan` (`town`, or `country`, of a port's recipe), laid out in the frame of its land: all that `barbary.js`'s own gives of its town. */
 export function townOf(plan) {
-  const { gates: GATES = [], market, streets = [], stairs = [], quays = [], seawalls = [], groves = [] } = plan;
+  const { gates: GATES = [], market, streets = [], stairs = [], quays = [], seawalls = [], groves = [], towers = [] } = plan;
   const TREES = { plane: Array.from({ length: 5 }, (_, k) => plane(k * 7 + 2)), olive: [1, 2, 3].map(olive), cypress: [0, 1, 2].map(cypress), judas: [1, 2, 3].map(judas), obelisk: [OBELISK], serpent: [SERPENT], built: [BUILT], burnt: [BURNT], gun: [GUN], sails: [SAILS], spire: [1, 2, 3].map(minaret) };
   const TALL = { plane: [3.6, 7], olive: [2, 5], cypress: [7, 3], judas: [3, 6], obelisk: [17, 2], serpent: [5, 1], built: [13, 2], burnt: [14, 2], gun: [0.6, 3], sails: [6, 1], spire: [19, 2] }; // how high each stands, to cast a shadow, and how far from its middle it reaches, pixels
 
@@ -452,6 +454,7 @@ export function townOf(plan) {
     ...(market ? [round({ x: market[0], y: market[1] }, market[2] + 2, stalls)] : []),
     ...stairs.map((s) => round(s, 7, (x, y) => onSteps(s, x, y))),
     ...GATES.map((G) => round(G, 6, (x, y) => atGate((x - G.x) * G.s - (y - G.y) * G.c, (x - G.x) * G.c + (y - G.y) * G.s))),
+    ...towers.map(([x, y]) => round({ x, y }, GREAT.r, (a, b) => { const d = Math.max(Math.abs(a - x), Math.abs(b - y), (Math.abs(a - x) + Math.abs(b - y)) * 0.72); return d < GREAT.r ? { ...wallTop(GREAT.high, GREAT.r - d, a - x + b - y, 'wall'), look: 'banded', u: a } : null; })),
     ...sights.map((S) => ({ box: S.box, off: (x, y) => { const [u, v] = onSight(S, x, y); return Math.max(Math.abs(u) - S.hu, Math.abs(v) - S.hv); }, at: (x, y) => { const [u, v] = onSight(S, x, y); return Math.abs(u) < S.hu && Math.abs(v) < S.hv ? S.at(u, v, S) : null; }, sight: true })),
     ...WARDS.flatMap((w) => w.faces.map((face) => [w, face])).map(([w, face]) => piece(face, WALL.thick / 2 + WALL.out, (x, y) => nearLine(face, x, y).d, (x, y) => { const { d, along } = nearLine(face, x, y); return onWall(d, along) ?? (d < WALL.thick / 2 + 2.6 && inRing(w.walls, x, y).d > 0 ? LANE : null); })),
     ...PARKS.map((P) => inside(P.ring, 0, (x, y) => inPark(P, x, y))),

@@ -34,10 +34,10 @@ const QIBLA = -40.4;
  * A harbour with several built moles has `seawalls`, a line of parapet for each; `sheer`, how far the foot of its quays stands out, units, if they rise straight from deep water with no boulders about them; and `dockside`, what stands along them (`DOCKSIDE`, town.js): each a kind, its middle, the way it lies in degrees and, for some, how long it is in units. `bollards` are lines of them along its edges, and `goods` the heaps of cargo and gear set down on it, each a kind (`GOODS`, quayArt.js) and its place.
  * One of several towns together has `wards` instead of `walls` (`knights.js`, Malta's `style`): each its own `walls`, the way its `lanes` lie, in degrees, the `axis` its blocks are laid out from, where its main streets cross, and what `great` building or square fills any of them (counted along the lanes and across, 0 the first beyond the axis, -1 the first before it; `old` if its cross lanes don't meet). It needn't have a castle, a mole or a seawall.
  * A town shut in by a star of ramparts (`provence.js`, Toulon's `style`) has a `moat`, the line of the foot of its walls that the ditch runs before, with `curtains`, where in it each stretch between two bastions begins, and `ravelins`, outworks standing in the ditch, each a ring; its wards say which of their `walls` are `rampart`, and where the `houses` and the parade (`champ`) lie within them. `tower` is a great round one that stands alone: its middle, and how far to its wall, units.
- * A great city (`ottoman.js`, the Porte's `style`) has `sights`, each a building known by name, its middle and the way it lies; `parks`, walled gardens, each a ring, as its `castle` is; `groves`, burial grounds; and wards whose `rampart` says which of their `walls` stand, by pairs of their points. `country` is what lies over the water from it, of the same things, with nobody about.
+ * A great city (`ottoman.js`, the Porte's `style`) has `sights`, each a building known by name, its middle and the way it lies; `parks`, walled gardens, each a ring, as its `castle` is, with `towers` of its wall besides those that stand along it at every so many units; `groves`, burial grounds; and wards whose `rampart` says which of their `walls` stand, by pairs of their points. `country` is what lies over the water from it, of the same things, with nobody about.
  * `farms` are the farms in the country round it (`farms.js`), each its kind, its middle and how far it's turned from looking due south, in degrees.
  * `posts` are where its batteries stand and the way they face, in degrees clockwise from east, and the fort each is the front of (`Plinth`, bluffs.js: how `high` it's built up, its `shape`, the ramp of its stone (`of`) if it isn't
- * the honey-coloured sort, `sheer` if it's part of a quay's own wall, `lodge` for the ramp of its guardhouse's roof, `wings`, lines of parapet that carry the walls of one at ground level on along the quay it's built into, and the `way` out of it, that its people run by); `moorings` where its ships ride at
+ * the honey-coloured sort, `sheer` if it's part of a quay's own wall, `floor` that of its yard's paving if it's another, `banded` if it's in the walls of an old city, battlemented and laid with courses of brick as they are, `lodge` for the ramp of its guardhouse's roof, `wings`, lines of parapet that carry the walls of one at ground level on along the quay it's built into, and the `way` out of it, that its people run by); `moorings` where its ships ride at
  * anchor and `traders` where any neutrals do; `road` the middle of the anchorage, which its batteries are there to keep an attacker from, and `inner` the water inside the port, a ring, that none comes to but past their guns (only `lab/port-check.mjs` asks for either); `left` any draught with a way in under no guns, left so on purpose (that check lets it pass), `apart` any battery with no way by land to another, and `bare` any battery with water behind it that no guns bear on, likewise; and `enter` the side of the map an attacker comes in by, with how far along it the middle of where his ships are
  * laid to begin with lies, and its length, units (how far in his zone comes, the reach of its batteries settles: `layHarbour`).
  */
@@ -478,8 +478,8 @@ export const PORTS = {
       ['bastion', 'Seraglio Point', { extra: 1, crew: 24, furnace: true }], ['battery', 'Cannon Gate', { extra: 2, crew: 24 }], ['battery', 'Tophana Battery', { extra: 2, crew: 24 }], ['battery', 'Galata Battery', { extra: 2, crew: 24 }], ['bastion', 'Scutari Battery', { extra: 1, crew: 24 }],
     ],
     posts: [
-      [924, 531, -62, { high: 9, of: 'lime', shape: 'point', sheer: true, lodge: 'tile', gate: 'right', way: [[945, 557], [949, 568], [950, 580]] }],
-      [962, 612, -5, { of: 'lime', shape: 'line', sheer: true, lodge: 'tile', gate: 'left', way: [[950, 584], [949, 568], [945, 557]] }],
+      [924, 531, -62, { high: 9, of: 'schist', floor: 'lime', banded: true, shape: 'point', sheer: true, lodge: 'tile', gate: 'right', way: [[946, 557], [952, 568], [955, 582]] }],
+      [962, 612, -5, { of: 'schist', floor: 'lime', banded: true, shape: 'line', sheer: true, lodge: 'tile', gate: 'left', way: [[955, 584], [952, 568], [946, 557]] }],
       [884, 362.6, 46, { of: 'lime', shape: 'line', sheer: true, lodge: 'tile', gate: 'right', way: [[867, 378], [860, 388], [848, 402]] }],
       [815, 448, 38, { high: 9, of: 'lime', shape: 'line', sheer: true, lodge: 'tile', gate: 'right', way: [[787, 463], [788, 477], [774, 490]] }],
       [1158, 398, 176, { of: 'lime', shape: 'point', sheer: true, lodge: 'tile', way: [[1172, 400], [1180, 416], [1196, 436]] }],
@@ -491,7 +491,8 @@ export const PORTS = {
     // Every mosque in it looks toward Mecca (`QIBLA`, in degrees on the plate: the way each lies across).
     town: {
       style: 'ottoman', sheer: -0.5,
-      castle: [[859, 566], [884, 557], [903, 545], [918, 549], [930, 555], [940, 568], [941, 590], [939, 636], [948, 652], [963, 664], [960, 682], [954, 696], [944, 714], [932, 728], [920, 738], [908, 700], [901, 677], [855, 662], [853, 640], [854, 600]], // the Seraglio, in its park, with a strip of beach outside its walls for the batteries
+      castle: [[859, 566], [884, 557], [899, 547], [905.6, 535], [931.4, 548.8], [937, 561], [941.5, 577], [947, 594], [948.4, 599], [951, 628], [951.6, 633], [956, 647], [963, 664], [960, 682], [954, 696], [944, 714], [932, 728], [920, 738], [908, 700], [901, 677], [855, 662], [853, 640], [854, 600]], // the Seraglio, in its park, with a strip of beach outside its walls for the batteries
+      towers: [[902.4, 540.6], [932.6, 552], [947.3, 595], [951.6, 631.6]], // ...the greater towers of its wall, where that runs into the batteries built in it
       parks: [[[628, 640], [664, 636], [672, 672], [640, 682]]], // the Old Palace, where the last Sultan's ladies are sent
       wards: [
         // (`rampart`, the first and last corners of each length of the sea walls.)
@@ -516,15 +517,15 @@ export const PORTS = {
         [[560, 340], [571, 340], [598, 348], [617, 361], [631, 372], [646, 373], [657, 365.5], [667, 368], [674, 382], [676, 408], [677, 438], [694, 438], [692, 408], [690, 382], [676, 358], [658, 351], [640, 356], [622, 346], [602, 334], [572, 326], [560, 326]], // the Arsenal's
       ],
       stairs: [[790, 563, -88], [846, 553.8, -103], [716, 546, -78], [755, 500, 82], [712, 492, 117], [854, 405.8, 41], [639, 372.5, 86]],
-      gates: [[710, 558.3, -78], [790, 576.5, -88], [846, 567.2, -104], [732, 790.6, 84], [903, 748.3, 58], [744, 488, 90], [788, 471.6, 52], [695, 446, 172], [785, 409.4, -80]],
+      gates: [[710, 558.3, -78], [790, 576.5, -88], [846, 567.2, -104], [732, 790.6, 84], [903, 748.3, 58], [744, 488, 90], [788, 471.6, 52], [695, 446, 172], [785, 409.4, -80], [942.8, 581, -18]], // (the last is the Cannon Gate itself, Top Kapi, that the palace is called by, out to the beach between its batteries)
       market: [772, 566.5, 7],
       streets: [
         [[846, 706], [834, 699], [818, 700], [790, 696], [755, 699], [722, 706], [676, 712], [634, 712], [585, 706], [520, 706]], // the Divan Yolu, the street of the councillors, from Saint Sophia out toward the land walls
         [[790, 577], [788, 594], [784, 625], [790, 650], [794, 680], [800, 698]], [[878, 670], [864, 678], [850, 690], [840, 698]], [[710, 558], [714, 572], [736, 584], [728, 604], [724, 634]], [[732, 790], [728, 760], [733, 730], [738, 700]], [[903, 748], [896, 730], [888, 700], [878, 672]], [[846, 567], [842, 600], [840, 640], [846, 662]], [[704, 634], [690, 626], [684, 660], [676, 712]], [[676, 640], [640, 634], [560, 640]],
         [[744, 488], [752, 470], [756, 440], [768, 421]], [[695, 446], [735, 432], [775, 425], [815, 432]], [[785, 410], [784, 424], [784, 452], [788, 471]], [[796, 460], [786, 463]], [[812, 405], [822, 386], [828, 362], [850, 348]],
-        [[897, 551], [878, 573], [865, 600], [861, 622]], [[897, 551], [918, 556], [936, 572], [935, 610], [928, 640], [930, 676], [922, 722]], [[929, 650], [944, 654], [960, 662]], [[930, 690], [910, 690]], // the walks in the Seraglio's park
+        [[897, 551], [878, 573], [865, 600], [861, 622]], [[897, 551], [918, 556], [936, 572], [935, 610], [928, 640], [930, 676], [922, 722]], [[929, 650], [944, 654], [960, 662]], [[936, 576], [938, 582.4], [942.8, 581]], [[930, 690], [910, 690]], // the walks in the Seraglio's park
       ],
-      roads: [[[732, 790.6], [732.6, 793.6]], [[903, 748.3], [905, 750.8]], [[785, 409.4], [788, 396], [790, 370], [782, 340], [776, 300], [790, 230], [830, 140], [880, 40], [900, -80]]], // (the last, out by Pera to the villages up the Bosphorus)
+      roads: [[[942.8, 581], [952, 578]], [[732, 790.6], [732.6, 793.6]], [[903, 748.3], [905, 750.8]], [[785, 409.4], [788, 396], [790, 370], [782, 340], [776, 300], [790, 230], [830, 140], [880, 40], [900, -80]]], // (the last, out by Pera to the villages up the Bosphorus)
       bollards: [[[694, 543.6], [708, 546]], [[724, 549.4], [754, 557.6]], [[800, 565.2], [836, 557.8]], [[692, 473], [705, 486]], [[722, 495.2], [744, 499.8]], [[766, 496.6], [784, 488]], [[660, 367.6], [666, 369]]],
       goods: [
         ['casks', 700, 549], ['sacks', 732, 555], ['bales', 742, 558.6], ['cargo', 752, 562], ['coils', 810, 566], ['sacks', 818, 566.4], ['barrels', 826, 563], ['cargo', 836, 562], ['boat', 858, 556], // Stamboul's
@@ -602,6 +603,7 @@ function layTown(port) {
   for (const k of ['walls', 'castle', 'mole', 'seawall', 'moat']) if (town[k]) out[k] = ring(town[k]);
   for (const k of ['quays', 'roads', 'streets', 'seawalls', 'ravelins']) if (town[k]) out[k] = town[k].map(ring);
   for (const k of ['stairs', 'gates']) out[k] = town[k].map(facing);
+  if (town.towers) out.towers = ring(town.towers);
   if (town.tower) { const [x, y] = placed(port, ...town.tower); out.tower = { x, y, r: town.tower[2] }; }
   if (town.yard) out.yard = placed(port, ...town.yard);
   if (town.bollards) out.bollards = town.bollards.map(ring);

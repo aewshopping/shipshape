@@ -42,7 +42,7 @@ export const footOf = (p) => ({ cx: (p.box.x0 + p.box.x1) / 2, cy: (p.box.y0 + p
 /** A fort painted, standing on land whose chart is `ch`: an area of the land's rock (land.js, `drawArea`). `pace` lets a frame in between one row and the next. */
 export async function paintPlinth(p, ch, pace) {
   const pad = 3 + RAISED.footing + p.high * RAISED.shade * 0.8, x0 = 2 * Math.floor((p.box.x0 - pad) / 2), y0 = 2 * Math.floor((p.box.y0 - pad) / 2), w = 11 * Math.ceil((p.box.x1 + pad - x0) / 2), h = 11 * Math.ceil((p.box.y1 + pad - y0) / 2);
-  const im = new Uint8ClampedArray(w * h * 4), inks = Object.fromEntries([p.of, 'oldrock', 'weed', 'white', 'ink', 'wood', 'stone', 'tile'].map((k) => [k, RAMPS[k].map(rgb)]));
+  const im = new Uint8ClampedArray(w * h * 4), inks = Object.fromEntries([p.of, p.recipe.floor ?? p.of, 'oldrock', 'weed', 'white', 'ink', 'wood', 'stone', 'tile'].map((k) => [k, RAMPS[k].map(rgb)]));
   const { wall: WALL, kerb: KERB, parapet: HIGH } = RAISED.fort;
   const lodging = (p.high || p.recipe.sheer) && p.recipe.gate !== 'right'; // (one built against a castle has no need of a guardhouse)
   const put = (n, ramp, tone, a = 255) => { const c = Array.isArray(ramp) ? ramp : inks[ramp][Math.max(0, Math.min(inks[ramp].length - 1, Math.round(tone)))]; n *= 4; im[n] = c[0]; im[n + 1] = c[1]; im[n + 2] = c[2]; im[n + 3] = a; };
@@ -51,6 +51,7 @@ export async function paintPlinth(p, ch, pace) {
     const b = Math.floor(wall * U), last = Math.round(thick * U) - 1;
     let tone = 4 + course(Math.floor(along * U + 500), b, 9, 4, 7) * (b === 0 ? 0 : 1);
     if (b === 0) tone += sun > 0.25 ? 1 : sun < -0.25 ? -1.5 : 0; else if (b >= last) tone += sun < -0.25 ? 1 : sun > 0.25 ? -1.5 : 0;
+    if (p.recipe.banded && wall < 0.9) tone = ((along % 2.6) + 2.6) % 2.6 < 1.5 ? 5 : 1.6; // (battlements, as the city's walls have)
     put(n, p.of, tone);
   };
   /** Whether a wall of its own stands between a point and the sun, `up` units above the yard. */
@@ -68,6 +69,7 @@ export async function paintPlinth(p, ch, pace) {
     for (let t = 0.1; t < HOUSE.h * ISO; t += 0.15) if (house(x, y + t) > 0) { const [, q] = p.local(x, y + t); return Math.abs(q + p.half - WALL - HOUSE.v) < 0.55 && t < 0.9 ? [0, 'wood'] : [2.6, walls]; }
     return null;
   };
+  const paving = p.recipe.floor ?? p.of;
   const { fort, cast } = p, clear = { x0: fort.x0 - SKIRTS, y0: fort.y0 - SKIRTS, x1: fort.x1 + SKIRTS, y1: fort.y1 + SKIRTS };
   for (let j = 0, n = 0; j < h; j++, await pace()) for (let i = 0; i < w; i++, n++) {
     const x = x0 + (i + 0.5) / U, y = y0 + (j + 0.5) / U, at = p.within(x, y), way = p.onWay(x, y), wing = p.wings.length ? p.onWing(x, y) : null, off = !(way?.d > -1.6) && !(wing?.d > -LEDGE) && !inBox(clear, x, y);
@@ -84,8 +86,8 @@ export async function paintPlinth(p, ch, pace) {
       let dim = shaded(x, y) ? 1.5 : 0;
       if (!dim && lodging) for (let t = 0.3; t * RATE < HOUSE.h && !dim; t += 0.4) if (house(x + SX * t, y + SY * t) > 0) dim = 1.5;
       if (behind < KERB && !at.open) { put(n, p.of, (behind < 0.25 ? 5 : 4) - (behind > KERB - 0.2 ? 1.5 : 0) - dim * 0.7); continue; } // a low kerb across the back
-      if (!p.high) { if (sheer) put(n, p.of, (joint(x + 900, y + 900, 2.6, 1.8) ? 2 : 3) - dim); else if (dim) put(n, DARK, 0, ON_LAND); continue; } // (its yard is only the ground it stands on: the paving of the quay, laid just as that is, or bare earth)
-      put(n, p.of, (joint(v + 90, u + 90, 3.4, 2.1) ? 3 : 4) - (sheer ? 1 : 0) - dim); // (in the same stone as the quay, if it's part of one)
+      if (!p.high) { if (sheer) put(n, paving, (joint(x + 900, y + 900, 2.6, 1.8) ? 2 : 3) - dim); else if (dim) put(n, DARK, 0, ON_LAND); continue; } // (its yard is only the ground it stands on: the paving of the quay, laid just as that is, or bare earth)
+      put(n, paving, (joint(v + 90, u + 90, 3.4, 2.1) ? 3 : 4) - (sheer ? 1 : 0) - dim); // (in the same stone as the quay, if it's part of one)
       continue;
     }
     if (way?.d > 0) {
@@ -106,7 +108,8 @@ export async function paintPlinth(p, ch, pace) {
       if (up - c * COURSE < COURSE * 0.24 || (m - k * 3.2 < 0.2 && hash(k, c, 43) < 0.7)) tone -= 0.9;
       // (A moulding runs round it a little under the top, as engineers of the time built them: pale, with a line of shadow below.)
       if (up > p.high - CORDON.at && up < p.high - CORDON.at + CORDON.deep) tone = 3.6 + sun; else if (up > p.high - CORDON.at - 0.4 && up < p.high - CORDON.at) tone -= 1;
-      put(n, wet && f > 0.8 ? 'weed' : p.of, wet && f > 0.8 ? 1 : tone);
+      const brick = p.recipe.banded && c % 2 === 1 && up - c * COURSE > COURSE * 0.3; // (every other course of brick)
+      put(n, wet && f > 0.8 ? 'weed' : brick ? 'tile' : p.of, wet && f > 0.8 ? 1 : tone);
       continue;
     }
     // The causeway's own side, no higher than a man, showing to the south.
