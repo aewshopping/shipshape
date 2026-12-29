@@ -1490,3 +1490,36 @@ export class Archipelago {
     return best;
   }
 }
+
+// ---------------------------------------------------------------- the squares a mainland's ground is painted in
+const SQUARE = 192;                 // world units a side of each...
+export const RIM = 4;               // ...and how far past its own edges it's painted, so it's smoothed alike on both sides of a join
+const FINE = new Set(['marsh']);    // the looks whose ground is too finely marked inland to be painted any softer than the shore: the marsh's creeks are narrow
+
+/** Whether a box of the chart is all open sea, by every height kept in it. */
+export function openSea(ch, { x0, y0, x1, y1 }) {
+  const at = (v, from, n) => Math.max(0, Math.min(n - 1, Math.floor((v - from) / ch.cell)));
+  const i0 = at(x0, ch.x0, ch.nx), i1 = at(x1, ch.x0, ch.nx) + 1, j0 = at(y0, ch.y0, ch.ny), j1 = at(y1, ch.y0, ch.ny) + 1;
+  for (let j = j0; j <= Math.min(j1, ch.ny - 1); j++) for (let i = i0; i <= Math.min(i1, ch.nx - 1); i++) if (ch.v[j * ch.nx + i] >= OPEN) return false;
+  return true;
+}
+
+/** Whether the edge of the beach, which is the sharpest thing in the ground, runs through a box of the chart: its wet sand or its shallows. */
+function onShore(ch, { x0, y0, x1, y1 }) {
+  let least = Infinity, most = -Infinity;
+  for (let y = y0 - RIM; y <= y1 + RIM; y += ch.cell) for (let x = x0 - RIM; x <= x1 + RIM; x += ch.cell) { const h = ch.at(x, y); if (h < least) least = h; if (h > most) most = h; }
+  return least < TERRAIN.grassFrom + 0.02 && most > -DRAUGHT.bank;
+}
+
+/**
+ * The squares the ground of a mainland is painted in, within the box `B` of its chart: `i0`, `j0`, `i1`, `j1`, the units each covers from the corner of it, `box`, the same in its own frame, its `rim`, and how `coarse` it's painted,
+ * units to a pixel. None for a square that's all open sea; and inland, away from the beach and its sharp edges, the ground is soft enough to be painted at half the fineness, for a quarter of the work and the memory.
+ */
+export function groundSquares({ chart: ch, recipe }, B) {
+  const wide = Math.ceil(B.maxX - B.minX), deep = Math.ceil(B.maxY - B.minY), out = [];
+  for (let j0 = 0; j0 < deep; j0 += SQUARE) for (let i0 = 0; i0 < wide; i0 += SQUARE) {
+    const i1 = Math.min(wide, i0 + SQUARE), j1 = Math.min(deep, j0 + SQUARE), box = { x0: B.minX + i0, y0: B.minY + j0, x1: B.minX + i1, y1: B.minY + j1 };
+    if (!openSea(ch, box)) out.push({ i0, j0, i1, j1, box, rim: RIM, coarse: FINE.has(recipe.look) || onShore(ch, box) ? 1 : 2 });
+  }
+  return out;
+}

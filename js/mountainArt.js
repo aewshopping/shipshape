@@ -4,7 +4,8 @@
 import { GRID } from './bluffs.js';
 import { SX, SY, onRock } from './land.js';
 import { RAMPS, SHADE } from './palette.js';
-import { ART_UNIT as U, canvasOf, hash, paperOf } from './pixels.js';
+import { ART_UNIT as U, canvasOf, hash } from './pixels.js';
+import { pictured } from './packed.js';
 
 const PIECE = 32, TALL = 64;       // units of each piece of its picture, across and down
 const LIFT = 0.6;                  // units up the picture that a thing stands for each unit of its height
@@ -264,9 +265,8 @@ export async function mountainPicture(b, pace, works, height) {
       a0 = 22 * Math.floor(a0 / 22); b0 = 22 * Math.floor(b0 / 22);
       const w = Math.min(wide - a0, 2 * Math.ceil((a1 - a0) / 2)), h = 2 * Math.ceil((b1 - b0) / 2), of = new Uint32Array(w * h);
       for (let j = 0; j < h && j0 + b0 + j < down; j++) of.set(im.subarray((j0 + b0 + j) * wide + a0, (j0 + b0 + j) * wide + a0 + w), j * w);
-      const cv = canvasOf(of, w, h), { cv: plain, g } = paperOf(w >> 1, h >> 1), x0 = X + (i0 + a0) / U, y0 = Y + (j0 + b0) / U;
-      g.drawImage(cv, 0, 0, w >> 1, h >> 1);
-      areas.push({ cv, plain, x0, y0, w, h, cx: x0 + w / U / 2, cy: y0 + h / U / 2, r: Math.hypot(w, h) / U / 2, edge });
+      const x0 = X + (i0 + a0) / U, y0 = Y + (j0 + b0) / U;
+      areas.push({ ...pictured(of, w, h), x0, y0, w, h, cx: x0 + w / U / 2, cy: y0 + h / U / 2, r: Math.hypot(w, h) / U / 2, edge });
     }
     await pace();
   }

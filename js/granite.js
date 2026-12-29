@@ -154,11 +154,11 @@ export function graniteShore(survey, ch, B, rock = 'granite') {
     const shape = (edge, inner, ragged) => { // (its edge wanders no further than half of `ragged`, and a little for what lies between the points felt)
       let kept = null;
       return () => {
-        if (kept) return kept;
+        if (kept) return kept.path();
         kept = outline(edge, inner, ax, ay, w, h, ragged / 2 + 0.4);
         held += kept.bytes;
         if (!--left) known = []; // (all of them worked out)
-        return kept;
+        return kept.path();
       };
     };
     LEDGES.forEach((L, k) => {

@@ -320,7 +320,7 @@ With no new terrain types on it, go on from here to step 8.
 | How far one chart may span | `SPAN_MAX`, `chart.js` | The land is longer than the largest island: charting costs time by its area |
 | The land an island may have | `LAND`, `FORMS`, `chart.js` | It's a different size: give it a form of its own |
 | The open sea begins at one depth | `OPEN`, `chart.js` | Something must be seen or felt deeper than the deepest ship draws |
-| A mainland is far bigger than an island | `SQUARE`, `BEYOND`, `land.js` | Its ground and its rocks are painted a square at a time, nearest the glass first, and only as far as the map's edge. Anything slow to paint must be one of those jobs (`jobs` in `buildMap`), or the phone stalls |
+| A mainland is far bigger than an island | `groundSquares`, `chart.js`; `BEYOND`, `land.js` | Its ground and its rocks are painted a square at a time, nearest the glass first, and only as far as the map's edge. Anything slow to paint must be one of those jobs (`jobs` in `buildMap`), or the phone stalls |
 | What each part of making a land comes to beside the rest | `WORK`, `land.js` | You add a job: give it its milliseconds on a desktop, or the bar along the foot of the screen runs false |
 | The painted tiles, shared by all the land in sight | `TILES_KEPT`, `land.js` | There's much more land than now: a phone allows little canvas |
 | Milliseconds a frame for painting tiles | `PAINT_MS`, `land.js` | Its picture is slow to stamp: it fills in late as the glass moves |

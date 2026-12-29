@@ -259,6 +259,17 @@ export class Plinth {
     return { d, along, h: F.low, ramp: false };
   }
 
+  /**
+   * Whether a point is on the short flight of steps down from its gate, or within `by` units: `a`, how far down them, and `b` across from their middle; else null. One at ground level has them, as it still stands a few
+   * feet up on its footing, but not one on a mole or a quay it's all of a piece with (`wings`), where the paving runs straight on. Only for the look of it: they're the ground to every rule.
+   */
+  onSteps(x, y, by = 0) {
+    const G = this.side, F = RAISED.fort.steps;
+    if (this.high || !this.recipe.sheer || this.wings.length || !inBox(this.near, x, y)) return null;
+    const [u, v] = this.local(x, y), a = (u - G.u) * G.du + (v - G.v) * G.dv, b = Math.abs((u - G.u) * G.dv - (v - G.v) * G.du);
+    return a > -0.3 - by && a < F.long + by && b < F.half + by ? { a, b } : null;
+  }
+
   /** How high it stands at a point; 0 off it. */
   rise(x, y) {
     if (!inBox(this.box, x, y)) return 0;

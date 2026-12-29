@@ -10,7 +10,8 @@ import { townOf as farms } from './farms.js';
 import { townOf as outworks } from './outworks.js';
 import { townOf as provencal } from './provence.js';
 import { townOf as ottoman } from './ottoman.js';
-import { ART_UNIT as U, freshContext, hash } from './pixels.js';
+import { Packed, scratch } from './packed.js';
+import { ART_UNIT as U, hash } from './pixels.js';
 import { RAMPS, SHADE, paletteEpoch } from './palette.js';
 import { inBox } from './util.js';
 
@@ -160,6 +161,7 @@ const STAND = 64;               // pixels a side of the pieces its trees are loo
 const BIT = 32;                 // pixels a side of the pieces it's asked in whether there's anything there at all
 /** Whether nobody walks about in it: a fortress's outworks, the farms in the country round a town, and the villages over the water from Constantinople. There's little to paint of any of them. */
 const quiet = (plan) => ['outworks', 'farms', 'bosphorus'].includes(plan.style);
+const STREET = 3;               // units
 const HANDS = 4;                // hands at most set to painting it (and half as many to a fortress's outworks, where there's little to paint)
 const WASH = [10, 26, 52, 92];  // what a shadow is on open water: a wash of this over it, as near as may be to what `SHADE` makes of it
 /** Where its people may walk (`walk`), a square of `CELL` pixels of art at a time: nowhere a roof or an awning hides the ground, so nobody need be drawn behind one. */
@@ -171,12 +173,12 @@ const ROUND = new Set(['dome', 'tiles', 'shed', 'sacks', 'leaves', 'rock', 'hedg
 
 const BARE = { h: 0, m: null };
 /** Whether a point is a fort's, or right by its foot, where the town keeps off, all but the castle's own walls (`keeps`), and the quay its ramp comes down to. */
-const kept = (clear, keeps, x, y) => clear.some((p) => (p.causeway ? p.under(x, y) > -0.8 : p.rise(x, y) || p.skirts(x, y))) && !keeps(x, y);
+const kept = (clear, keeps, x, y) => clear.some((p) => (p.causeway ? p.under(x, y) > -0.8 : p.rise(x, y) || p.skirts(x, y) || p.onSteps(x, y, 0.6))) && !keeps(x, y);
 /** The same where a harbour is built quays all round (`sheer`): the paving runs right up to the foot of a fort, and so does any wall that runs into it, but nobody leaves goods against it. */
 const WALL_CAST = 2.2; // units the shadow reaches of the walls of a battery that's level with the quay, which alone stand up from it
 const SLAB = { h: 1.7, m: 'quay', tone: 3 };
 const paved = (clear, p, x, y) => {
-  if (clear.some((f) => (f.high ? f.under(x, y) > 0.7 : f.holds(x, y) || f.walled(x, y)))) return BARE;
+  if (clear.some((f) => (f.high ? f.under(x, y) > 0.7 : f.holds(x, y) || f.walled(x, y) || f.onSteps(x, y, 0.6)))) return BARE;
   if (p.m === 'wall') return p;
   const q = (p.m === 'quay' && p.h < 2) || p.m === 'park' ? p : SLAB;
   // (A fort's walls throw their shadow on it. They're no part of the town's own picture, so they're asked here.)
@@ -425,8 +427,7 @@ export class TownPicture {
   constructor(plan, clear) {
     const { standing, lamps, box, keeps } = townOf(plan);
     Object.assign(this, { plan, clear, lamps, standing: clearOf(standing, clear, keeps, plan.sheer), ...frameOf(box) });
-    Object.assign(this, { cols: Math.ceil(this.W / SQUARE), wide: Math.ceil(this.W / CELL), deep: Math.ceil(this.H / CELL), rows: Math.ceil(this.H / SQUARE), squares: [], table: [] });
-    this.walk = new Uint8Array(quiet(plan) ? 0 : this.wide * this.deep);
+    Object.assign(this, { cols: Math.ceil(this.W / SQUARE), wide: Math.ceil(this.W / CELL), deep: Math.ceil(this.H / CELL), rows: Math.ceil(this.H / SQUARE), squares: [], table: [], paces: [] }); // (`paces`, where its people may walk, a strip at a time)
     this.box = { x0: this.x, y0: this.y, x1: this.x + this.W / U, y1: this.y + this.H / U };
     this.strips = new Uint8Array(this.rows); // (which of its strips are painted)
     this.#numbers = new Map();
@@ -445,8 +446,8 @@ export class TownPicture {
       ours[n + 2] = this.#numbers.get(key);
     });
     const at = from / SQUARE;
-    squares.forEach((s, i) => { if (s) for (let k = 0; k < s.length; k++) s[k] = ours[s[k]]; this.squares[at * this.cols + i] = s; });
-    if (walk.length) this.walk.set(walk, (from / CELL) * this.wide);
+    squares.forEach((s, i) => { if (s) for (let k = 0; k < s.length; k++) s[k] = ours[s[k]]; this.squares[at * this.cols + i] = s && new Packed(s, SQUARE, SQUARE); });
+    if (walk.length) this.paces[at] = new Packed(walk, this.wide, walk.length / this.wide);
     this.#ink = null;
     this.strips[at] = 1;
   }
@@ -478,7 +479,16 @@ export class TownPicture {
   /** Give it up, half painted or not. */
   stop() { this.stopped = true; this.#dismiss(); }
 
-  get bytes() { return this.squares.reduce((n, s) => n + (s ? s.length : 0), 0) + this.walk.length; }
+  get bytes() { return [...this.squares, ...this.paces].reduce((n, s) => n + (s?.bytes ?? 0), 0); }
+
+  /** What its people may do on square `k` of its ground (`footing`): 0 if they can't walk there. */
+  walk(k) { const j = Math.floor(k / this.wide), n = SQUARE / CELL; return this.paces[Math.floor(j / n)]?.at(k % this.wide, j % n) ?? 0; }
+
+  /** Every square they may walk on, with what it is, handed to `fn(square, what)`. */
+  eachPace(fn) {
+    const { wide } = this, row = new Uint8Array(wide);
+    this.paces.forEach((p, n) => { for (let j = 0; j < p.h; j++) p.read(0, j, wide, 1, row).forEach((g, i) => { if (g) fn((n * (SQUARE / CELL) + j) * wide + i, g); }); });
+  }
 
   /** Whether all of it that's seen in a box is painted. */
   ready(x0, y0, x1, y1) {
@@ -494,10 +504,18 @@ export class TownPicture {
     return !![[0, 0], [by, 0], [-by, 0], [0, by], [0, -by]].slice(0, by ? 5 : 1).some(([a, b]) => this.standing(x + a, y + b).m);
   }
 
+  /** Whether it covers all of the ground in a box, felt for at points no more than `STREET` units apart (the least of its lanes is broader): nobody will ever see what lies there. */
+  covers(x0, y0, x1, y1) {
+    const b = this.box, nx = Math.ceil((x1 - x0) / STREET), ny = Math.ceil((y1 - y0) / STREET);
+    if (x0 < b.x0 || y0 < b.y0 || x1 > b.x1 || y1 > b.y1) return false;
+    for (let j = 0; j <= ny; j++) for (let i = 0; i <= nx; i++) if (!this.standing(x0 + ((x1 - x0) * i) / nx, y0 + ((y1 - y0) * j) / ny).m) return false;
+    return true;
+  }
+
   /** Whether its picture hides a point, or comes within a pixel of the south of it: once it's painted, as it's read off the picture itself. */
   hides(x, y) {
     if (!inBox(this.box, x, y)) return false;
-    const i = Math.floor((x - this.x) * U), j = Math.floor((y - this.y) * U), at = (j) => this.squares[Math.floor(j / SQUARE) * this.cols + Math.floor(i / SQUARE)]?.[(j % SQUARE) * SQUARE + (i % SQUARE)] > CAST_ON;
+    const i = Math.floor((x - this.x) * U), j = Math.floor((y - this.y) * U), at = (j) => this.squares[Math.floor(j / SQUARE) * this.cols + Math.floor(i / SQUARE)]?.at(i % SQUARE, j % SQUARE) > CAST_ON;
     return at(j) || at(j + 1);
   }
 
@@ -523,26 +541,27 @@ export class TownPicture {
     const im = new Uint8ClampedArray(w * h * 4), inks = this.#inks, flat = cast === 'sea' ? WASH : cast ? [...rgb(SHADE), 255] : null, share = 1 / (k * k);
     let any = false;
     const sum = k > 1 ? new Uint32Array(w * h * 4) : null;
-    for (let y = j0; y < Math.min(this.H, j0 + h * k); y++) {
-      const line = Math.floor(y / SQUARE) * this.cols, v = (y % SQUARE) * SQUARE, r = Math.floor((y - j0) / k) * w;
-      for (let c = Math.floor(i0 / SQUARE); c < this.cols && c * SQUARE < i0 + w * k; c++) {
-        const s = this.squares[line + c];
-        if (!s) continue;
-        const from = c * SQUARE;
-        for (let x = Math.max(i0, from); x < Math.min(from + SQUARE, i0 + w * k); x++) {
-          const n = s[v + x - from];
+    const j1 = Math.min(this.H, j0 + h * k), i1 = Math.min(this.W, i0 + w * k), out = new Uint8Array(SQUARE * SQUARE);
+    for (let b = Math.floor(j0 / SQUARE); b * SQUARE < j1; b++) for (let c = Math.floor(i0 / SQUARE); c < this.cols && c * SQUARE < i1; c++) {
+      const s = this.squares[b * this.cols + c];
+      if (!s) continue;
+      const X = c * SQUARE, Y = b * SQUARE, x0 = Math.max(i0, X), y0 = Math.max(j0, Y), wide = Math.min(X + SQUARE, i1) - x0, deep = Math.min(Y + SQUARE, j1) - y0;
+      s.read(x0 - X, y0 - Y, wide, deep, out);
+      for (let y = 0, e = 0; y < deep; y++) {
+        const r = Math.floor((y0 + y - j0) / k) * w;
+        for (let x = x0 - i0; x < x0 - i0 + wide; x++) {
+          const n = out[e++];
           if (!n || (n === CAST_ON) !== !!cast) continue;
           any = true;
-          const q = (r + Math.floor((x - i0) / k)) * 4;
+          const q = (r + Math.floor(x / k)) * 4;
           if (sum) { sum[q + 3]++; if (!flat) { sum[q] += inks[n * 3]; sum[q + 1] += inks[n * 3 + 1]; sum[q + 2] += inks[n * 3 + 2]; } } else if (flat) { im[q] = flat[0]; im[q + 1] = flat[1]; im[q + 2] = flat[2]; im[q + 3] = flat[3]; } else { im[q] = inks[n * 3]; im[q + 1] = inks[n * 3 + 1]; im[q + 2] = inks[n * 3 + 2]; im[q + 3] = 255; }
         }
       }
     }
     if (!any) return;
     if (sum) for (let q = 0; q < sum.length; q += 4) if (sum[q + 3]) { const n = sum[q + 3]; for (let e = 0; e < 3; e++) im[q + e] = flat ? flat[e] : sum[q + e] / n; im[q + 3] = (flat?.[3] ?? 255) * n * share; }
-    if (!paper || paper.canvas.width < w || paper.canvas.height < h) { const was = paper?.canvas; if (was) was.width = was.height = 0; paper = freshContext(Math.max(w, was ? 0 : 300), Math.max(h, 300)); }
+    const paper = scratch(w, h);
     if (!paper) return;
-    paper.clearRect(0, 0, paper.canvas.width, paper.canvas.height);
     paper.putImageData(new ImageData(im, w, h), 0, 0);
     const o = cam.toScreen(this.x, this.y), dev = (n) => Math.round(n * dpr) / dpr;
     ctx.imageSmoothingEnabled = p * dpr < 1;
@@ -550,4 +569,3 @@ export class TownPicture {
     ctx.imageSmoothingEnabled = false;
   }
 }
-let paper = null; // (what each tile's share of a town is put together on)

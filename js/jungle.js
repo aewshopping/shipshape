@@ -4,6 +4,7 @@
 // owner has passed it all, piece by piece (lab/jungle.html).
 
 import { ART_UNIT as U, hash } from './pixels.js';
+import { Shape } from './packed.js';
 import { fbm } from './chart.js';
 import { DRAUGHT } from './config.js';
 import { STRIP } from './coast.js';
@@ -228,17 +229,17 @@ function back({ survey }, x0, y0, x1, y1) {
 /** The roof wherever it lies in the box `B`, as a shape filled with its patch, and over it every area of bare granite. */
 function areas(survey, ch, B) {
   const x0 = Math.floor(B.minX / ROOF_CELL) * ROOF_CELL, y0 = Math.floor(B.minY / ROOF_CELL) * ROOF_CELL, nx = Math.ceil((B.maxX - x0) / ROOF_CELL), ny = Math.ceil((B.maxY - y0) / ROOF_CELL);
-  const path = new Path2D(), c = ROOF_CELL * U;
-  let any = false;
+  const shape = new Shape(), c = ROOF_CELL * U;
   if (grovesOf(survey.recipe)) return graniteShore(survey, ch, B);
   for (let j = 0; j < ny; j++) for (let i = 0, from = -1; i <= nx; i++) {
     const on = i < nx && survey.lie.far.at(x0 + (i + 0.5) * ROOF_CELL, y0 + (j + 0.5) * ROOF_CELL) > ROOF;
     if (on && from < 0) from = i;
-    else if (!on && from >= 0) { path.rect(from * c, j * c, (i - from) * c, c); from = -1; any = true; }
+    else if (!on && from >= 0) { shape.rect(from * c, j * c, (i - from) * c, c); from = -1; }
   }
+  shape.done();
   const phase = [x0, y0].map((v) => (((v * U) % ROOF_PATCH) + ROOF_PATCH) % ROOF_PATCH);
-  const leaves = { x0, y0, w: nx * c, h: ny * c, r: -1e9, cx: 0, cy: 0, edge: () => -1, phase, soft: null, path: () => path, fill: roofPatch };
-  return [...(any ? [leaves] : []), ...graniteShore(survey, ch, B)];
+  const leaves = { x0, y0, w: nx * c, h: ny * c, r: -1e9, cx: 0, cy: 0, edge: () => -1, phase, soft: null, path: () => shape.path(), held: () => shape.bytes, fill: roofPatch };
+  return [...(shape.bytes ? [leaves] : []), ...graniteShore(survey, ch, B)];
 }
 
 /** Whether the jungle's at its thickest: no clearings, and its trees crowded together from the back of the beach. */

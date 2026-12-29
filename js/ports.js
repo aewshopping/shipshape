@@ -492,7 +492,7 @@ export const PORTS = {
     town: {
       style: 'ottoman', sheer: -0.5,
       castle: [[859, 566], [884, 557], [899, 547], [905.6, 535], [931.4, 548.8], [937, 561], [941.5, 577], [947, 594], [948.4, 599], [951, 628], [951.6, 633], [956, 647], [963, 664], [960, 682], [954, 696], [944, 714], [932, 728], [920, 738], [908, 700], [901, 677], [855, 662], [853, 640], [854, 600]], // the Seraglio, in its park, with a strip of beach outside its walls for the batteries
-      towers: [[902.4, 540.6], [932.6, 552], [947.3, 595], [951.6, 631.6]], // ...the greater towers of its wall, where that runs into the batteries built in it
+      towers: [[902.4, 540.6], [932.6, 552], [945.4, 589.4], [951.6, 631.6]], // ...the greater towers of its wall, where that runs into the batteries built in it
       parks: [[[628, 640], [664, 636], [672, 672], [640, 682]]], // the Old Palace, where the last Sultan's ladies are sent
       wards: [
         // (`rampart`, the first and last corners of each length of the sea walls.)

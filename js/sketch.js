@@ -5,7 +5,7 @@
 // where it lay last meanwhile. No DOM: it only makes pixels.
 
 import { readChart, writeChart } from './atlas.js';
-import { layLand, surveysOf } from './chart.js';
+import { groundSquares, layLand, surveysOf } from './chart.js';
 import { MAPS } from './atlas.js';
 import { Shores, shoresRecipe } from './coast.js';
 import { DRAUGHT, MAP, TERRAIN } from './config.js';
@@ -129,10 +129,10 @@ const pieceOf = ({ dx, dy, survey }) => ({ dx, dy, bounds: survey.bounds, height
 export const piecesOf = (land) => (land ? land.isles ?? [land] : []).map(pieceOf);
 
 // The finished squares at most, each look's trees and patches, the granite's, and an island's hilltop (MB); a port's town, the works before it, and each fort of its; a rock's shapes, a unit of its length (bytes).
-const HELD = { tiles: 28, tropic: 1.2, desert: 4, jungle: 4, limestone: 5, aegean: 1, olives: 3.4, marsh: 1, granite: 2, hilltop: 0.7, ledge: 2500, outcrop: 600, town: 2.5, outworks: 1.7, ottoman: 16, bosphorus: 5.3, fort: 0.6, mountain: 10.2 };
+const HELD = { tiles: 28, tropic: 1.2, desert: 4, jungle: 4, limestone: 5, aegean: 1, olives: 3.4, marsh: 1, granite: 2, hilltop: 0.7, ledge: 500, outcrop: 120, surf: 1.5, town: 0.7, outworks: 0.2, ottoman: 4.9, bosphorus: 1.9, fort: 0.1, mountain: 1 };
 /**
  * About how many megabytes a battle on this `land` holds once every bit of it has been looked at close to, as the settings menu reckons it
- * (`Land.cost`), from what's laid of it and nothing painted: its heights, its ground at four bytes a square unit and a little more, the shapes of its rock,
+ * (`Land.cost`), from what's laid of it and nothing painted: its heights, its ground at four bytes a square unit (or one, inland) and a little more, the shapes of its rock,
  * and what's the same however large it is (`HELD`). Put it right by these figures if what land is painted with changes: `lab/map-weight.cjs` sets the two side by side.
  * Told by what it goes on: what `every` map holds, its `mainland`, islands (`isles`), the `rock` of their shores, and its `shoals`.
  */
@@ -144,9 +144,10 @@ export function weighs(land) {
     if (known.has(survey.key)) continue;
     known.add(survey.key);
     const B = survey.bounds, { coast, look, stone, outcrops, shoal } = survey.recipe, R = MAP.half + 90, mine = coast ? 'mainland' : shoal ? 'shoals' : 'isles';
-    const across = (lo, hi, d) => (coast ? Math.max(0, Math.min(hi, R - d) - Math.max(lo, -R - d)) : hi - lo); // (a coast is only painted a little past the map's edge)
-    const area = across(B.minX, B.maxX, dx) * across(B.minY, B.maxY, dy);
-    parts[mine] += (survey.chart.v.length * 4 + area * (look ? 5 : 6)) / MB; // (one of them for the points its surf runs along)
+    // (A coast is only painted a little past the map's edge, in squares; an island all of a piece.)
+    const area = (B.maxX - B.minX) * (B.maxY - B.minY), shown = coast && groundSquares(survey, { minX: Math.max(B.minX, -R - dx), maxX: Math.min(B.maxX, R - dx), minY: Math.max(B.minY, -R - dy), maxY: Math.min(B.maxY, R - dy) });
+    const ground = coast ? shown.reduce((s, q) => s + (4 * (q.i1 - q.i0 + 2 * q.rim) * (q.j1 - q.j0 + 2 * q.rim)) / q.coarse ** 2, 0) + HELD.surf * MB : area * (look ? 5 : 6);
+    parts[mine] += (survey.chart.v.length * 4 + ground) / MB; // (one of an island's bytes for the points its surf runs along)
     if (survey.town) parts.mainland += HELD[survey.recipe.town.style] ?? HELD.town; // (Constantinople's is far the greatest)
     if (survey.recipe.outworks) parts.mainland += HELD[survey.recipe.outworks.style] ?? HELD.outworks;
     if (survey.recipe.bluffs?.some((b) => b.crest)) parts.mainland += HELD.mountain;

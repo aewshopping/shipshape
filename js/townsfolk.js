@@ -300,13 +300,17 @@ export class Crowd {
    * without, in the market and along the main streets (`haunts`, the squares of each); only a few are down the lanes.
    */
   constructor(town, many = 90, guards = 8) {
-    Object.assign(this, { town, walk: town.walk.slice(), all: [] });
+    Object.assign(this, { town, beyond: new Map(), all: [] }); // (`beyond`, the squares of the roads outside its gates, which are no part of its picture)
     const haunts = this.#haunts();
     const spots = { [LANE]: [], [DOOR]: [], [QUAY]: [], [YARD]: [] }, folk = Object.entries(peopleOf(town.plan.style)), lot = folk.filter(([k]) => !isGuard(k)).flatMap(([k, b]) => Array(b.share).fill(k));
-    this.walk.forEach((g, k) => { if (g) spots[g].push(k); });
+    town.eachPace((k, g) => spots[g].push(k));
+    for (const [k, g] of this.beyond) spots[g].push(k);
     this.haunts = haunts.filter((h) => h.length);
     this.#due = { n: 0, many, all: many + guards, spots, lot, sentry: folk.find(([k]) => isGuard(k))[0] };
   }
+
+  /** What square `k` is to walk on (`footing` in townArt.js), 0 if nobody can. */
+  walk(k) { return this.beyond.get(k) ?? this.town.walk(k); }
 
   /** Where a square of the town's ground lies, in the frame of its land. */
   #at(k) { return { x: this.town.x + ((k % this.town.wide) + 0.5) * (CELL / U), y: this.town.y + (Math.floor(k / this.town.wide) + 0.5) * (CELL / U) }; }
@@ -319,13 +323,22 @@ export class Crowd {
       const [bx, by_] = pts[n - 1], ex = ax - bx, ey = ay - by_, t = Math.max(0, Math.min(1, ((x - bx) * ex + (y - by_) * ey) / (ex * ex + ey * ey)));
       return (x - bx - ex * t) ** 2 + (y - by_ - ey * t) ** 2 < by * by;
     }));
-    for (let k = 0; k < wide * deep; k++) {
-      const { x, y } = this.#at(k), g = gates.findIndex((p) => (p.x - x) ** 2 + (p.y - y) ** 2 < ABOUT * ABOUT);
-      // Outside the gate the road is no part of the town's picture; nobody stands on it where the wall's drawn over him.
-      if (!this.walk[k] && g >= 0 && near(roads, x, y, 3) && !this.town.hides(x, y)) this.walk[k] = LANE;
-      if (this.walk[k] !== LANE && this.walk[k] !== QUAY) continue;
-      if (g >= 0) out[g].push(k); else if ((mx - x) ** 2 + (my - y) ** 2 < broad * broad) out.at(-2).push(k); else if (near(streets, x, y, 2.4)) out.at(-1).push(k);
+    const about = (x, y) => gates.findIndex((p) => (p.x - x) ** 2 + (p.y - y) ** 2 < ABOUT * ABOUT), R = Math.ceil((ABOUT * U) / CELL);
+    // Outside the gate the road is no part of the town's picture; nobody stands on it where the wall's drawn over him.
+    for (const p of gates) {
+      const i = Math.floor(((p.x - this.town.x) * U) / CELL), j = Math.floor(((p.y - this.town.y) * U) / CELL);
+      for (let b = Math.max(0, j - R); b <= Math.min(deep - 1, j + R); b++) for (let a = Math.max(0, i - R); a <= Math.min(wide - 1, i + R); a++) {
+        const k = b * wide + a, { x, y } = this.#at(k);
+        if (!this.walk(k) && about(x, y) >= 0 && near(roads, x, y, 3) && !this.town.hides(x, y)) this.beyond.set(k, LANE);
+      }
     }
+    const sort = (k, what) => {
+      if (what !== LANE && what !== QUAY) return;
+      const { x, y } = this.#at(k), g = about(x, y);
+      if (g >= 0) out[g].push(k); else if ((mx - x) ** 2 + (my - y) ** 2 < broad * broad) out.at(-2).push(k); else if (near(streets, x, y, 2.4)) out.at(-1).push(k);
+    };
+    this.town.eachPace(sort);
+    for (const [k, what] of this.beyond) sort(k, what);
     return out;
   }
 
@@ -333,7 +346,7 @@ export class Crowd {
   #haunt(where, a = null) {
     for (let n = 0; n < 12; n++) {
       const k = any(any(this.haunts));
-      if (!where.includes(this.walk[k])) continue;
+      if (!where.includes(this.walk(k))) continue;
       const p = this.#at(k), off = a ? Math.max(Math.abs(p.x - a.x), Math.abs(p.y - a.y)) : 0;
       if (off < (REACH * CELL * 0.85) / U) return k;
     }
@@ -367,10 +380,10 @@ export class Crowd {
     from[line[0]] = line[0];
     for (let q = 0; q < n && q < most; q++) {
       const c = line[q], i = c % side, j = (c - i) / side;
-      if (is(this.walk[(y0 + j) * this.town.wide + x0 + i], (y0 + j) * this.town.wide + x0 + i)) { end = c; break; }
+      if (is(this.walk((y0 + j) * this.town.wide + x0 + i), (y0 + j) * this.town.wide + x0 + i)) { end = c; break; }
       for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, -1], [1, -1], [-1, 1]]) {
         const a = i + di, b = j + dj, x = x0 + a, y = y0 + b, m = b * side + a;
-        if (a < 0 || b < 0 || a >= side || b >= side || x < 0 || y < 0 || x >= this.town.wide || y >= this.town.deep || from[m] >= 0 || !where.includes(this.walk[y * this.town.wide + x])) continue;
+        if (a < 0 || b < 0 || a >= side || b >= side || x < 0 || y < 0 || x >= this.town.wide || y >= this.town.deep || from[m] >= 0 || !where.includes(this.walk(y * this.town.wide + x))) continue;
         from[m] = c;
         line[n++] = m;
       }
@@ -398,7 +411,7 @@ export class Crowd {
       const to = !errand && !isGuard(a.kind) && this.haunts.length && Math.random() > ASTRAY ? this.#haunt(b.where, a) : -1, way = this.#way(a.k, b.where, errand ? (g) => g === DOOR && Math.random() < 0.02 : (_, m) => m === to, to < 0 ? undefined : LONGEST);
       if (to >= 0 && way.path.at(-1) !== to) return go('stand', pick(SPELL.stand)); // (no way to it from here: he thinks again)
       a.path = way.path;
-      a.enters = errand && this.walk[a.path.at(-1)] === DOOR;
+      a.enters = errand && this.walk(a.path.at(-1)) === DOOR;
       return go('walk', 99);
     }
     if (r < 0.2) go('stand', pick(SPELL.stand)); else if (r < 0.93) { a.clock = 0; go('act', pick(SPELL.act)); } else go('rest', pick(SPELL.rest));
@@ -434,7 +447,7 @@ export class Crowd {
     if (a.what === 'indoors') { a.t = Math.max(a.t, pick(HIDE)); return; }
     if (isGuard(a.kind)) { a.what = 'act'; a.t = pick(HIDE); return; }
     if (EVERYBODY[a.kind].sheds && !a.left) a.left = { x: a.x, y: a.y, k: a.k };
-    const { where } = EVERYBODY[a.kind], door = () => this.walk[a.path.at(-1) ?? a.k] === DOOR;
+    const { where } = EVERYBODY[a.kind], door = () => this.walk(a.path.at(-1) ?? a.k) === DOOR;
     a.path = this.#way(a.k, where, (g) => g === DOOR && Math.random() < 0.012).path;
     if (!door() && where.includes(DOOR)) a.path = this.#way(a.k, where, (g) => g === DOOR).path; // (he's passed them all by: the nearest, then)
     a.enters = door();
@@ -451,7 +464,7 @@ export class Crowd {
     if (d < LEAST) return;
     const seen = [], show = (pose, { x, y, k }) => {
       if (!cam.inSight(x + dx, y + dy, 5)) return;
-      const s = cam.toScreen(x + dx, y + dy), up = Math.round(RISE[this.walk[k]] * 0.35 * U);
+      const s = cam.toScreen(x + dx, y + dy), up = Math.round(RISE[this.walk(k)] * 0.35 * U);
       seen.push({ pose, x: s.x * dpr, y: s.y * dpr - up * d, by: y });
     };
     for (const a of this.all) {

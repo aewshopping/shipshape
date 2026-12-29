@@ -181,7 +181,10 @@ still crisp: blur beside crisp reads as fog.
   frame; a tile still missing has its ground drawn live in its place, so nothing is ever blank. Open sea gets no
   tile. Canvases are recycled, never cast off.
 * **A mainland is painted a square at a time**, those nearest the glass first, between frames, and only as far as the map's edge and a
-  little beyond (`SQUARE`, `BEYOND`): about 1.5 s in all on a desktop, but what's in sight first. A tile waits till its squares are done.
+  little beyond (`groundSquares`, `BEYOND`): about 1.5 s in all on a desktop, but what's in sight first. A tile waits till its squares are done.
+  A square with no beach nor shallows in it is painted at half the fineness: it's soft ground, so it can't be told from the other, and takes a quarter of the work and the memory. Not a marsh, though: its creeks went woolly.
+* **What's never seen isn't painted.** Under a town that covers it there's one colour to a lot, and no field, hedge nor tree.
+* **Keep what's painted packed** (`packed.js`). A picture of few colours holds in a sixth of its canvas or less, and unpacks into a tile in a millisecond or two.
 * **What repeats is nearly free; what's worked out point by point is dear.** The open sea is one tile laid over and over. So is a mainland's ground behind the strip near the
   shore (`back` in its look), and its rock is one patch of rubble cut to each outcrop's shape (`path`). Work out afresh only what must follow the shore: the shallows, the beach
   and a strip behind it. A patch must meet at its edges (`ring`), be soft where the ground is soft, and be too big to be seen twice. The pattern is in `GUIDES/map-types.md`, section 1.

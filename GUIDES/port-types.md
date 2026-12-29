@@ -204,11 +204,13 @@ for the ground raised under it. The battery works, fights and falls as it does a
   | --- | --- | --- |
   | Its walls | A great face of wall below the parapet, with a pale moulding round it (`RAISED.footing`, `CORDON` in `masonry.js`) | Only its parapet, flush with the quay or ground |
   | Its shadow | Nearly twice as long as anything else's, over beach, quay and sea (`RAISED.shade`) | Short, but always there, just past the quay's edge (`RAISED.low`): with none it looked flat |
-  | Its gate | A ramp down | On the level |
+  | Its gate | A ramp down | A short flight of steps (`Plinth.onSteps`), or straight on along the paving where it's part of a mole or quay (`wings`) |
   | Irons and boarders | Can't reach it: men must land and storm it | Can, from a ship alongside |
 
   Both shadows are `Plinth.shades`. Never give a low one a face or a long shadow, nor a high one less, and look at the two in one picture, close to and from far out, to see they can't be taken for each other. The Grapple button leaves out those that stand too high (`steepTo`), and a tap on one says why.
 * **The rules know one at ground level is part of its quay**: the quay it holds isn't in the way of its own guns (`Island.top`), and nobody walks through a wing (`footing`).
+* **How its people get in and out is plain to see** (the owner's): look at every battery's gate close up, and see there's a ramp, steps or open paving at it, with nothing growing, standing or built across it. The Cannon Gate at the Porte had only a gap in its wall, and it looked shut in.
+* **One by a town's or a castle's wall is part of that wall** (the owner's, at the Seraglio): the ring of wall runs right into the fort's sides, with a tower of the wall's own (`towers`) at each join, and the fort is in the wall's stone (`of`, `banded`; `floor` for its paving, if that's another).
 * **It has a way out on foot** (the owner's): a gate, a ramp down if it's built up, and a path (`way`), clear of the blast (48 units), over dry ground and through nobody's wall. Its people run down it when it's ordered blown up. `town-check` proves each one. Their train burns longer than any other battery's (`FORT.train`), as they've further to run. At Tripoli all 24 get clear of four of the six, about 22 of the castle's and 20 of the Lantern Battery's, whose way doubles back along the mole.
 * See them with `node lab/snap.cjs "town.html?at=354,468,2;334,562,2" <file.png> 1980` (points of the plate, and how many pixels of the screen to one of art; `&guns=4` for another number of guns).
 
@@ -315,8 +317,8 @@ doors, run indoors from a gun, and are never drawn where a roof would hide them 
 
 **Before it goes in the game**
 
-* **Its memory**: the number of each pixel's colour is kept, a byte apiece (Tripoli's has 184; a town may have 253), in squares of 128 pixels with the empty ones left out: 2.5 MB, where the picture whole would be 32. They're read out into the land's own
-  tiles as those are painted, after the ground and before the trees. The whole map comes to about 34.5 MB besides its finished squares, with 0.6 for each fort. `HELD.town` and `HELD.fort` in `sketch.js` are what the map page reckons for them.
+* **Its memory**: the number of each pixel's colour is kept, a byte apiece (Tripoli's has 184; a town may have 253), in squares of 128 pixels with the empty ones left out: 2.5 MB, where the picture whole would be 32, and packed (`packed.js`) well under half that. They're read out into the land's own
+  tiles as those are painted, after the ground and before the trees. The whole map comes to about 24 MB besides its finished squares. `HELD.town` and `HELD.fort` in `sketch.js` are what the map page reckons for them.
 * **Its time**: about 4 to 5 s of work, shared among up to four workers (`townWorker.js`), or done on the page a strip at a time if there are none; the ground and the ships are there meanwhile. Ask what stands at each point once, and only of things whose box it's in.
 * **Its shore**: `Town.under` raises the land beneath all that's built, a few units beyond each wall and round each tower (`FEET`, `TOWER`), and its foot is rock to a hull.
 * **Prove it**: `node lab/town-check.mjs` (nothing shows through it, its colours fit a byte, none of it or its roads stands in the sea, a road or a quay leads from every gate, every battery has a way out, all its lanes can be walked).
@@ -402,7 +404,7 @@ What a port may now have, or do without:
 * **A style of its own**: `style` in its `town`, a file beside `barbary.js` that answers `townOf` alike (`knights.js`), chosen in `townArt.js`, which the workers go by too; and its people's dress in `townsfolk.js` (`MALTESE`).
 
 * **A great city** (Constantinople's, `ottoman.js`): `sights`, each a building known by name with a drawing of its own, set where the plate has it, in among `wards` whose houses fit themselves round it; `parks`, walled gardens; `groves`, burial grounds; `rampart`, on a ward, which stretches of its edge are wall. What lies over the water is `country`, a second picture with nobody in it,
-  as Gibraltar's outworks are. It's the heaviest port by some way: 19 MB of town where Toulon's is 7, and 57 MB in all against 34 to 42 for the rest (`lab/map-weight.cjs`; the map page adds the most tiles there may be, so says about 85). It takes 14 s with one hand to paint, 5 to 10 in a browser. Any greater should be drawn smaller.
+  as Gibraltar's outworks are. It's the heaviest port by some way: 7 MB of town and country where Toulon's is under 1, and 38 MB in all against 20 to 27 for the rest (`lab/map-weight.cjs`; the map page adds the most tiles there may be, so says about 64). It takes 14 s with one hand to paint, 5 to 10 in a browser. Any greater should be drawn smaller.
 * **A map's `figure` of two digits**: ports run to 10 and on. `readChart` tells one by the nought before its seed, so old numbers read as they did (`atlas.js`).
 
 * **A mountain** (Gibraltar's Rock): an entry in `bluffs` with a `foot` and a `crest` in place of a `rim` (`Mountain`), painted by `mountainArt.js`, and shown on the small charts too (`mountains` in `sketch.js`, `HELD.mountain` for what it holds). It takes about a second of the painting, and nothing but the squares it lies in waits for it. Trace its outline whole from the air first, as one shape. It shelters what's behind it from the sea, so `port-check` must be run after moving it: ended where the real one ends, it left open the back of a battery there was then at Windmill Hill, so it runs on further south.

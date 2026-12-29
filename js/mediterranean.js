@@ -7,6 +7,7 @@
 // laid over the back country meets the ground worked out behind the beach and all that's planted agrees with both.
 
 import { ART_UNIT as U, hash } from './pixels.js';
+import { Shape } from './packed.js';
 import { DRAUGHT } from './config.js';
 import { STRIP } from './coast.js';
 import { onRelight } from './palette.js';
@@ -220,8 +221,8 @@ function quad(at, inset, fill, size, seams = []) {
   const w = Math.ceil((Math.max(...at.map((p) => p[0])) - x0) * U), h = Math.ceil((Math.max(...at.map((p) => p[1])) - y0) * U);
   let shape = null;
   const path = () => {
-    if (shape) return shape;
-    shape = new Path2D(); shape.bytes = 0;
+    if (shape) return shape.path();
+    shape = new Shape();
     for (let j = 0; j < h; j++) {
       let lo = 0, hi = w;
       const y = y0 + (j + 0.5) / U;
@@ -231,9 +232,9 @@ function quad(at, inset, fill, size, seams = []) {
         if (Math.abs(nx) < 1e-6) { if (c < 0) hi = -1; } else if (nx > 0) lo = Math.max(lo, (-c / nx - x0) * U); else hi = Math.min(hi, (-c / nx - x0) * U);
       });
       const a = Math.round(lo), b = Math.round(hi);
-      if (b > a) { shape.rect(a, j, b - a, 1); shape.bytes += 40; }
+      if (b > a) shape.rect(a, j, b - a, 1);
     }
-    return shape;
+    return shape.done().path();
   };
   return { x0, y0, w, h, r: -1e9, cx: 0, cy: 0, edge: () => -1, phase: [wrap(x0 * U, size), wrap(y0 * U, size)], soft: null, path, held: () => shape?.bytes ?? 0, fill };
 }
@@ -305,8 +306,8 @@ function look(name, { ground, edge = 'sand', bed = () => null, worked = null, ..
 
 const B4 = (B, x, y) => x > B.minX && x < B.maxX && y > B.minY && y < B.maxY;
 /** Whether anything may take root at a point: `least` units behind the beach, clear of streams, and of rock by `by` units. */
-function rooted({ survey, ch, areas }, x, y, by = 1.5, least = 1) {
-  return B4(survey.bounds, x, y) && behindBeach(survey, x, y, ch.at(x, y)) > least && !(survey.lie && survey.lie.far.at(x, y) < STRIP && survey.lie.gully(x, y) > -0.3) && !onRock(areas, x, y, by, 4);
+function rooted({ survey, ch, areas, hidden }, x, y, by = 1.5, least = 1) {
+  return !hidden?.(x, y) && B4(survey.bounds, x, y) && behindBeach(survey, x, y, ch.at(x, y)) > least && !(survey.lie && survey.lie.far.at(x, y) < STRIP && survey.lie.gully(x, y) > -0.3) && !onRock(areas, x, y, by, 4);
 }
 
 /** What grows on the sand itself, along the crest of a spit and the back of a beach: `list` of low plants, thinly, more of them the thicker the land's grown. */
@@ -338,7 +339,7 @@ function limeAreas(survey, ch, B) {
   const M = site.R * 1.25 + 4, x0 = 2 * Math.floor((site.x - M) / 2), y0 = 2 * Math.floor((site.y - M) / 2), w = 2 * Math.ceil(M * U), step = (by) => (x, y) => site.edge(x, y) - by;
   // Up in two or three steps, as its ledges at the shore are.
   let held = 0;
-  const shape = (by) => { let kept = null; return () => { if (!kept) held += (kept = outline(step(by), step(by), x0, y0, w, w, 4.5)).bytes; return kept; }; };
+  const shape = (by) => { let kept = null; return () => { if (!kept) held += (kept = outline(step(by), step(by), x0, y0, w, w, 4.5)).bytes; return kept.path(); }; };
   const layers = [0, 7, 15].flatMap((by, k) => { const path = shape(by); return [...some(k ? 4 : 0, (f) => ({ path, fill: () => rockFills('lime').face, by: [1, 4 - f] })), { path, fill: () => rockFills('lime').dry, by: [0, k ? -1 : 0] }]; });
   return [{ x0, y0, w, h: w, hill: true, edge: site.edge, cx: site.x, cy: site.y, r: M, phase: [wrap(x0 * U, 384), wrap(y0 * U, 384)], soft: ['lime', 3], path: layers[0].path, layers, held: () => held }, ...ledges];
 }
@@ -599,15 +600,15 @@ export const marsh = look('marsh', {
   edge: 'silt',
   areas(survey, ch, B) {
     const m = beds(grownOf(survey)), x0 = Math.floor(B.minX / BED) * BED, y0 = Math.floor(B.minY / BED) * BED, nx = Math.ceil((B.maxX - x0) / BED), ny = Math.ceil((B.maxY - y0) / BED), c = BED * U;
-    const path = new Path2D();
-    let any = 0;
+    const shape = new Shape();
     for (let j = 0; j < ny; j++) for (let i = 0, from = -1; i <= nx; i++) {
       const x = x0 + (i + 0.5) * BED, y = y0 + (j + 0.5) * BED, on = i < nx && RIM.every(([a, b]) => bedAt(m, x + a * BED, y + b * BED)) && reedy(survey, ch, x, y);
       if (on && from < 0) from = i;
-      else if (!on && from >= 0) { path.rect(from * c, j * c, (i - from) * c, c); from = -1; any += 40; }
+      else if (!on && from >= 0) { shape.rect(from * c, j * c, (i - from) * c, c); from = -1; }
     }
-    const bed = { x0, y0, w: nx * c, h: ny * c, r: -1e9, cx: 0, cy: 0, edge: () => -1, phase: [wrap(x0 * U, REEDS), wrap(y0 * U, REEDS)], soft: null, path: () => path, held: () => any, fill: reedPatch };
-    return [...(any ? [bed] : []), ...(survey.lie ? outcropsOf : isleRock)(survey, ch, B, 'oldrock')];
+    shape.done();
+    const bed = { x0, y0, w: nx * c, h: ny * c, r: -1e9, cx: 0, cy: 0, edge: () => -1, phase: [wrap(x0 * U, REEDS), wrap(y0 * U, REEDS)], soft: null, path: () => shape.path(), held: () => shape.bytes, fill: reedPatch };
+    return [...(shape.bytes ? [bed] : []), ...(survey.lie ? outcropsOf : isleRock)(survey, ch, B, 'oldrock')];
   },
   bed: (s, x, y, off) => (s.lie && off < STRIP ? brook(s, x, y, off, 'silt') : null),
   sea: olives.sea, calm: olives.calm,
