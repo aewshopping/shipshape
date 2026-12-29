@@ -317,6 +317,14 @@ const PLAIN = { shoals: 1, shore: 2, size: 1, bays: 2, fauna: 3 };
 export const leastHands = ({ hull }) => (HULLS[hull].dogged ? 1 : Math.round(CREW.strikeFrac * HULLS[hull].start.crew) + 2);
 /** Hands her kind is built to sail with, and the most she has berths for. */
 export const fullHands = ({ hull }) => HULLS[hull].start.crew;
+
+/** Nelson's men in the hold of a French ship, set free if she's taken (a rowing boat has no hold). */
+const heldIn = (s) => s.held ?? (s.hull === 'rowboat' ? 0 : Math.round(HELD * fullHands(s)));
+
+/** ...and all there are to be freed at a place, as `battleAt` gives the battle there, those ashore among them. */
+export function prisonersAt(place, campaign, { met, ships: { enemy } }) {
+  return enemy.reduce((n, s) => n + (HULLS[s.hull].fort ? 0 : heldIn(s)), !met && !campaign.won.includes(place) ? PLACES[place].held ?? 0 : 0);
+}
 const berths = new Map();
 export const mostHands = (d) => {
   const key = [d.hull, d.extra, d.guns, d.gunWeight].join();
@@ -553,7 +561,7 @@ export class Campaign {
     if (place === LAST && this.beaten && outcome !== 'won') { this.news = { place, outcome: 'again' }; return; }
     const had = this.men.length;
     const first = outcome === 'won' && !met && !this.won.includes(place); // (any prisoners ashore are freed with the place)
-    const freed = taken.reduce((n, s) => n + (s.french ? s.held ?? Math.round(HELD * fullHands(s)) : 0), first ? PLACES[place].held ?? 0 : 0);
+    const freed = taken.reduce((n, s) => n + (s.french ? heldIn(s) : 0), first ? PLACES[place].held ?? 0 : 0);
     if (first) this.won.push(place);
     const stayed = this.companies.ashore, self = this.men.find((m) => m.admiral), mate = this.men.find((m) => m.mate);
     const still = this.fleet.filter((s) => !lost.includes(s.name)).map((s) => (s.name in hurts ? { ...s, hurt: hurtOf(hurts[s.name]) } : s));

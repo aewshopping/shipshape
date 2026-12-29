@@ -119,12 +119,13 @@ Every ship has exactly the same speed, turning, guns, crew and range.
 
 **Start** offers a **Campaign**, a **Custom battle** and a **Challenge battle** (still to be built).
 
-The Armament has beaten Nelson at the Nile, taken him prisoner, and is to sail for Gibraltar. You get the news on a beach in
-Cyprus, alone, with a rowing boat. The Armament isn't hunting you, but if it's at Gibraltar before you the war is lost: build a fleet
+First say what you're to be called. The Armament has beaten Nelson at the Nile, taken him prisoner, and is to sail for Gibraltar. You get the news on a beach in
+Cyprus from Thomas Softy, your old first mate, who has a rowing boat and tells you how things stand all through the campaign. Tap what's being said to have it
+all at once, and again to go on. The Armament isn't hunting you, but if it's at Gibraltar before you the war is lost: build a fleet
 from the ships you take on the way, be there first and hold it, and then sail for Toulon to free Nelson.
 
-Drag the map to look about, and pinch or turn the wheel to zoom; tap one of the gold places you can sail to, and what waits there is told under the map: the French,
-the neutrals, the land about, and whether it's by night or in a wind. **Set Sail** takes you there to fight.
+Drag the map to look about, and pinch or turn the wheel to zoom; tap one of the gold places you can sail to, and what waits there is told under the map: the French and
+any prisoners they hold, the neutrals, the land about, and whether it's by night or in a wind. **Set Sail** takes you there to fight.
 
 * **Turns.** To sail to the next place and fight there takes a turn, win or lose. The Armament lies at the Nile for four turns, repairing, and then goes a place
   a turn, as you do. You can see where the Armament lies, but not which way it will go: that differs from one campaign to the next. The page warns you of any
@@ -134,7 +135,7 @@ the neutrals, the land about, and whether it's by night or in a wind. **Set Sail
 * **Ships.** Every ship you hold when a battle is won is yours to keep, and is made good before the next. Begin with neutrals: the
   first of your men on a neutral's deck wins her over, crew and all. A ship you lose is gone for good.
 * **Sailors.** All your ships are manned from one company. It grows by the crews of the neutrals you win over and by Nelson's men, held
-  prisoner in each French ship you take: no others. The dead stay dead, and
+  prisoner in the French ships you take, more in some than in others, and in one or two of the ports: no others. The dead stay dead, and
   the wounded keep their wooden legs. Only you, the admiral, always live to fight the next battle.
 * **Fleet.** Before each battle, once you have more than one ship, you choose which of them sail and how many hands go in each. **Share out**
   does it for you. Whoever stays behind is safe, whatever comes of the battle.
@@ -143,15 +144,15 @@ the neutrals, the land about, and whether it's by night or in a wind. **Set Sail
   fights you again. Lose, and it sails on; but the ships you sank or took are gone from it for good. Beat it and there's no more race.
 * **Losing a battle** loses you every ship that sailed, but not those that stayed. You may fight there again or go another way. Get ships clear off the edge of the
   map instead, and you keep those and sail on. Abandon a battle and you lose only the turn.
-* **The way** is yours to choose: any line on the map can be sailed, either way. The quickest roads all go by Malta. The Sublime Porte, Sevastopol beyond
-  it, Venice, Tripoli, Genoa, Barcelona, Toulon and Lisbon lie off them: each has ships to be had, and costs you turns. To go back through a place
-  you've been to takes a turn too, but there's nobody left there to fight.
+* **The way** is yours to choose: any line on the map can be sailed, either way. The quickest roads all go by Malta. The Sublime Porte, the Black Sea beyond
+  it, the Venice Lagoon, Tripoli, the Ligurian Sea, Catalonia, Toulon and the Atlantic lie off them: each has ships to be had, and costs you turns. The further west, the harder the
+  fighting. Go back to a place you've been to and there's always a French patrol in it, the stronger the more ships and men you have, so there are ships and sailors to be had anywhere for a turn. A port you've won stays yours, batteries and all.
 * **The Sublime Porte** is the Sultan's, and he's your friend: his five batteries fire on any Frenchman who comes within their reach, but their own officers command them, and if your ships are lost they won't win the day for you.
 * **Gibraltar** is where the Armament is best met: you fight it in the harbour under the Rock, and hold the port and all six of its stone batteries, with their red-hot shot, besides your fleet. Come early and there's no battle till it does; **Wait**
   passes the time, and your fleet is repaired meanwhile. Lose there, or abandon the battle, and the campaign is over: nothing is left to stop the invasion of England.
 * **Toulon**, behind eight stone batteries, three of them with red-hot shot, is the last battle of all, once the Armament is beaten, wherever that was. Lose it then and you may try again with the fleet you had. You can go there sooner and try your luck, as at any other place, but it's
   stronger than nearly any fleet you'll have by then.
-* The land about a battle is what the map shows there, on the same sides. At Tripoli it's the harbour itself, with six batteries of six heavy guns: two on the mole, one under the
+* The land about a battle is what the map shows there, on the same sides, but no two battles have quite the same coast, except at the ports. You come in by the side you sailed from. At Tripoli it's the harbour itself, with six batteries of six heavy guns: two on the mole, one under the
   castle, one on the beach and two on the English Fort's height. At Malta too, with two batteries on each point of its mouth and two on the anchorage, but these are wooden: round shot breaks them down, and they burn. All must be taken, blown up or silenced to win there. A deep ship can't come in without passing under their guns; men in boats can storm any of them.
 * The game remembers how far you've come. **Start again** (tap it twice) begins a new campaign.
 
