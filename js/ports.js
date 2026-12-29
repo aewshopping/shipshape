@@ -33,8 +33,8 @@ const CLEAR = 88;    // units to seaward of its outermost bank that a port is ch
  * One of several towns together has `wards` instead of `walls` (`knights.js`, Malta's `style`): each its own `walls`, the way its `lanes` lie, in degrees, the `axis` its blocks are laid out from, where its main streets cross, and what `great` building or square fills any of them (counted along the lanes and across, 0 the first beyond the axis, -1 the first before it; `old` if its cross lanes don't meet). It needn't have a castle, a mole or a seawall.
  * A town shut in by a star of ramparts (`provence.js`, Toulon's `style`) has a `moat`, the line of the foot of its walls that the ditch runs before, with `curtains`, where in it each stretch between two bastions begins, and `ravelins`, outworks standing in the ditch, each a ring; its wards say which of their `walls` are `rampart`, and where the `houses` and the parade (`champ`) lie within them. `tower` is a great round one that stands alone: its middle, and how far to its wall, units.
  * `posts` are where its batteries stand and the way they face, in degrees clockwise from east, and the fort each is the front of (`Plinth`, bluffs.js: how `high` it's built up, its `shape`, the ramp of its stone (`of`) if it isn't
- * the honey-coloured sort, `sheer` if it's part of a quay's own wall, `lodge` for the ramp of its guardhouse's roof, and the `way` out of it, that its people run by); `moorings` where its ships ride at
- * anchor and `traders` where any neutrals do; `road` the middle of the anchorage, which its batteries are there to keep an attacker from, and `inner` the water inside the port, a ring, that none comes to but past their guns (only `lab/port-check.mjs` asks for either); `left` any draught with a way in under no guns, left so on purpose (that check lets it pass); and `enter` the side of the map an attacker comes in by, with how far along it the middle of where his ships are
+ * the honey-coloured sort, `sheer` if it's part of a quay's own wall, `lodge` for the ramp of its guardhouse's roof, `wings`, lines of parapet that carry the walls of one at ground level on along the quay it's built into, and the `way` out of it, that its people run by); `moorings` where its ships ride at
+ * anchor and `traders` where any neutrals do; `road` the middle of the anchorage, which its batteries are there to keep an attacker from, and `inner` the water inside the port, a ring, that none comes to but past their guns (only `lab/port-check.mjs` asks for either); `left` any draught with a way in under no guns, left so on purpose (that check lets it pass), and `bare` any battery with water behind it that no guns bear on, likewise; and `enter` the side of the map an attacker comes in by, with how far along it the middle of where his ships are
  * laid to begin with lies, and its length, units (how far in his zone comes, the reach of its batteries settles: `layHarbour`).
  */
 export const PORTS = {
@@ -326,7 +326,7 @@ export const PORTS = {
       [372, 470], [358, 490], [345, 510], [320, 535], [299, 560], [288, 590], [285, 620], [290, 650], [284, 673], [265, 682], [242, 692], [236, 720], [236, 745], [226, 756],
       [225, 780], [229, 810], [242, 830], [265, 845], [300, 849], [318, 856], [334, 874], [355, 888], [372, 876], [395, 884], [415, 884], [440, 886], [456, 905], [475, 921],
       [500, 924], [517, 908], [523, 882], [540, 865], [558, 850], [575, 842], [600, 845], [620, 835], [638, 824], [652, 840], [675, 850], [710, 855], [745, 860], [770, 859],
-      [786, 872], [780, 890], [756, 893], [737, 905], [731, 930], [737, 950], [760, 965], [785, 968], [802, 966], [813, 981], [806, 1000], [784, 1015], [770, 1034], [747, 1030],
+      [786, 872], [780, 890], [756, 893], [737, 905], [731, 930], [737, 950], [760, 962], [780, 960], [802, 958], [813, 981], [806, 1000], [784, 1015], [770, 1034], [747, 1030],
       [738, 1010], [700, 1000], [650, 995], [612, 993], [595, 1015], [575, 1045], [555, 1080], [540, 1110], [520, 1145], [501, 1175], [492, 1200], [482, 1230], [476, 1262], [482, 1285],
       [500, 1300], [513, 1318], [545, 1330], [575, 1343], [600, 1349], [619, 1343], [626, 1324], [641, 1306], [660, 1303], [674, 1319], [687, 1338], [710, 1339], [729, 1325], [738, 1300],
       [745, 1260], [749, 1226], [765, 1206], [790, 1195], [820, 1184], [845, 1165], [865, 1138], [874, 1107], [892, 1107], [915, 1130], [943, 1150], [946, 1165], [929, 1176], [916, 1196],
@@ -384,24 +384,24 @@ export const PORTS = {
       quays: [
         [[974, 366], [1086, 393], [1086, 405], [974, 378]], // the town's quay, along the old basin
         [[872, 314], [882, 313], [982, 334], [982, 374], [963, 378], [946, 377], [942, 384], [893, 380], [887, 357], [866, 354], [866, 348], [872, 348]], // the arsenal
-        [[963, 372], [981, 372], [981, 463], [932, 463], [932, 422], [963, 422]], // the mole between the basins, and the head of it
-        [[1079, 397], [1092, 369], [1103, 377], [1124, 376], [1124, 386], [1100, 395], [1100, 452], [1080, 455], [1049, 462], [1039, 457], [1026, 431], [1031, 416], [1081, 434]], // the jetty round the old basin
+        [[963, 372], [981.2, 372], [981.2, 443.6], [960.9, 460.7], [957, 461.9], [953.1, 460.7], [932.8, 443.6], [932.8, 422], [963, 422]], // the mole between the basins, and the battery its head is
+        [[1079, 397], [1092, 369], [1103, 377], [1124, 376], [1124, 386], [1100, 395], [1100, 437.9], [1050.2, 456.2], [1045.7, 456.5], [1042.3, 453.8], [1029.2, 431], [1034.7, 415.9], [1081, 432.7]], // the jetty round the old basin, and the battery at the end of it
         [[866, 348], [882, 354], [868, 372], [854, 388], [873, 398], [889, 432], [877, 450], [888, 447], [888, 458], [862, 468], [855, 452], [871, 432], [856, 402], [834, 390], [846, 366]], // the arsenal's own mole, on the west
         [[262, 837], [306, 843], [306, 852], [262, 849]], // La Seyne's
       ],
-      seawalls: [[[864.5, 352], [848, 368], [837, 388.6], [857.6, 400.6], [873, 432], [857.4, 451.6], [863.4, 465.6], [886.4, 456.4]], [[1098, 397], [1098, 450]]],
+      seawalls: [[[864.5, 352], [848, 368], [837, 388.6], [857.6, 400.6], [873, 432], [857.4, 451.6], [863.4, 465.6], [886.4, 456.4]]],
       stairs: [[963, 398, 180], [1081, 414, 180], [1026, 391.2, 103.5], [917, 382, 94], [284, 840, -82]],
       dockside: [
-        ['rope', 930, 329.6, 11.8, 88], ['shed', 877.6, 333, 90, 26], ['hall', 967, 357, 90, 22], ['shed', 975, 410, 90, 44],
+        ['rope', 930, 329.6, 11.8, 88], ['shed', 877.6, 333, 90, 26], ['hall', 967, 357, 90, 22], ['shed', 975, 402, 90, 30],
         ['liner', 903.5, 361.5, -86, 34], ['liner', 925, 363, -86, 34],
         ['crane', 966, 380, 180], ['crane', 1084, 424, 180], ['crane', 944, 425, 180],
       ],
-      bollards: [[[985, 379], [1077, 401]], [[965, 384], [965, 418]], [[1083, 406], [1083, 431]], [[936, 424], [958, 424]], [[948, 379], [961, 379.6]], [[266, 838.6], [302, 843.4]]],
+      bollards: [[[985, 379], [1077, 401]], [[965, 384], [965, 418]], [[1083, 406], [1083, 431]], [[943, 424], [958, 424]], [[948, 379], [961, 379.6]], [[266, 838.6], [302, 843.4]]],
       goods: [
-        ['casks', 1000, 380.4], ['cargo', 1008, 381.6], ['barrels', 1040, 389.2], ['sacks', 1048, 391.4], ['bales', 1060, 394.4], ['coils', 1070, 397.4], ['cargo', 1106, 386], ['casks', 1112, 382.6], ['coils', 1086, 440], ['anchor', 1102, 381], // the town's quay and the jetty
+        ['casks', 1000, 380.4], ['cargo', 1008, 381.6], ['barrels', 1040, 389.2], ['sacks', 1048, 391.4], ['bales', 1060, 394.4], ['coils', 1070, 397.4], ['cargo', 1106, 386], ['casks', 1112, 382.6], ['coils', 1093, 424], ['anchor', 1102, 381], // the town's quay and the jetty
         ['logs', 940, 345.6], ['logs', 948, 347.4], ['logs', 944, 354], ['planks', 953, 358.4], ['planks', 945, 361.6], ['planks', 954, 363], ['boat', 940, 369.4], ['boat', 949, 371.4], // the arsenal's timber, between the stocks and the store
         ['guns', 886.6, 343], ['guns', 886.6, 349], ['guns', 886.6, 355], ['shot', 889.6, 346.4], ['shot', 889.6, 352.4], ['anchors', 876, 352], ['anchor', 892.6, 362], ['coils', 912.6, 345], ['planks', 914.6, 334.6], ['casks', 914, 378], ['barrels', 896, 379],
-        ['cargo', 960, 374.4], ['casks', 978.4, 379], ['coils', 936, 434], ['sacks', 951, 373.4], ['anchor', 942, 430], ['shot', 951, 427.4], ['barrels', 978.4, 382.6], // the mole between the basins
+        ['cargo', 960, 374.4], ['casks', 978.4, 379], ['coils', 946, 432], ['sacks', 951, 373.4], ['anchor', 942, 430], ['shot', 951, 427.4], ['barrels', 978.4, 382.6], // the mole between the basins
         ['cargo', 270, 844], ['coils', 298, 847.6], // La Seyne
       ],
       market: [1044.3, 366, 5],
@@ -426,13 +426,14 @@ export const PORTS = {
       [1004, 672, 45, { high: 9, of: 'lime', shape: 'point', lodge: 'tile', way: [[984, 650], [970, 632]] }],
       [907, 735, 110, { high: 9, of: 'lime', shape: 'point', sheer: true, lodge: 'tile', way: [[918, 704], [930, 676]] }],
       [775, 869, 15, { high: 9, of: 'lime', shape: 'point', sheer: true, lodge: 'tile', way: [[742, 868], [716, 872]] }],
-      [957, 452, 90, { high: 9, of: 'lime', shape: 'point', sheer: true, lodge: 'tile', way: [[960, 423.5], [968, 420], [968, 384]] }],
-      [1049, 447, 110, { high: 9, of: 'lime', shape: 'point', sheer: true, lodge: 'tile', gate: 'left', way: [[1091, 446], [1091, 400]] }],
+      [957, 452, 90, { of: 'lime', shape: 'point', sheer: true, lodge: 'tile', wings: [[[935, 436], [935, 424.4]], [[979, 436], [979, 424]]], way: [[960, 423.5], [968, 420], [968, 384]] }],
+      [1049, 447, 110, { of: 'lime', shape: 'point', sheer: true, lodge: 'tile', wings: [[[1073.4, 445.5], [1098.2, 436.5], [1098.2, 397]], [[1034, 424], [1036.3, 417.7]]], gate: 'left', way: [[1088, 437], [1091, 400]] }],
       [1270, 560, 90, { of: 'lime', shape: 'line', back: 14, lodge: 'tile', way: [[1270, 534], [1262, 512], [1252, 494]] }],
-      [794, 984, 42, { high: 9, of: 'lime', shape: 'line', sheer: true, lodge: 'tile', gate: 'right', way: [[752, 1000], [732, 984], [718, 966]] }],
+      [814, 962, -12, { high: 9, of: 'lime', shape: 'line', sheer: true, lodge: 'tile', way: [[786, 969], [768, 980], [742, 984], [718, 966]] }],
     ],
     moorings: [[868, 520, 75], [820, 560, 75], [872, 590, 80], [770, 610, 75], [826, 640, 80], [724, 668, 75], [780, 700, 80], [670, 620, 75]], traders: [[1180, 760, 60], [1320, 700, 70], [640, 740, 70], [1100, 1040, 40]], road: [935, 560],
     inner: [[860, 340], [1100, 360], [1150, 440], [1040, 520], [960, 590], [905, 720], [775, 860], [480, 950], [200, 880], [200, 450]],
+    bare: ['Fort Balaguier'], // (it looks on the way in to the narrows, where it's wanted, and so not on the mouth of the little bay to the south of it)
     enter: { side: 'east', along: 60, width: 420 },
   },
 };
@@ -512,7 +513,7 @@ export function portRecipe(name, seed, make) {
     outcrops: port.rock.map(([x, y, long, broad, turn]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, rx: long * scale, ry: broad * scale, ...turnOf(bearingOf(port, turn)) }; }),
     clumps: port.palms.map(([x, y, palms], k) => { const [px, py] = placed(port, x, y); return { x: px, y: py, palms: Math.round(palms * [0, 0.4, 1, 1.6, 2.2][make.green]), wide: 9 + palms, seed: seedOf(k) }; }).filter((c) => c.palms),
     bluffs: (port.bluffs ?? []).map((b) => ({ ...b, ...Object.fromEntries(['rim', 'foot', 'crest'].filter((k) => b[k]).map((k) => [k, b[k].map(([x, y, h]) => [...placed(port, x, y), h])])) })),
-    plinths: port.posts.map(([x, y, turn, fort]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, ...turnOf(bearingOf(port, turn)), ...fort, way: ring(fort.way) }; }),
+    plinths: port.posts.map(([x, y, turn, fort]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, ...turnOf(bearingOf(port, turn)), ...fort, way: ring(fort.way), ...(fort.wings && { wings: fort.wings.map(ring) }) }; }),
     town: port.town && layTown(port), outworks: port.outworks && layOutworks(port),
     gullies: [], spits: [], stacks: [],
     // (The noise that shapes the shore itself is always the same.)

@@ -7,7 +7,7 @@ import { Combat, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planBoats, planDeployment, placeNeutrals } from './ai.js';
 import { designOf, fit, shipOptions } from './shipyard.js';
 import { Line, garrisoned, layField, layAstern, inZone, clearOf, afloat, fitLine } from './fleet.js';
-import { canReceive, heldAgainst, matesOf, mayPullTo, maySendTo } from './boarding.js';
+import { canReceive, heldAgainst, matesOf, mayPullTo, maySendTo, steepTo } from './boarding.js';
 import { walk } from './afoot.js';
 import { legsOf } from './shipboard.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
@@ -1894,7 +1894,8 @@ export class Game {
         if (d < near && (d === 0 || targets.includes(s))) { near = d; to = s; }
       });
       if (to && !targets.includes(to)) {
-        const why = this.picking.tow && this.#consorts(this.picking.from).includes(to) && this.#noTow(this.picking.from, to);
+        const { from } = this.picking;
+        const why = this.picking.tow ? this.#consorts(from).includes(to) && this.#noTow(from, to) : this.picking.grapple && to !== from && steepTo(from, to) && 'Too high for irons: land men to storm it';
         if (why) this.ui.notice(why, px, Math.max(170, py - 50), 'word'); // (clear of the words at the top)
         return true;
       }
@@ -2477,7 +2478,7 @@ export class Game {
       return;
     }
     Object.assign(ship.orders, { grapple: true, grappleTo: null, sparing: false });
-    const targets = this.ships.filter((s) => s !== ship && canReceive(s, ship.team) && !this.views[this.ships.indexOf(s)]?.gone);
+    const targets = this.ships.filter((s) => s !== ship && canReceive(s, ship.team) && !steepTo(ship, s) && !this.views[this.ships.indexOf(s)]?.gone); // (a battery that stands high isn't outlined: no irons reach it)
     if (targets.length < 2) return;
     this.deck.close(); // the map in full view, to choose from
     this.picking = { from: ship, targets, grapple: true };
@@ -2661,7 +2662,7 @@ export class Game {
   #likelyHook(ship) {
     const { boarding } = this.combat;
     if (!ship.orders.grapple || ship.orders.grappleTo || ship.robot) return null;
-    const foes = this.ships.filter((o, i) => o.side !== ship.side && canReceive(o, ship.team) && !this.views[i]?.gone);
+    const foes = this.ships.filter((o, i) => o.side !== ship.side && canReceive(o, ship.team) && !steepTo(ship, o) && !this.views[i]?.gone);
     if (foes.some((o) => boarding.linkOf(ship, o))) return null;
     let best = null;
     for (const to of foes) {

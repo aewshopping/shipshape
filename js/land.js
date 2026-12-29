@@ -523,7 +523,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   const wet = look === LOOKS.tropic ? new Chart(B.minX, B.minY, W, H, 2) : null;
   if (wet) for (let j = 0; j < wet.ny; j++) for (let i = 0; i < wet.nx; i++) wet.v[j * wet.nx + i] = fbm((B.minX + i * 2) / 35, (B.minY + j * 2) / 35, seeds.wet, 3);
   // A port's town is painted by hands of its own, set to it at once, and is kept through any change of the light.
-  const pace = pacer(), high = survey.bluffs.filter((b) => !b.made), plinths = survey.bluffs.filter((b) => b.made), town = survey.recipe.town ? townFor(survey, plinths) : null;
+  const pace = pacer(), high = survey.bluffs.filter((b) => !b.made), plinths = survey.works.filter((p) => p.high || p.recipe.sheer), town = survey.recipe.town ? townFor(survey, plinths) : null;
   if (town) town.painting ??= town.paint(pace);
   // And so are the works before its landward side, once the town's done: they're the last of it anybody looks at, and there are only so many hands.
   const outworks = survey.recipe.outworks ? outworksFor(survey) : null;

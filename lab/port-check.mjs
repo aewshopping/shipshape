@@ -213,7 +213,7 @@ for (const name of ports) {
     const { behind, sea, bare, helped } = standing(port, k, forts, each, land, shoal), open = behind ? bare / behind : 0;
     console.log(`    ${k + 1}. ${f.name}: ${sea ? 'the open sea straight behind it' : 'no sea straight behind it'}${behind ? `, ${Math.round(100 * open)}% of the water to either side of its back under no guns` : ''}; another battery bears on ${Math.round(100 * helped)}% of the water close about it`);
     if (sea) wrong.push(`${f.name} has its back to the open sea`);
-    if (behind > 3 && open > BACK) wrong.push(`${f.name} has its flanks open to water under no guns`);
+    if (behind > 3 && open > BACK) if (port.bare?.includes(f.name)) console.log('       (left so on purpose)'); else wrong.push(`${f.name} has its flanks open to water under no guns`);
     if (helped < HELP) wrong.push(`${f.name} would have little help if it were attacked`);
   });
   // Each must have a way up to it on foot, from water a boat can come to: that's how it's stormed, and how its people get away.

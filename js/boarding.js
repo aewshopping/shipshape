@@ -50,7 +50,7 @@ function flip(g) {
 }
 
 /** Whether one of them stands too far over the other (a battery on raised ground) for a line, or men, to go straight between them. */
-const steepTo = (a, b) => Math.abs(a.stand - b.stand) > RAISED.climb;
+export const steepTo = (a, b) => Math.abs(a.stand - b.stand) > RAISED.climb;
 
 /**
  * Sail both ships on as they're going, a quarter second at a time, and find

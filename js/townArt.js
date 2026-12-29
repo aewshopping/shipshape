@@ -74,14 +74,15 @@ const BARE = { h: 0, m: null };
 /** Whether a point is a fort's, or right by its foot, where the town keeps off, all but the castle's own walls (`keeps`), and the quay its ramp comes down to. */
 const kept = (clear, keeps, x, y) => clear.some((p) => (p.causeway ? p.under(x, y) > -0.8 : p.rise(x, y) || p.skirts(x, y))) && !keeps(x, y);
 /** The same where a harbour is built quays all round (`sheer`): the paving runs right up to the foot of a fort, and so does any wall that runs into it, but nobody leaves goods against it. */
-const FORT_CAST = 3.4; // units the shadow of a fort's walls reaches across the paving they stand on
+const WALL_CAST = 2.2; // units the shadow reaches of the walls of a battery that's level with the quay, which alone stand up from it
 const SLAB = { h: 1.7, m: 'quay', tone: 3 };
 const paved = (clear, p, x, y) => {
-  if (clear.some((f) => f.under(x, y) > 0.7)) return BARE;
+  if (clear.some((f) => (f.high ? f.under(x, y) > 0.7 : f.holds(x, y) || f.walled(x, y)))) return BARE;
   if (p.m === 'wall') return p;
   const q = p.m === 'quay' && p.h < 2 ? p : SLAB;
   // (A fort's walls throw their shadow on it. They're no part of the town's own picture, so they're asked here.)
-  for (let t = 0.4; t < FORT_CAST; t += 0.5) if (clear.some((f) => f.holds(x + SX * t, y + SY * t))) return { ...q, dim: true };
+  if (clear.some((f) => f.shades(x, y))) return { ...q, dim: true };
+  for (let t = 0.4; t < WALL_CAST; t += 0.5) if (clear.some((f) => !f.high && f.walled(x + SX * t, y + SY * t))) return { ...q, dim: true };
   return q;
 };
 
@@ -89,7 +90,12 @@ const paved = (clear, p, x, y) => {
 const SUNWARD = Array.from({ length: UP }, (_, t) => [Math.round(SX * t), Math.round(SY * t)]);
 
 /** What stands at a point, the forts let be. (Most points have nothing there at all, so that's asked first.) */
-const clearOf = (standing, clear, keeps, sheer) => (x, y) => { const p = standing(x, y); return !p.m || !kept(clear, keeps, x, y) ? p : sheer ? paved(clear, p, x, y) : BARE; };
+const clearOf = (standing, clear, keeps, sheer) => (x, y) => {
+  const p = standing(x, y);
+  if (!p.m) return p;
+  if (kept(clear, keeps, x, y)) return sheer ? paved(clear, p, x, y) : BARE;
+  return sheer && p.m === 'quay' && p.h < 2 && clear.some((f) => f.shades(x, y)) ? { ...p, dim: true } : p; // (the shadow of a fort that's built up reaches further over a quay than the ground kept clear about it)
+};
 
 /** Where a town's picture lies in its land's frame (`x`, `y`, its corner), on whole pixels of art, and its size in them (`W`, `H`). */
 export function frameOf(box) {
@@ -167,7 +173,7 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
         if (i % BIT === 0 && !here.full[i / BIT] && !topAt(i, j)) { i += BIT - 1; continue; } // (nothing in all that piece of the row, nor any shadow on it)
         const p = here.at[i];
         if (!p.m) {
-          if (j < b && !im[(j - a) * W + i] && shaded(i, j, 0) && !clear.some((p) => p.rise(X0 + i / U, Y0 + j / U))) im[(j - a) * W + i] = CAST_ON;
+          if (j < b && !im[(j - a) * W + i] && shaded(i, j, 0) && !clear.some((p) => p.rise(X0 + i / U, Y0 + j / U) || (!p.high && p.skirts(X0 + i / U, Y0 + j / U)))) im[(j - a) * W + i] = CAST_ON;
           continue;
         }
         const up = Math.round(p.h * ISO * U), ramp = p.r ?? (p.m === 'awning' ? (p.tone ? 'canvas' : CLOTHS[p.k]) : style.of[p.m] ?? OF[p.m]);

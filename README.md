@@ -277,7 +277,7 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
 
   **High ground.** In a port a battery may stand on a bluff or a stone platform, and its panel says so: **elevated** or **high**. From there its guns fire over rocks and trees, and round shot, hot or cold, reaches further: a third as far again if elevated, more than half as far
   again if high. Grape and chain carry no further than from low ground. You can fire back at it over the same rocks once it's within your own reach. Close under a cliff a high battery's guns can't reach you, nor yours it: a dotted line across its arc shows how near.
-  Nobody can grapple it up there: it must be stormed from the land. One on low ground by the sea can be grappled and boarded from a ship alongside.
+  Nobody can grapple it up there: it must be stormed from the land. One at ground level by the sea can be grappled and boarded from a ship alongside. You can tell them apart on the map: a battery that's built up shows a tall face of wall and throws a long shadow, and one at ground level shows only its parapet.
 
 ### One player or two
 

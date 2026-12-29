@@ -1230,7 +1230,9 @@ export class Island {
       if (!past?.includes(b)) h = Math.max(h, up);
     }
     // Houses and walls stop shot from low guns; a gun a level up fires over them.
-    return town?.tall(lx, ly) || t + h;
+    const built = town?.tall(lx, ly);
+    // (A battery that's level with the quay it's part of has the paving for its yard, with nothing on it in the way of its guns.)
+    return built ? (this.survey.works.some((w) => !w.high && w.under(lx, ly) > -2) ? TERRAIN.beach : built) : t + h;
   }
 
   /** The same, over the low ground. */

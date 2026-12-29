@@ -10,7 +10,7 @@ import { ART_UNIT as U } from '../js/pixels.js';
 
 const name = process.argv[2] ?? 'tripoli', { survey } = portLand(name, 7, asMade(name)), { town: plan } = survey.recipe;
 if (!plan) { console.log(`${name} has no town.`); process.exit(); }
-const plinths = survey.bluffs.filter((b) => b.made), town = new TownPicture(plan, plinths), { W, H, x: X, y: Y, cols } = town, ch = survey.chart;
+const plinths = survey.works.filter((p) => p.high || p.recipe.sheer), town = new TownPicture(plan, plinths), { W, H, x: X, y: Y, cols } = town, ch = survey.chart;
 const wrong = [], say = (ok, good, bad) => { console.log(`  ${ok ? good : `AMISS: ${bad}`}`); if (!ok) wrong.push(bad); };
 const parts = [], start = Date.now();
 for (const _ of paintTown(plan, plinths, (p) => parts.push(p)));

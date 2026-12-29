@@ -42,6 +42,7 @@ export function footing(survey, x, y) {
     if (way?.d > 0) made = way.ramp && !w.causeway ? w.high * (1 - way.along / w.ramp) : way.h * Math.min(1, Math.hypot(x - w.ends[0], y - w.ends[1]) / FOOT);
     if (!inBox(w.near, x, y)) continue;
     const { d, wide } = w.face(x, y);
+    if (w.wings.length && w.walled(x, y)) return null;
     if (d > 0) {
       const at = w.within(x, y);
       if (w.walled(x, y) || (w.high && at.behind < KERB && !at.open)) return null;
