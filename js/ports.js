@@ -224,8 +224,9 @@ export const PORTS = {
       { deep: 0.05, at: [[1561, 1903], [1522, 1874], [1515, 1856], [1544, 1849], [1570, 1878]] }, // the Seven Sisters, off Rosia and Camp Bay
       { deep: 0.14, at: [[1551, 1940], [1569, 1993], [1600, 2009], [1634, 2001], [1650, 1965], [1619, 1940]] }, // the reef about Europa Point
       { deep: 0.06, at: [[1345, 1623], [1356, 1608], [1375, 1613], [1380, 1629], [1361, 1636]] }, // the Pearl Rock: it lies some 4 km further off, out at the bay's south-west corner, and is brought in here at the owner's asking
+      { deep: 0.05, at: [[1341, 1763], [1349, 1770], [1335, 1796], [1340, 1821], [1323, 1855], [1313, 1851], [1321, 1820], [1316, 1793]] }, // and the chain of rocks off Isla Verde, at Algeciras, brought in likewise
     ],
-    skerries: [[1529, 1861]], awash: [[1536, 1876], [1601, 1998], [1359, 1620], [1369, 1624]], palms: [],
+    skerries: [[1529, 1861], [1338, 1774], [1326, 1804], [1321, 1841]], awash: [[1536, 1876], [1601, 1998], [1359, 1620], [1369, 1624], [1330, 1788], [1331, 1821]], palms: [],
     bluffs: [
       // Windmill Hill, over the bay's southern end.
       { seed: 57, back: 44, rim: [[1630, 1880, 0], [1631, 1900, 0], [1625, 1911, 2], [1616, 1905, 9], [1606, 1890, 17], [1601, 1862, 18], [1599, 1836, 17], [1594, 1806, 9], [1586, 1780, 0]] },
