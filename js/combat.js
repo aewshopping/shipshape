@@ -11,7 +11,7 @@ import { sounding } from './chart.js';
 import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, hullGap, hullsApart, edgeFace, toLocal, beyondShot } from './hitbox.js';
 import { burst, damped, debrisReach } from './fire.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
-import { Boarding, entered, muster, predictMeeting } from './boarding.js';
+import { Boarding, entered, groupOf, muster, predictMeeting } from './boarding.js';
 import { TOW_HAND } from './shipboard.js';
 import { RUN_OUT } from './fortPlan.js';
 import { Tow, hindrance, lies } from './tow.js';
@@ -958,7 +958,9 @@ export class Combat {
 
   /**
    * Whether her side has too few hands left to fight her: on her own, `strikeAt` or fewer; grappled with others of her
-   * side, no more than all their limits added together among them all. (Burning by her captain's order, she's meant to be
+   * side, no more than all their limits added together among them all. Grappled with the enemy, though, or with boarders on her deck, it's the two
+   * sides' whole numbers set against each other that decide it (`outnumbered`, in boarding.js), and never her own
+   * alone; nor does a ship strike with an enemy she has carried still alongside. (Burning by her captain's order, she's meant to be
    * left: she fights on while there's a man aboard.) A rowing boat never strikes while a man of hers lives, and a battery never does for want of hands: with nobody
    * left in it, it's taken by the first enemy inside.
    */
@@ -967,6 +969,7 @@ export class Combat {
     if (s.unyielding) return false;
     if (s.fort && !entered(s)) return false;
     const m = muster(s);
+    if (m.hands && (m.foes || groupOf(s).some((o) => !o.alive && o.team !== s.team))) return false;
     return m.hands <= m.least;
   }
 

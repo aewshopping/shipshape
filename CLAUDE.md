@@ -252,7 +252,7 @@ code is expected to match it.
   `pinch`) keeps it on her; a drag or a second tap on the telescope lets her go, leaving the view manual where it is.
   Of two captains, each begins his turn with his first ship in hand and the glass laid on her (`#layGlass`, `rig.layOn`,
   `rig.laid`) at the `zoom` he ended his last with, or following her if it followed one (`game.looks`); `release` as he ends it.
-  **The chart** (`chartView.js`): drawn back past the furthest the art goes (`rig.charting`), out to the whole map, `#draw` hands over to `#drawChart`: the land as the map page's picture has it (`surveyed` in `sketch.js`, 400 pixels a side, made a little at a time
+  **The chart** (`chartView.js`): drawn back till nearly the whole map is in sight (`rig.charting`, `NEARLY_ALL` in `camera.js`; the owner's: no sooner), out to all of it, `#draw` hands over to `#drawChart`: the land as the map page's picture has it (`surveyed` in `sketch.js`, 400 pixels a side, made a little at a time
   once the battle's map is painted, or as it's wanted), the zones, the arcs and the rings, and a small mark for each ship and boat; no shot, smoke, men or water bars. While planning, the course of the ship in hand (`#helmFor`) alone is shown and plotted there, her ghost a pale mark (`drawGhostMark`),
   her ring small (`ringOn`), and a press on it that never moves a tap, to choose a ship whose mark lies within it (`#chartGrab`, `taps`). `ShipView.keep` keeps each ship's picture up meanwhile. By the owner's choice it's otherwise as simple as that.
   He may look anywhere on the map at any time (`#hold`).
@@ -540,8 +540,8 @@ code is expected to match it.
   show. `lab/towing.html` is a bench on the same rules and pictures, with two friendly ships and, in two of its trials, an enemy to sail into the line: use it to tune `TOW`.
 * **Ships grappled together** (`boarding.js`). `#gather` sets `ship.group` each step (null for one alone): every ship joined to her by links near enough to cross
   (`crossable`), straight or through others, enemies too. `muster(s)` adds up her side's hands and the enemy's on all their decks, and `least`, one short of the sum of what each ship needs to fight on (`needOf`, `strikeAt` + 1), so a group that hasn't struck can always part with enough in each; `captained(s)` is
-  true with any captain of hers there. `Combat.#tooFew` strikes all her `mates` at once at `least`, and `#surrender` makes them all yield once `outnumbered` has lasted `MELEE.waver` seconds
-  (`ship.pressed`), with nobody needed aboard. Judge a ship's hands against the enemy by `muster`, never by `handsAtHome` (her own men, which the crew orders add up to). Boarders go from deck to deck by
+  true with any captain of hers there. With an enemy in the group (or boarders on her deck) only the two sides' whole numbers decide it (the owner's): `#surrender` makes all her `mates` yield once `outnumbered` has lasted `MELEE.waver` seconds
+  (`ship.pressed`), with nobody needed aboard, a prize crew (`#retake`) and boarders cut off judged the same way; `Combat.#tooFew` strikes them all at `least` only when no enemy is. Judge a ship's hands against the enemy by `muster`, never by `handsAtHome` (her own men, which the crew orders add up to). Boarders go from deck to deck by
   way of the ships between (`#next`), and one left on a consort's deck signs on with her.
   `orders.grapple` alone is any enemy or neutral in reach (but `orders.sparing`, which the AI's captains always set, leaves out neutrals); `orders.grappleTo` names the one ship, friend or enemy, the irons are for (`#wants`), cleared in `beginPlanning` once she's lost. Between consorts (`GRAPPLE.consort`) one hand throws, nobody holds, hulls part with no blow, and
   either ship's button casts off (`game.#heldBy`). The AI counts by `muster` but never sets `grappleTo` or `tow` (the owner's choice: it shouldn't be too clever with them).

@@ -434,7 +434,7 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
 * **Striking her colours.** A ship surrenders when the hands standing on her own deck fall to 15% of her type's usual
   crew (as the shipyard first offers her: 6 for a frigate, 11 for a ship of the line, however many she sails with).
   Hands away in a boat or on another deck don't count, except her own men on a ship she's lashed alongside. Grappled to others of her side, they strike
-  or fight on together (see **Ships grappled together**). That counts
+  or fight on together, and grappled to the enemy it's both sides' numbers that decide it, not this (see **Ships grappled together**). That counts
   as a win. With every gun dismounted she fights on: she can still run, ram or board. Her captain can also strike at any time (see **Giving her up**). If the enemy is lashed
   alongside or has boarders on her deck, she is carried as if by boarding (see **Boarding**). A struck ship heaves to
   and answers no helm. Her people keep pumping, plugging leaks, mending and tending the wounded, but nothing else.
@@ -621,10 +621,10 @@ afloat, wherever she lies.
   alongside without harm. Tap **Grapple** again, on either, to cast off.
 * **Ships grappled together** are one group, whoever lies between them, once they're within 10 units of each other
   (locked by a ram counts too). For as long as the lines hold, each side's ships in it fight as one:
-  * Their hands are added together, on whichever deck they stand, and so is the least they can have without striking.
+  * Their hands are added together, on whichever deck they stand, fighting or not.
   * One captain living serves for them all.
-  * A side so outnumbered that its hands are fewer than half the enemy's (a quarter with a captain living) for 3 seconds
-    together yields, all its ships at once, whether or not anyone has boarded. The condition panel warns of it.
+  * With the enemy grappled too, a side whose hands in all the ships are fewer than half the enemy's (a third with a captain living) for 3 seconds
+    together yields, all its ships at once, whether or not anyone has boarded. Nothing else makes it strike. The condition panel shows both numbers, and warns of it.
   * Boarders can pass over one ship to reach the next.
 
   Cast off, or cut a ship out, and each is judged by who's still grappled to her. If friends part and one of them hasn't
@@ -648,7 +648,7 @@ afloat, wherever she lies.
 * **Carried by boarders.** A ship with boarders on her deck yields by the same odds, grappled or not. Her people are made
   prisoner, and the boarders become her prize crew.
 * **Cut off.** Boarders who can't get home (the ships parted, or their own ship sunk) fight on while they number at
-  least half of her men on that deck, then surrender. Men left on the deck of a ship of their own side join her crew.
+  least half of her side's men there and in any ship grappled to her, then surrender. Men left on the deck of a ship of their own side join her crew.
 * **Retaking a prize.** A ship of yours the enemy has taken can be boarded and taken back. If she has hands and guns
   enough she fights again under her own colours; otherwise she lies struck. An enemy struck to nobody is taken by
   boarding her, or by sending hands to her (see **Sending hands across**).

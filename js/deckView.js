@@ -307,16 +307,17 @@ export class DeckView {
     const rising = b.inflow - b.pumping > 0.05;
     this.#hold(b, rising, mark);
     this.#fire(b);
-    // Her hands; grappled with others of her side, those of them all as well, which is what her striking mark goes by.
+    // Her hands; grappled with others of her side, those of them all as well, which is what her striking mark goes by; and
+    // with the enemy, both sides' in all the ships, as that's what decides who yields (the mark: how few hers can be against so many).
     const crew = handsAtHome(ship);
     const all = muster(ship);
-    const joined = all.mates.length > 1;
-    const [hands, least, full] = joined ? [all.hands, all.least, all.mates.reduce((n, s) => n + s.board.complement, 0)] : [crew, ship.fort ? 0 : b.strikeAt, b.complement]; // (a battery never strikes for want of hands)
+    const joined = all.mates.length > 1, against = ship.alive && all.foes > 0;
+    const [hands, least, full] = against ? [all.hands, all.share * all.foes, Math.max(all.hands, all.foes, all.mates.reduce((n, s) => n + s.board.complement, 0))] : joined ? [all.hands, all.least, all.mates.reduce((n, s) => n + s.board.complement, 0)] : [crew, ship.fort ? 0 : b.strikeAt, b.complement]; // (a battery never strikes for want of hands)
     const yielding = ship.alive && outnumbered(all);
     const crewCls = yielding || hands <= least + 4 ? 'bad' : crew < b.sailHands ? 'warn' : '';
     // Gone down: how many of her people are out there on a raft.
     const adrift = ship.sinking || ship.exploded ? this.adrift(ship) : 0;
-    this.#set('crew', adrift ? `${adrift} ${ship.fort ? 'got clear' : 'on a raft'}` : joined ? `${crew} of ${hands}` : `${crew}`, adrift ? 'bad' : crewCls);
+    this.#set('crew', adrift ? `${adrift} ${ship.fort ? 'got clear' : 'on a raft'}` : against ? `${hands} v ${all.foes}` : joined ? `${crew} of ${hands}` : `${crew}`, adrift ? 'bad' : crewCls);
     style(this.gauge.fill, 'width', pct((adrift || hands) / full));
     style(this.gauge.mark, 'left', pct(least / full));
     this.#cls(this.gauge.fill, adrift ? 'bad' : crewCls);

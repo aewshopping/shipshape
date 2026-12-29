@@ -1374,7 +1374,7 @@ export class Boarding {
    * against her own side's boarders is taken back; one struck to nobody is
    * carried by the first enemy to board her. Boarders cut off on an enemy's
    * deck (no ship of their side grappled with her) yield when they're
-   * too few against her men there; but a rowing boat's people never yield, on her or on any other deck.
+   * too few against her side's men in her and the ships grappled with her; but a rowing boat's people never yield, on her or on any other deck.
    */
   #surrender(ships, events) {
     for (const s of ships) {
@@ -1399,7 +1399,8 @@ export class Boarding {
         // A prize: her prize crew against her own side come to win her back.
         const holders = deck.filter((c) => c.team === s.side);
         const invaders = deck.filter((c) => c.team !== s.side);
-        if (invaders.length && holders.length < MELEE.surrender * invaders.length) this.#retake(s, mostOf(invaders), events);
+        // (Judged as any ship is, by all the men on the ships grappled with her, not the few on her own deck; but left with nobody aboard, she's theirs who come.)
+        if (invaders.length && (!holders.length || outnumbered(muster(s)))) this.#retake(s, mostOf(invaders), events);
       } else {
         // Struck to nobody: the first enemy to set foot on her deck takes her. Her people,
         // having struck, don't lift a hand: they're made prisoner however many they are.
@@ -1423,7 +1424,7 @@ export class Boarding {
     // Boarders cut off: on an enemy's deck with no ship of their side to go back to.
     for (const o of ships) {
       if (!o.alive || o.neutral) continue; // (nobody has to fight for his life on a neutral's)
-      const facing = o.board.crew.filter((c) => standing(c) && !c.aboard).length;
+      const facing = muster(o).hands; // (her friends grappled with her count, as they would for her)
       const away = new Map();
       for (const c of o.board.onDeck()) {
         if (!standing(c) || c.team === o.team || c.home.dogged) continue;
