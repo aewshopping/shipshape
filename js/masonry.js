@@ -94,8 +94,9 @@ export async function paintPlinth(p, ch, pace) {
       if (way.ramp) { const step = Math.floor(way.along / 0.95); put(n, p.of, way.d < 0.4 ? 5 - dim : 4.4 - (step / (p.ramp / 0.95)) * 1.2 - (way.along - step * 0.95 < 0.22 ? 1.4 : 0) - dim); } else put(n, p.of, (way.d < 0.55 ? 5 : way.d < 0.75 ? 2.6 : joint(x + 900, y + 900, 2.6, 1.7) ? 3 : 4) - dim);
       continue;
     }
-    if (!p.high && sheer) { if (at.d > -LEDGE || wing?.d > -LEDGE) put(n, p.of, p.holds(x, y - LEDGE) || p.walled(x, y - LEDGE) ? 1.4 : 3); continue; } // the footing course under its walls, dark on the south, and what shows of the quay between its picture and the town's
-    if (!p.high) { if (shaded(x, y, 0)) put(n, DARK, 0, ON_LAND); continue; }
+    if (!p.high && sheer && (at.d > -LEDGE || wing?.d > -LEDGE)) { put(n, p.of, p.holds(x, y - LEDGE) || p.walled(x, y - LEDGE) ? 1.4 : 3); continue; } // the footing course under its walls, dark on the south, and what shows of the quay between its picture and the town's
+    const soft = () => ON_LAND + (ON_SEA - ON_LAND) * Math.max(0, Math.min(1, 0.5 - ch.at(x, y) / 0.08)); // how dark its shadow is, on land or on water: from the one to the other by degrees, or a line shows across it where the beach goes under
+    if (!p.high) { if (sheer ? p.shades(x, y) : shaded(x, y, 0)) put(n, DARK, 0, soft()); continue; }
     const { d, wide, nx, ny } = off ? OFF : p.face(x, y), f = -d / wide, wet = ch.at(x, y) < 0.02, stone = f < 0.72 || -d > wide + 1.5 || way?.d > -1.5 || sheer ? null : boulder(x, y, 0.95 - Math.max(0, -d - wide) * 0.45);
     if (stone !== null) { put(n, 'oldrock', stone - (f < 0.9 ? 0.4 : 0)); continue; }
     if (f < 1) {
@@ -112,7 +113,7 @@ export async function paintPlinth(p, ch, pace) {
     const over = way && way.d > -1.3 ? p.onWay(x, y - 1) : null;
     if (over?.d > 0) { put(n, wet ? 'weed' : p.of, wet && over.d < 0.45 ? 1 : 1.6); continue; }
     // Its shadow, from the edge whose foot lies as far down the picture as its wall is tall.
-    if (p.shades(x, y)) put(n, DARK, 0, ON_LAND + (ON_SEA - ON_LAND) * Math.max(0, Math.min(1, 0.5 - ch.at(x, y) / 0.08))); // (from the one to the other by degrees, or a line shows across it where the beach goes under)
+    if (p.shades(x, y)) put(n, DARK, 0, soft());
   }
   const cv = canvasOf(new Uint32Array(im.buffer), w, h), { cv: plain, g } = paperOf(Math.ceil(w / 2), Math.ceil(h / 2));
   g.drawImage(cv, 0, 0, w / 2, h / 2);

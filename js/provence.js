@@ -27,9 +27,9 @@ const LEAST = -0.4;           // units within the line round the houses that eve
 const LANES = { h: 0, m: 'lane', tone: 3 }, COURS = { h: 0, m: 'lane', r: 'beach', tone: 4 };
 
 /** Round tiles, run down a roof in rows: a darker line between each and the next, `s` along the ridge. */
-const tiled = (s) => (((Math.floor(s * U) % 3) + 3) % 3 === 0 ? 0.8 : 0);
+export const tiled = (s) => (((Math.floor(s * U) % 3) + 3) % 3 === 0 ? 0.8 : 0);
 /** A building under a low pitched roof, `a` units from its ridge, `half` of it broad and `s` along it, `e` within its walls, `h` to the eaves. The roof runs right out over the walls, which are `m`, with the `look` of their windows. */
-const pitched = (a, half, s, e, h, m, look, more = {}, r = 'canal') => (e < 0 ? null : { h: h + (half - a) * 0.42, m: 'roof', r, face: STYLE.of[m] ?? m, pale: 5, look, tone: (a < 0.25 ? 4.4 : 3.2) - (r === 'canal' ? tiled(s) : joint(s + 90, a + 90, 1.1, 0.9) ? 0.7 : 0) - (e < 0.2 ? 0.8 : 0), slope: true, ...more });
+export const pitched = (a, half, s, e, h, m, look, more = {}, r = 'canal') => (e < 0 ? null : { h: h + (half - a) * 0.42, m: 'roof', r, face: STYLE.of[m] ?? m, pale: 5, look, tone: (a < 0.25 ? 4.4 : 3.2) - (r === 'canal' ? tiled(s) : joint(s + 90, a + 90, 1.1, 0.9) ? 0.7 : 0) - (e < 0.2 ? 0.8 : 0), slope: true, ...more });
 
 // ---------------------------------------------------------------- the great buildings: `u` along from the middle of each and `v` toward the harbour, half of it `hu` and `hv`
 /** The town hall: three storeys of pale stone under a hipped slate roof, and in the middle of its front, on the quay, a frontispiece with a pediment. */
@@ -110,7 +110,7 @@ function grosseTour(dx, dy, R) {
 
 // ---------------------------------------------------------------- what's drawn upright: planes, the iron cage over the cathedral's bell, and the colours
 /** A plane tree, as flat pixels from its foot: a broad head of pale green in clumps, on a trunk with its bark coming off in patches. */
-function plane(seed) {
+export function plane(seed) {
   const out = [], clumps = [[-4, -12, 4], [3, -13, 4.4], [0, -17, 4], [-1, -11, 4.6], [5, -10, 3]].map(([x, y, r], k) => [x + hash(seed, k, 1) * 2 - 1, y + hash(seed, k, 2) * 2 - 1, r]);
   for (let y = 0; y > -8; y--) for (const x of [-1, 0]) out.push([x, y, 'schist', (hash(x, y, seed) < 0.4 ? 5 : 3) - (x ? 0 : 1)]);
   for (let y = -23; y < -5; y++) for (let x = -10; x < 11; x++) {
@@ -121,7 +121,7 @@ function plane(seed) {
   return out;
 }
 /** An olive: grey, low and round on a twisted stem. */
-const olive = (seed) => Array.from({ length: 11 * 8 }, (_, k) => [(k % 11) - 5, -3 - Math.floor(k / 11)]).filter(([x, y]) => Math.hypot(x / 5.2, (y + 6.5) / 4) < 1 + hash(x, y, seed) * 0.2 - 0.1).map(([x, y]) => [x, y, 'olive', 2.6 - (x * 0.6 + (y + 6.5) * 0.8) * 0.32 + (hash(x, y, seed + 4) > 0.8 ? 1 : 0)]).concat([[0, 0, 'wood', 0], [0, -1, 'wood', 1], [-1, -2, 'wood', 1], [0, -2, 'wood', 0]]);
+export const olive = (seed) => Array.from({ length: 11 * 8 }, (_, k) => [(k % 11) - 5, -3 - Math.floor(k / 11)]).filter(([x, y]) => Math.hypot(x / 5.2, (y + 6.5) / 4) < 1 + hash(x, y, seed) * 0.2 - 0.1).map(([x, y]) => [x, y, 'olive', 2.6 - (x * 0.6 + (y + 6.5) * 0.8) * 0.32 + (hash(x, y, seed + 4) > 0.8 ? 1 : 0)]).concat([[0, 0, 'wood', 0], [0, -1, 'wood', 1], [-1, -2, 'wood', 1], [0, -2, 'wood', 0]]);
 /** The cage of wrought iron that lets the mistral through, and the bell in it. */
 const CAGE = [...['..k..', '..k..', '.kkk.', 'k.k.k', 'k.g.k', 'kgggk', 'kgggk', 'kkkkk', 'k...k'].flatMap((row, j, all) => [...row].flatMap((c, i) => (c === '.' ? [] : [[i - 2, j - all.length + 1, c === 'g' ? 'gold' : 'iron', 1]])))];
 /** The colours of the Republic on a staff: blue at the hoist, white, red. */

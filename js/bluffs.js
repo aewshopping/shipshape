@@ -200,7 +200,8 @@ export class Plinth {
     this.box = boxOf([...this.ring, foot, ...(this.causeway ?? []), ...wings.flat()], 2 * F.path);
     this.skirt = boxOf(this.ring, SKIRT);
     const far = high * RAISED.shade;
-    this.cast = { x0: this.fort.x0, y0: this.fort.y0, x1: this.fort.x1 - SX * far, y1: this.fort.y1 - SY * far + RAISED.footing };
+    const all = boxOf([...this.ring, ...wings.flat()], WING);
+    this.cast = high ? { x0: this.fort.x0, y0: this.fort.y0, x1: this.fort.x1 - SX * far, y1: this.fort.y1 - SY * far + RAISED.footing } : { x0: all.x0, y0: all.y0, x1: all.x1 + RAISED.low, y1: all.y1 + RAISED.low };
     this.clear = boxOf(this.out, F.path);
     this.near = boxOf([...this.ring, foot, ...(this.causeway ?? []), ...wings.flat()], 2 * F.path + RAISED.footing * 2);
   }
@@ -269,9 +270,10 @@ export class Plinth {
   /** Whether a point is on the fort itself. */
   holds(x, y) { return inBox(this.fort, x, y) && this.within(x, y).d > 0; }
 
-  /** Whether the shadow of one that's built up falls on a point of the ground about it: from the foot of its walls, which lies as far down the picture as they're drawn, away from the sun. */
+  /** Whether its shadow falls on a point of the ground or the water about it, away from the sun: a long one from the foot of its walls, which lies as far down the picture as they're drawn, or, if it's no higher than the quay, a short one from its parapet. */
   shades(x, y) {
-    if (!this.high || !inBox(this.cast, x, y)) return false;
+    if (!inBox(this.cast, x, y)) return false;
+    if (!this.high) { for (let t = 0.3; t < RAISED.low; t += 0.5) if (this.walled(x + SX * t, y + SY * t)) return true; return false; }
     for (let z = this.high; z > 0.6; z -= 1.2) for (let t = 0.3, y1 = y - (z / this.high) * (RAISED.footing - 0.6); t < z * RAISED.shade; t += 0.6) if (this.holds(x + SX * t, y1 + SY * t)) return true;
     return false;
   }

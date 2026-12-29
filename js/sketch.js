@@ -15,7 +15,8 @@ import { Ship } from './ship.js';
 import { shipOptions } from './shipyard.js';
 import { hash } from './util.js';
 import { wave } from './bluffs.js';
-import { townOf as outworksOf } from './outworks.js';
+import { townOf as farmsOf } from './farms.js';
+import { townOf as worksOf } from './outworks.js';
 
 /** Pixels a side of the picture. */
 export const ACROSS = 184;
@@ -59,6 +60,7 @@ function dry(h, x, y, { recipe, lie, stony, town, works, mountains, outworks }) 
   if (of) return !on && of !== 'lime' && town.tall(x, y) === TERRAIN.house ? roofs[Math.floor(hash(Math.floor(x / 5), Math.floor(y / 5), 8) * roofs.length)] : COLOURS[of];
   // The walls and the water before it on its landward side.
   const before = outworks?.standing(x, y);
+  if (before?.m === 'roof') return COLOURS.roofs[0];
   if (before && (before.m === 'water' || before.h > 2)) return before.m === 'water' ? COLOURS.pond : COLOURS.tufa;
   // A mountain, its long slope and its sheer side.
   for (const b of mountains ?? []) { const g = b.at(x, y); if (g.d > 0) return g.o < 0 ? COLOURS.cliff : COLOURS.crest; }
@@ -118,6 +120,7 @@ function draw(pieces) {
 }
 
 /** What `surveyed` needs of a piece of land laid on a map (an `Island`). */
+const outworksOf = (plan) => (plan.style === 'farms' ? farmsOf : worksOf)(plan);
 const pieceOf = ({ dx, dy, survey }) => ({ dx, dy, bounds: survey.bounds, height: (x, y) => survey.chart.at(x, y), recipe: survey.recipe, lie: survey.lie, stony: (x, y) => survey.stony(x, y), rocks: survey.rocks, town: survey.town, outworks: survey.recipe.outworks && outworksOf(survey.recipe.outworks), works: survey.bluffs.filter((b) => b.made), mountains: survey.bluffs.filter((b) => b.mountain), get shoal() { return !!survey.recipe.shoal; } });
 /** ...and of all the land of a battle. */
 export const piecesOf = (land) => (land ? land.isles ?? [land] : []).map(pieceOf);

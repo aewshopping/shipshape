@@ -32,6 +32,7 @@ const CLEAR = 88;    // units to seaward of its outermost bank that a port is ch
  * A harbour with several built moles has `seawalls`, a line of parapet for each; `sheer`, how far the foot of its quays stands out, units, if they rise straight from deep water with no boulders about them; and `dockside`, what stands along them (`DOCKSIDE`, town.js): each a kind, its middle, the way it lies in degrees and, for some, how long it is in units. `bollards` are lines of them along its edges, and `goods` the heaps of cargo and gear set down on it, each a kind (`GOODS`, quayArt.js) and its place.
  * One of several towns together has `wards` instead of `walls` (`knights.js`, Malta's `style`): each its own `walls`, the way its `lanes` lie, in degrees, the `axis` its blocks are laid out from, where its main streets cross, and what `great` building or square fills any of them (counted along the lanes and across, 0 the first beyond the axis, -1 the first before it; `old` if its cross lanes don't meet). It needn't have a castle, a mole or a seawall.
  * A town shut in by a star of ramparts (`provence.js`, Toulon's `style`) has a `moat`, the line of the foot of its walls that the ditch runs before, with `curtains`, where in it each stretch between two bastions begins, and `ravelins`, outworks standing in the ditch, each a ring; its wards say which of their `walls` are `rampart`, and where the `houses` and the parade (`champ`) lie within them. `tower` is a great round one that stands alone: its middle, and how far to its wall, units.
+ * `farms` are the farms in the country round it (`farms.js`), each its kind, its middle and how far it's turned from looking due south, in degrees.
  * `posts` are where its batteries stand and the way they face, in degrees clockwise from east, and the fort each is the front of (`Plinth`, bluffs.js: how `high` it's built up, its `shape`, the ramp of its stone (`of`) if it isn't
  * the honey-coloured sort, `sheer` if it's part of a quay's own wall, `lodge` for the ramp of its guardhouse's roof, `wings`, lines of parapet that carry the walls of one at ground level on along the quay it's built into, and the `way` out of it, that its people run by); `moorings` where its ships ride at
  * anchor and `traders` where any neutrals do; `road` the middle of the anchorage, which its batteries are there to keep an attacker from, and `inner` the water inside the port, a ring, that none comes to but past their guns (only `lab/port-check.mjs` asks for either); `left` any draught with a way in under no guns, left so on purpose (that check lets it pass), and `bare` any battery with water behind it that no guns bear on, likewise; and `enter` the side of the map an attacker comes in by, with how far along it the middle of where his ships are
@@ -433,6 +434,11 @@ export const PORTS = {
     ],
     moorings: [[868, 520, 75], [820, 560, 75], [872, 590, 80], [770, 610, 75], [826, 640, 80], [724, 668, 75], [780, 700, 80], [670, 620, 75]], traders: [[1180, 760, 60], [1320, 700, 70], [640, 740, 70], [1100, 1040, 40]], road: [935, 560],
     inner: [[860, 340], [1100, 360], [1150, 440], [1040, 520], [960, 590], [905, 720], [775, 860], [480, 950], [200, 880], [200, 450]],
+    // The farms about it, far apart, each looking about south with its back to the mistral.
+    farms: [
+      ['mas', 750, 352, 8], ['bergerie', 1330, 300, -6], ['pigeonnier', 1240, 380, 4], ['mas', 1450, 452, -10], ['pigeonnier', 500, 330, 12], ['bergerie', 300, 330, 5], ['mas', 1720, 400, 6], ['bergerie', 1590, 330, -12],
+      ['mas', 420, 1010, 10], ['pigeonnier', 300, 1100, -5], ['bergerie', 420, 1230, 8], ['mas', 260, 1400, -8], ['pigeonnier', 800, 1290, 6], ['mas', 1230, 1290, -5], ['bergerie', 1420, 1340, 10],
+    ],
     bare: ['Fort Balaguier'], // (it looks on the way in to the narrows, where it's wanted, and so not on the mouth of the little bay to the south of it)
     enter: { side: 'east', along: 60, width: 420 },
   },
@@ -500,6 +506,9 @@ function layOutworks(port) {
   return { style: 'outworks', ...all(rest), lines: all(lines), flood: all(flood), fosse: all(fosse), forts: forts.map(all), road: port.town.roads[0].map((p) => placed(port, ...p)) };
 }
 
+/** The farms in the country round it (`farms.js`), laid in the world. */
+const layFarms = (port) => ({ style: 'farms', farms: port.farms.map(([what, x, y, way]) => { const [px, py] = placed(port, x, y); return { what, x: px, y: py, ...turnOf(bearingOf(port, way)) }; }) });
+
 /**
  * The recipe of a port, for a `Survey`: what's kept of it above, laid in the world, with what any mainland has besides (`coast.js`). `seed` only varies the
  * noise its ground is painted with, and `make` has the kind of land it's on (`clime`) and how green it is.
@@ -514,7 +523,7 @@ export function portRecipe(name, seed, make) {
     clumps: port.palms.map(([x, y, palms], k) => { const [px, py] = placed(port, x, y); return { x: px, y: py, palms: Math.round(palms * [0, 0.4, 1, 1.6, 2.2][make.green]), wide: 9 + palms, seed: seedOf(k) }; }).filter((c) => c.palms),
     bluffs: (port.bluffs ?? []).map((b) => ({ ...b, ...Object.fromEntries(['rim', 'foot', 'crest'].filter((k) => b[k]).map((k) => [k, b[k].map(([x, y, h]) => [...placed(port, x, y), h])])) })),
     plinths: port.posts.map(([x, y, turn, fort]) => { const [px, py] = placed(port, x, y); return { x: px, y: py, ...turnOf(bearingOf(port, turn)), ...fort, way: ring(fort.way), ...(fort.wings && { wings: fort.wings.map(ring) }) }; }),
-    town: port.town && layTown(port), outworks: port.outworks && layOutworks(port),
+    town: port.town && layTown(port), outworks: port.outworks ? layOutworks(port) : port.farms && layFarms(port),
     gullies: [], spits: [], stacks: [],
     // (The noise that shapes the shore itself is always the same.)
     dunes: 4177, rough: 612, coral: 9341, awash: { seed: 77, coral: 0.72 }, paint: { wet: seedOf(90), ripples: seedOf(91), scrub: seedOf(92) },

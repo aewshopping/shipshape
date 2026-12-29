@@ -39,6 +39,12 @@ const shut = survey.works.flatMap((w, n) => {
   return bad ? [`${n + 1}: blocked at ${bad.map(Math.round)}`] : away < 48 ? [`${n + 1}: only ${away.toFixed(0)} units off`] : [];
 });
 say(!shut.length, 'every battery has a way out on foot', `the ways out of its batteries: ${shut.join('; ')}`);
+// Any farms round it stand on dry ground well back from the water, off the bare rock, and clear of the roads and of the ways men take to and from the batteries.
+if (survey.recipe.outworks?.farms) {
+  const lines = [...plan.roads, ...survey.works.map((w) => w.out)], away = (x, y) => Math.min(...lines.flatMap((run) => run.slice(1).map(([bx, by], k) => { const [ax, ay] = run[k], ex = bx - ax, ey = by - ay, t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (ex * ex + ey * ey || 1))); return Math.hypot(x - ax - ex * t, y - ay - ey * t); })));
+  const ring = (f, r) => Array.from({ length: 24 }, (_, k) => [f.x + r * Math.cos((k * Math.PI) / 12), f.y + r * Math.sin((k * Math.PI) / 12)]), ill = survey.recipe.outworks.farms.filter((f) => [18, 34, 48].some((r) => ring(f, r).some(([x, y]) => ch.at(x, y) < 0.012)) || [6, 12, 18].some((r) => ring(f, r).some(([x, y]) => survey.stony(x, y))) || away(f.x, f.y) < 24);
+  say(!ill.length, `its ${survey.recipe.outworks.farms.length} farms stand well inland, clear of rock, roads and the ways to its batteries`, `farms ill placed: ${ill.map((f) => `${f.what} at ${Math.round(f.x)},${Math.round(f.y)}`).join('; ')}`);
+}
 const ways = [0, 0, 0, 0, 0];
 for (const { walk } of parts) for (const w of walk) ways[w]++;
 say(ways.slice(1).every((n, k) => n > 30 || (k === 3 && !plan.castle)), `its lanes, doors${plan.castle ? ', quay and yard' : ' and quays'} can all be walked`, `squares to walk, of lane, door, quay and yard: ${ways.slice(1)}`);

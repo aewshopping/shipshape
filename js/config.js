@@ -525,9 +525,10 @@ export const RAISED = Object.freeze({
   fort: Object.freeze({ front: 8.5, back: 16, half: 22, line: 8, point: 6, corner: 0.9, seat: 8, wall: 2.3, kerb: 0.9, parapet: 2.5, // (its walls as thick and as high as a battery's; a low kerb across the back; and the most guns there's room for in a straight one and a pointed one)
     gate: 2.6,            // half the breadth of the way out of it...
     ramp: 9, path: 2, low: 1.7 }), // ...how long the ramp down from there is, half the breadth of the ramp and of any causeway it comes down to, and how high that stands
-  // How one that's built up is told at a glance from one on the ground, which can be grappled and boarded over the side: by the great face of its walls, and by its shadow. A low one has neither.
+  // How one that's built up is told at a glance from one on the ground, which can be grappled and boarded over the side: by the great face of its walls, and by its long shadow. A low one shows no face, and its shadow is short.
   footing: 5,           // units its walls' foot stands out from their tops: as far down the picture as they're drawn
   shade: 0.8,           // units its shadow is long for each unit it stands up: nearly twice as long as the sun gives anything else, so that nobody can miss it
+  low: 4,               // ...and units long for one at ground level in a quay's own wall, from its parapet: enough to fall across the edge of the quay and a little way over the water
 });
 
 export const GUNS = Object.freeze({
