@@ -119,7 +119,7 @@ Every ship has exactly the same speed, turning, guns, crew and range.
 
 **Start** offers a **Campaign**, a **Custom battle** and a **Challenge battle** (still to be built).
 
-First say what you're to be called. The Armament has beaten Nelson at the Nile, taken him prisoner, and is to sail for Gibraltar. You get the news on a beach in
+First make your own card: what you're to be called, and the one thing you're good at (see **Captains**). The Armament has beaten Nelson at the Nile, taken him prisoner, and is to sail for Gibraltar. You get the news on a beach in
 Cyprus from Thomas Softy, your old first mate, who has a good sloop waiting, the Kestrel, and a French one close behind her: that's your first battle, to be fought till you win it. He tells you how things stand all through the campaign. Tap what's being said to have it
 all at once, and again to go on. The Armament isn't hunting you, but if it's at Gibraltar before you the war is lost: build a fleet
 on the way, be there first and hold it, and then sail for Toulon to free Nelson.
@@ -133,18 +133,41 @@ any prisoners they hold, the neutrals, the land about, and whether it's by night
 * **Repair.** Guns and masts lost in a battle stay lost (a mast is replaced by a shorter one) in your ships and in those you take. **Repair** replaces them all, throughout
   the fleet, and takes a turn. Or sail on as you are.
 * **Ships** come to you in more ways than one. Some places have a story to them: a convoy to be seen clear, whose owners pay with a brig; a crew who'll take their ship back from the French if you give them time; a present from the Sultan, if you
-  can get her away. Things change as those battles go on, so listen to Softy, and only so many of your ships can go. Then every ship you hold when a battle is won is yours to keep, and is made good before the next, and the
+  can get her away. Things change as those battles go on, so listen to Softy. Then every ship you hold when a battle is won is yours to keep, and is made good before the next, and the
   first of your men on a neutral's deck wins her over, crew and all. A ship you lose is gone for good.
 * **Sailors.** All your ships are manned from one company. It grows by the crews of the neutrals you win over and by Nelson's men, held
   prisoner in the French ships you beat, more in some than in others, and in one or two of the ports. Win, and they're freed whether you took the ship or sank her, so there's no need to hold your fire. The dead stay dead, and
   the wounded keep their wooden legs. Only you, the admiral, always live to fight the next battle.
-* **Fleet.** Before each battle, once you have more than one ship, you choose which of them sail and how many hands go in each. **Share out**
-  does it for you. Whoever stays behind is safe, whatever comes of the battle.
+* **Your cards.** Every ship you have is a card, and so is every captain. Before each battle there's a table with room for one, two or three ships, by the place, and a space for a captain over each. Drag a
+  ship to a space and a captain over her, or back to your hand; or tap a card to see all about it, set how many hands go in a ship, and lay it with a button. A ship needs no captain with a card:
+  one of her own people will do. **Best hand** lays them for you. Whoever stays behind is safe, whatever comes of the battle. **Fleet**, on the map's page, shows them all at any time.
+* **Captains.** Each is good at something, and it helps only the ship they command, for as long as they're on their feet. You begin with yourself; the rest join you as you win at one place and another. Lead a ship in a
+  battle you win and you learn another skill, whichever chance sends you. A captain who falls, or whose ship is lost, isn't lost to you, but is laid up for the next battle. The skills:
+
+  | Skill | What it does |
+  | --- | --- |
+  | Wind Master | 20% faster under sail |
+  | The Grappler | Grapples reach twice as far |
+  | Gunnery Great | Guns reload 30% faster |
+  | Crazy Cutlass | The crew fight 30% harder hand to hand |
+  | Sharp Shooter | Muskets reload 30% faster |
+  | Holy Warrior | Holes are mended 50% faster |
+  | Sea Fox | Turns 25% tighter |
+  | Dead Eye | Guns fire 30% straighter |
+  | Sawbones | Surgeons save 3 in 4, not 2 in 4 |
+  | Bilge Rat | Pumps throw out 50% more |
+  | Stroke Master | 25% faster under oars |
+  | Battering Ram | Her bow rams 50% harder, and is hurt half as much |
+  | Sail Wizard | Sails and masts are mended twice as fast |
+
+  Their pictures stand by a ship's name on her condition panel, the enemy's too: the French admiral is a Battering Ram.
+* **Unseen.** At most places the French don't know you're there. They go about their own business, cruising, lying at anchor or seeing a prison ship across the map, till you come inside the dashed line drawn round them, which is as far as they can see (about
+  half as far by night), or they hear one of your guns, however far off. Then they come for you; but a merchantman or prison ship makes for the edge of the map, and if she gets there she's gone, prisoners and all. The Armament always knows, and so does a port.
 * **Meeting the Armament.** If you go where it lies, or it comes to a place while you're there, you must fight it: three ships of the line, two frigates and a brig,
   far too much for most fleets at sea. You can always run: abandon the battle, or get your ships off the edge of the map, and they lie where you met it, ready to sail next turn. Stay there with it, and it
   fights you again. Lose, and it sails on; but the ships you sank or took are gone from it for good. Beat it and there's no more race.
 * **Losing a battle** loses you every ship that sailed, but not those that stayed. You may fight there again or go another way. Get ships clear off the edge of the
-  map instead, and you keep those and sail on. Abandon a battle and you lose only the turn.
+  map instead, and you keep those and sail on. However many are left, the race goes on; with none at all, a small sloop, the Wren, and a few volunteers are found for you. Abandon a battle and you lose only the turn.
 * **The way** is yours to choose: any line on the map can be sailed, either way. The quickest roads all go by Malta. The Sublime Porte, the Black Sea beyond
   it, the Venice Lagoon, Tripoli, the Ligurian Sea, Catalonia, Toulon and the Atlantic lie off them: each has ships to be had, and costs you turns. The further west, the harder the
   fighting. Go back to a place you've been to and there's always a French patrol in it, the stronger the more ships and men you have, so there are ships and sailors to be had anywhere for a turn. A port you've won stays yours, batteries and all.
@@ -396,7 +419,7 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   wheel, as it can a pump ("Helm shot away"): she runs straight on until a carpenter mends it, in about a turn once one is free. While it's down as you plan, you
   can choose only her speed.
 * **Surgeons.** A spare hand kneels by each of the fallen on her deck and works on him for 6 seconds (two turns).
-  Half the time the man comes round; otherwise the surgeon shoves the body over the side. A man brought round isn't
+  Half the time the man comes round (even if there's no berth for him); otherwise the surgeon shoves the body over the side, or in a battery drags it out by the way in and lays it there. A man brought round isn't
   what he was:
   * the first time he has a **wooden leg**, and does everything (walking, loading, pumping, repairs, muskets,
     fighting) at **75%**;
@@ -729,8 +752,8 @@ zone of their own to one side of the battle and are always sailed by the compute
   bring them back); everyone in her goes. If the ship she's bound for sinks, is taken by someone else, or is one of
   yours that strikes, she turns back.
 * **From a battery.** Its people go on foot, so only to batteries there's a way to by land: the sheet says about how many turns it takes, and a dashed line shows the path.
-  Men who came there from a ship can also go back to her, and to no other ship, however many batteries they've been in since: they walk down to the water, and a boat
-  takes them off. With men from two ships in it, both ships can be tapped, and only her own go to each.
+  Men who came there from a ship can also go back to her, and while she's afloat to no other ship, however many batteries they've been in since: they walk down to the water, and a boat
+  takes them off. If she's gone, they may go to any of your ships still fighting instead, and join her crew, as far as she has room. With men from two ships in it, both ships can be tapped, and only her own go to each.
 * **Room aboard.** One of your ships still fighting takes only as many hands as she has berths free. You can send
   more: they go by boat, however near she is, and those she can't take stay in it, lying to beside her until you send
   it on.
@@ -775,10 +798,12 @@ All code is plain ES modules in `js/`:
 | `fleet.js` | Fleets in line astern (following the flagship's wake, lining up), and the deployment zones |
 | `campaign.js` | The campaign: its map of the Mediterranean, the places and the ways between them, the battle at each, and the player's ships and sailors |
 | `campaignArt.js`, `campaignPage.js` | The campaign's map painted in square tiles, and the page it's on |
-| `fleetPage.js` | The page before a campaign's battle: which ships sail, and the hands in each |
+| `deckPage.js`, `cardArt.js` | The cards laid before a campaign's battle: which ships sail, and who commands them; and the ships' pictures on them |
+| `captains.js` | The campaign's captains: who they are, what each is good at, and where they join |
+| `errand.js` | What the French are about in a campaign's battle till they find out you're there |
 | `story.js`, `speaker.js`, `portraits.js` | The campaign's story, the box it's told in, and the faces of those who tell it |
 | `staged.js` | What's set to happen as a campaign's battle goes on: ships that come over the horizon, or change sides |
-| `namePage.js`, `beach.js` | How a campaign begins: the player's name, and Thomas Softy rowing in to the beach |
+| `namePage.js`, `beach.js` | How a campaign begins: the player's name and skill, and Thomas Softy rowing in to the beach |
 | `modes.js` | The page that offers the campaign, a custom battle or a challenge |
 | `sea.js` | The sea: its darker patches, the swell and the pixel wave crests |
 | `land.js` | Paints the island from its chart: ground, trees, rocks, granite and surf, in tiles a zoom |
@@ -820,7 +845,7 @@ All code is plain ES modules in `js/`:
 | `picker.js` | The shipyard, that page's other half: choosing each ship's design |
 | `audio.js` | Synthesised sound effects (Web Audio, no files) |
 
-Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `fire`, `combat`, `boarding`, `fleet`, `ai`, `campaign`) has no rendering dependencies, so it can run headless in Node.
+Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `fire`, `combat`, `boarding`, `fleet`, `ai`, `campaign`, `captains`, `errand`) has no rendering dependencies, so it can run headless in Node.
 
 ## Version 1 scope
 
