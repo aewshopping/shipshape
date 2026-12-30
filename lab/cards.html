@@ -1,0 +1,13 @@
+<!doctype html>
+<meta charset="utf-8">
+<title>Ships' cards</title>
+<style>body{background:#22304a;color:#fff;font:15px sans-serif;margin:8px;display:flex;flex-wrap:wrap;gap:8px}img{width:312px;height:288px;image-rendering:pixelated;display:block}</style>
+<script type="module">
+// Every kind of ship as she's pictured on her card in the campaign (`js/cardArt.js`), as built, with a hurt frigate at the end.
+import { shipCard } from '../js/cardArt.js';
+import { HULLS } from '../js/config.js';
+const t = performance.now();
+const all = [...Object.keys(HULLS).filter((h) => !HULLS[h].fort).map((hull) => ({ hull })), { hull: 'frigate', name: 'Hurt', hurt: { guns: [0, 1, 5], masts: [0] } }];
+for (const d of all) { const f = document.createElement('figure'), i = new Image(); f.style.margin = 0; i.src = shipCard(d); f.append(i, d.name ?? d.hull); document.body.append(f); }
+document.title = `${Math.round((performance.now() - t) / all.length)} ms a card`;
+</script>

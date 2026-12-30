@@ -44,8 +44,9 @@ import { Staged, layAt } from './staged.js';
 import { BEACH, briefing, cueTold, newsTold } from './story.js';
 import { TitleScene } from './titleArt.js';
 import { BeachScene } from './beach.js';
-import { FOE, Campaign, PLACES, ROCK, START, battleAt } from './campaign.js';
-import { showFleet } from './fleetPage.js';
+import { FOE, FOE_SKILLS, Campaign, PLACES, ROCK, START, battleAt } from './campaign.js';
+import { YOU } from './captains.js';
+import { showDeck } from './deckPage.js';
 import { furlSea, showCampaign, voyageWords } from './campaignPage.js';
 import { showModes } from './modes.js';
 import { nameCrew, shortName, promoted } from './names.js';
@@ -193,13 +194,15 @@ function loadCampaign() {
 /** Put `men` of the campaign (`Campaign.men`) in a ship of the player's, her captain first: each who's fought before keeps his name, his legs and his battles. */
 function signOn(ship, men) {
   ship.board.crew.forEach((c, i) => {
-    const { name, captain = false, mate = false, battles = 0, wounds = 0 } = men[i] ?? {};
+    const { name, captain = false, mate = false, key = null, skills = [], battles = 0, wounds = 0 } = men[i] ?? {};
     if (name) c.name = c.captain && !captain && !mate ? promoted(name, 'player') : name;
+    if (key) Object.assign(c, { key, skills }); // (one of those with cards of their own: `captains.js`)
     if (mate) c.mate = true; // (the first mate, who tells the story: `story.js`)
     if (captain) c.captain = true;
     c.battles = battles + 1;
     c.wounds = wounds;
   });
+  ship.underCaptain();
 }
 
 /** What may lie about a battle (`settings.terrain`): the maps (atlas.js), of which the deep sea has no chart at all till it's changed. */
@@ -552,12 +555,12 @@ export class Game {
     };
     showCampaign(this.ui.overlay, this.campaign, {
       onSail: () => this.#fillScreen(),
-      onFleet: () => this.#fleetPage(null),
-      // Come to a place, he says which of his ships go into the battle there, if there's more than one.
+      onFleet: () => this.#deckPage(null),
+      // Come to a place, he lays his cards for the battle there. (The first of all is fought with all he has.)
       onFight: (place) => {
         if (!this.#fought(place)) pass((c) => c.arrive(place));
-        else if (this.campaign.fleet.length > 1) this.#fleetPage(place);
-        else this.#engage(place);
+        else if (this.campaign.opening) this.#engage(place);
+        else this.#deckPage(place);
       },
       onRepair: () => pass((c) => c.repair()),
       onWait: () => pass((c) => c.wait()),
@@ -576,8 +579,8 @@ export class Game {
   /** A new campaign: what he's to be called, and it begins. `back`: where to go if he thinks better of it. */
   #naming(back) {
     this.speaker.hush();
-    showNaming(this.ui.overlay, { name: this.campaign?.name ?? '', most: ADMIRAL_MAX, onBack: back, onBegin: (name) => {
-      this.campaign = new Campaign({ name });
+    showNaming(this.ui.overlay, { name: this.campaign?.name ?? '', skill: this.campaign?.men.find((m) => m.admiral)?.skills[0], most: ADMIRAL_MAX, onBack: back, onBegin: (name, skill) => {
+      this.campaign = new Campaign({ name, skill });
       this.#keepCampaign();
       this.#fillScreen();
       this.#voyage();
@@ -609,9 +612,12 @@ export class Game {
     this.speaker.say(tale.lines);
   }
 
-  /** The campaign's fleet: which ships sail to the battle at `place`, or, with none, only how they stand. */
-  #fleetPage(place) {
-    showFleet(this.ui.overlay, this.campaign, place, {
+  /** The campaign's cards: which ships sail to the battle at `place`, and who commands them, or, with none, only how they stand. */
+  #deckPage(place) {
+    this.speaker.hush(); // (he's heard it, or he's no patience for it: it mustn't lie over his cards)
+    showDeck(this.ui.overlay, this.campaign, place, {
+      word: place ? battleAt(place, this.campaign).play?.word : '',
+      sound: (what) => { if (what === 'lay') this.audio.thud(0.25); else if (what === 'no') this.audio.clash(0.2); },
       onChange: () => this.#keepCampaign(),
       onFight: () => this.#engage(place),
       onBack: () => this.#voyage(),
@@ -645,7 +651,7 @@ export class Game {
       if ((fort || ally) && !c.ship) return false;
       const deck = c.aboard ?? board;
       return c.alive && c.team === 'player' && (won ? !gone.includes(deck) : his.includes(deck) && !c.raft && !c.prisoner);
-    })).map(({ name, captain, admiral, mate, battles, wounds }) => ({ name, captain: !!captain, admiral: !!admiral, mate: !!mate, battles, wounds }));
+    })).map(({ name, captain, admiral, mate, key, skills, battles, wounds }) => ({ name, captain: !!captain, admiral: !!admiral, mate: !!mate, ...(key ? { key, skills } : {}), battles, wounds }));
     const own = (s) => s.origin === 'player' && !s.design?.gift && !s.ally;
     // (Given a ship to be got clear away, he's won if she is.)
     this.bout.ended = won || (play?.clear && kept.some((s) => s.design?.gift)) ? 'won' : kept.length ? 'away' : 'lost';
@@ -1036,6 +1042,7 @@ export class Game {
       if (chosen.hurt) ship.comeHurt(chosen.hurt); // (a campaign's ship, not repaired since her last battle)
       ship.moored = !!chosen.moored; // (and one the French have at anchor there)
       if (chosen.people) nameCrew(ship.board.crew, chosen.people);
+      if (chosen.gift && this.terms.captain) signOn(ship, [this.terms.captain]); // (she comes with a captain)
       if (chosen.ally) ship.ally = ship.robot = true; // (sailing for herself, on his side)
       if (team === 'player' && this.terms.men?.[k]) signOn(ship, this.terms.men[k]);
       // The batteries of an ally's port are on his side, but not his: their own officers have them, the whole battle through.
@@ -1050,10 +1057,12 @@ export class Game {
       squadrons[team] = (designs.length || play ? designs : [designOf('frigate')]).map((chosen, k) => fitOut(chosen, team, k, k));
       if (coming.length) awaited = coming.map((chosen, k) => fitOut(chosen, team, designs.length + k, designs.length + k));
       // The admiral sails in the first ship his side chose, and commands her himself. (None sits in a battery: it has no captain.)
-      const flag = squadrons[team].find((s) => s.board.captain);
+      // (In the campaign he may be in any of them, or have stayed ashore.)
+      const flag = squadrons[team].find((s) => (this.bout && team === 'player' ? s.board.captain?.key === YOU : s.board.captain));
       if (flag && !(this.bout && team === 'enemy' && !this.bout.terms.met)) {
         Object.assign(flag.board.captain, { name: this.admiralOf(team), admiral: true });
         flag.admiral = true; // she flies his broad pennant and his flag
+        if (this.bout && team === 'enemy') { flag.board.captain.skills = FOE_SKILLS; flag.underCaptain(); }
       }
     }
     // Neutrals, if the settings call for any, lie in a zone of their own to one side of the field. (Their men are numbered

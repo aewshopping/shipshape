@@ -11,7 +11,8 @@
 // it's painted by `campaignArt.js` and shown by `campaignPage.js`.
 
 import { CLIMES, CORNERS_OF_MAP, MAPS, SIDES_OF_MAP, asMade, besides } from './atlas.js';
-import { CREW, HULLS, SQUADRON_MAX } from './config.js';
+import { CAPTAINS, YOU, captainAt, carded, joining, learn, skillsOf } from './captains.js';
+import { CREW, HULLS } from './config.js';
 import { garrisonOf } from './ports.js';
 import { deriveStats, designOf, fit } from './shipyard.js';
 import { streamOf } from './util.js';
@@ -77,39 +78,40 @@ const land = (word) => ({ clime: CLIMES.findIndex((c) => c.word === word) });
  * something to be had at each of them: ships, sailors, or both (`lab/campaign-check.mjs`).
  * `map` is its real harbour, if that's been drawn (`ports.js`), with how that `lies`, in the page's words, and `hands`, how many are in each of its batteries if they're short of them. The Rock's he `holds` himself, and the Armament comes in
  * against him there. The Sublime Porte's is the Sultan's, his `ally`: its batteries fight on his side, but their own officers command them. (The Armament's met in no other, but at sea off it, on the land the tiles show.)
- * `play` makes a story of it, the first time he comes: `ready`, that it begins as the ships lie, with none to be placed, and `at`, where his do then (`layAt`, staged.js); `most`, the most of his own ships he may bring;
+ * `spaces` is how many of his own ships he may bring (`mostAt`; two unless it says).
+ * `play` makes a story of it, the first time he comes: `ready`, that it begins as the ships lie, with none to be placed, and `at`, where his do then (`layAt`, staged.js);
  * `gift`, a ship that's his from the first, `people` naming her crew (`names.js`), if she comes through it; `escort`, ships on his side that sail for themselves (`ally`); `cues`, what happens as it goes on (`Staged`);
  * `clear`, that to get clear away with her is to have won; and `reward`, ships that join him for winning, hands and all, so long as one of any `escort` came through it. `word` is the page's for it.
  * (Some are keyed by the town they were first named for: campaigns kept from one visit to the next go by the keys.)
  */
 export const PLACES = {
-  cyprus: { name: 'Cyprus', at: [60, 20], enemy: ships(['sloop', 'Colibri', { crew: 17 }]), play: { ready: true, word: 'One sloop against another.' } }, // (where he begins, and must win before he goes anywhere)
+  cyprus: { name: 'Cyprus', at: [60, 20], spaces: 1, enemy: ships(['sloop', 'Colibri', { crew: 17 }]), play: { ready: true, word: 'One sloop against another.' } }, // (where he begins, and must win before he goes anywhere)
   nile: { name: 'The Nile', at: [59, 25], // (where the Armament lies to begin with, and only those it left behind after that)
     enemy: ships(['brig', 'Mutine', { crew: 12 }, { moored: true, held: 24, hurt: { guns: [0, 1, 2], masts: [1] } }], ['gunboat', 'Vautour', { crew: 14 }]) },
   lycia: { name: 'Lycian Shore', at: [57, 18], enemy: ships(['sloop', 'Puce', { crew: 14 }], ['gunboat', 'Moustique', { crew: 10 }]), play: {
-    word: 'A Dutch convoy wants an escort.', most: 2, escort: ships(['fluyt', 'Vrouw Anna'], ['trawler', 'Zeester']), reward: ships(['brig', 'Halcyon', { crew: 26 }]) } },
+    word: 'A Dutch convoy wants an escort.', escort: ships(['fluyt', 'Vrouw Anna'], ['trawler', 'Zeester']), reward: ships(['brig', 'Halcyon', { crew: 26 }]) } },
   crete: { name: 'Crete', at: [50, 20], enemy: ships(['brig', 'Hargneux', { crew: 28 }], ['brig', 'Speedy', { crew: 28 }, { held: 0 }]), play: {
-    word: 'One of them is a British brig, taken at the Nile.', most: 2, cues: [{ key: 'signal', turn: 3, of: 'Speedy' }, { key: 'rising', turn: 6, rise: 'Speedy' }] } },
+    word: 'One of them is a British brig, taken at the Nile.', cues: [{ key: 'signal', turn: 3, of: 'Speedy' }, { key: 'rising', turn: 6, rise: 'Speedy' }] } },
   cyclades: { name: 'The Cyclades', at: [52, 16], enemy: ships(['gunboat', 'Guêpe', { crew: 16 }], ['sloop', 'Sauvage']), neutral: ships(['fluyt', 'Windhond'], ['trawler', 'Meermin']), make: { isles: 4 } },
   porte: { name: 'Sublime Porte', at: [56, 10], port: true, map: 'porte', holds: 'player', ally: true, lies: 'The Golden Horn, under the Seraglio', play: {
-    word: 'The Sultan has a present for you.', ready: true, at: [[-170, 150, 100], [-110, 120, 100]], most: 2, gift: ships(['galley', 'Yildiz', { extra: 4, crew: 66 }]), people: 'sultan', clear: true,
+    word: 'The Sultan has a present for you.', ready: true, at: [[-170, 150, 100], [-110, 120, 100]], gift: ships(['galley', 'Yildiz', { extra: 4, crew: 66 }]), people: 'sultan', clear: true,
     cues: [{ key: 'ambush', turn: 3, come: ships(['brig', 'Hirondelle'], ['brig', 'Bergère']), from: [-590, 360] }] } },
   sevastopol: { name: 'Black Sea', at: [64, 3], enemy: ships(['frigate', 'Sérieuse', { crew: 22 }, { moored: true, hurt: { guns: [0, 1, 2, 3], masts: [0, 2] } }], ['gunboat', 'Bourrasque']), neutral: ships(['fluyt', 'Zeepaard']) },
   cyrene: { name: 'Cyrenaica', at: [46, 23], enemy: ships(['sloop', 'Alouette', { crew: 10 }, { moored: true }]), neutral: ships(['whaler', 'Jonas']) },
   ionian: { name: 'Ionian Isles', at: [42, 16], enemy: ships(['brig', 'Hasard'], ['sloop', 'Pétrel'], ['fluyt', 'Espérance', { crew: 12 }, { held: 30 }]), neutral: ships(['trawler', 'Kabeljauw']), make: { isles: 3 } },
   venice: { name: 'Venice Lagoon', at: [34, 2], enemy: ships(['galley', 'Bucentaure', { crew: 40 }, { held: 40 }], ['gunboat', 'Rialto']), neutral: ships(['fluyt', 'Halve Maen']), make: { ...land('Marsh'), shoals: 3, spits: 4 } },
   sirte: { name: 'Gulf of Sirte', at: [41, 25], enemy: ships(['brig', 'Mouette'], ['sloop', 'Phalène'], ['gunboat', 'Frelon']), neutral: ships(['fluyt', 'Koopvaarder']), night: true, make: { shoals: 3 } },
-  tripoli: { name: 'Tripoli', at: [36, 23], port: true, map: 'tripoli', hands: 12, held: 50, lies: 'The harbour, behind its reef and shoals', enemy: ships(['gunboat', 'Scorpion']), neutral: ships(['trawler', 'Garnaal'], ['fluyt', 'Vliegende Vis']) },
-  malta: { name: 'Malta', at: [38, 20], port: true, map: 'malta', hands: 9, lies: 'The harbour, behind its narrow mouth', enemy: ships(['frigate', 'Carthage', { crew: 26 }, { hurt: { guns: [0, 5], masts: [] } }], ['gunboat', 'Taon']), neutral: ships(['trawler', 'Bruinvis']) },
-  naples: { name: 'Bay of Naples', at: [36, 11], enemy: ships(['brig', 'Fortune'], ['brig', 'Sardine'], ['fluyt', 'Marie-Galante', { crew: 34 }, { held: 10 }]), neutral: ships(['fluyt', 'Goudvink']) },
-  bon: { name: 'Cape Bon', at: [32, 18], enemy: ships(['galley', 'Sirène', {}, { held: 30 }], ['brig', 'Bécasse', { crew: 26 }], ['gunboat', 'Fauvette']), neutral: ships(['whaler', 'Walvis']), make: { coast: SIDES_OF_MAP.west, shore: 3 } },
-  genoa: { name: 'Ligurian Sea', at: [30, 4], enemy: ships(['bomb', 'Foudre'], ['brig', 'Ligurie'], ['sloop', 'Étincelle']), neutral: ships(['fluyt', 'Zilveren Maan']) },
-  barcelona: { name: 'Catalonia', at: [20, 9], enemy: ships(['frigate', 'Vestale'], ['brig', 'Lodi'], ['sloop', 'Libellule'], ['fluyt', 'Providence', { crew: 16 }, { held: 50 }]), neutral: ships(['fluyt', 'Gouden Leeuw']), make: { shore: 3, bays: 3 } },
-  balearics: { name: 'Mallorca', at: [21, 13], enemy: ships(['frigate', 'Sensible'], ['brig', 'Corneille'], ['sloop', 'Pie'], ['gunboat', 'Bourdon']), neutral: ships(['trawler', 'Zeemeeuw']), night: true, make: { shore: 3 } },
-  barbary: { name: 'Barbary Shore', at: [22, 16], enemy: ships(['frigate', 'Alceste'], ['brig', 'Grive'], ['galley', 'Hydre', {}, { held: 36 }]), neutral: ships(['fluyt', 'Zwarte Ruiter']) },
-  gibraltar: { name: 'Gibraltar', at: [10, 18], port: true, map: 'gibraltar', holds: 'player', lies: 'The harbour, under the Rock' },
-  lisbon: { name: 'Atlantic', at: [3, 13], enemy: ships(['line', 'Swiftsure', { crew: 34 }, { held: 60, hurt: { guns: [7, 8, 9, 10], masts: [0, 2] } }], ['frigate', 'Minerve'], ['frigate', 'Carrère'], ['brig', 'Cigale']), neutral: ships(['whaler', 'Potvis']) },
-  toulon: { name: 'Toulon', at: [25, 6], port: true, map: 'toulon', lies: 'The arsenal, behind its two roads', enemy: ships(['line', 'Tonnant'], ['frigate', 'Junon'], ['bomb', 'Volcan']) },
+  tripoli: { name: 'Tripoli', at: [36, 23], spaces: 3, port: true, map: 'tripoli', hands: 12, held: 50, lies: 'The harbour, behind its reef and shoals', enemy: ships(['gunboat', 'Scorpion']), neutral: ships(['trawler', 'Garnaal'], ['fluyt', 'Vliegende Vis']) },
+  malta: { name: 'Malta', at: [38, 20], spaces: 3, port: true, map: 'malta', hands: 9, lies: 'The harbour, behind its narrow mouth', enemy: ships(['frigate', 'Carthage', { crew: 26 }, { hurt: { guns: [0, 5], masts: [] } }], ['gunboat', 'Taon']), neutral: ships(['trawler', 'Bruinvis']) },
+  naples: { name: 'Bay of Naples', at: [36, 11], spaces: 3, enemy: ships(['brig', 'Fortune'], ['brig', 'Sardine'], ['fluyt', 'Marie-Galante', { crew: 34 }, { held: 10 }]), neutral: ships(['fluyt', 'Goudvink']) },
+  bon: { name: 'Cape Bon', at: [32, 18], spaces: 3, enemy: ships(['galley', 'Sirène', {}, { held: 30 }], ['brig', 'Bécasse', { crew: 26 }], ['gunboat', 'Fauvette']), neutral: ships(['whaler', 'Walvis']), make: { coast: SIDES_OF_MAP.west, shore: 3 } },
+  genoa: { name: 'Ligurian Sea', at: [30, 4], spaces: 3, enemy: ships(['bomb', 'Foudre'], ['brig', 'Ligurie'], ['sloop', 'Étincelle']), neutral: ships(['fluyt', 'Zilveren Maan']) },
+  barcelona: { name: 'Catalonia', at: [20, 9], spaces: 3, enemy: ships(['frigate', 'Vestale'], ['brig', 'Lodi'], ['sloop', 'Libellule'], ['fluyt', 'Providence', { crew: 16 }, { held: 50 }]), neutral: ships(['fluyt', 'Gouden Leeuw']), make: { shore: 3, bays: 3 } },
+  balearics: { name: 'Mallorca', at: [21, 13], spaces: 3, enemy: ships(['frigate', 'Sensible'], ['brig', 'Corneille'], ['sloop', 'Pie'], ['gunboat', 'Bourdon']), neutral: ships(['trawler', 'Zeemeeuw']), night: true, make: { shore: 3 } },
+  barbary: { name: 'Barbary Shore', at: [22, 16], spaces: 3, enemy: ships(['frigate', 'Alceste'], ['brig', 'Grive'], ['galley', 'Hydre', {}, { held: 36 }]), neutral: ships(['fluyt', 'Zwarte Ruiter']) },
+  gibraltar: { name: 'Gibraltar', at: [10, 18], spaces: 3, port: true, map: 'gibraltar', holds: 'player', lies: 'The harbour, under the Rock' },
+  lisbon: { name: 'Atlantic', at: [3, 13], spaces: 3, enemy: ships(['line', 'Swiftsure', { crew: 34 }, { held: 60, hurt: { guns: [7, 8, 9, 10], masts: [0, 2] } }], ['frigate', 'Minerve'], ['frigate', 'Carrère'], ['brig', 'Cigale']), neutral: ships(['whaler', 'Potvis']) },
+  toulon: { name: 'Toulon', at: [25, 6], spaces: 3, port: true, map: 'toulon', lies: 'The arsenal, behind its two roads', enemy: ships(['line', 'Tonnant'], ['frigate', 'Junon'], ['bomb', 'Volcan']) },
 };
 /** A place as it's spoken of: "Malta", "the Gulf of Sirte". */
 export const called = (place) => PLACES[place].name.replace(/^(The )?(?=.*(Shore|Nile|Porte|Cyclades|Isles|Gulf|Bay|Sea|Atlantic|Lagoon))/, 'the ');
@@ -334,8 +336,10 @@ export function prisonersAt(place, campaign, { met, ships: { enemy } }) {
 }
 /** What's to happen in the battle at a place, if he's not been there and it isn't the Armament he finds: null if it's a battle like any other. */
 const playAt = (place, campaign, met = campaign.meets(place)) => ((!met && (place === START ? campaign.opening : !campaign.quiet(place)) && PLACES[place].play) || null);
-/** The most of his ships he may take to a place. */
-export const mostAt = (place, campaign) => playAt(place, campaign)?.most ?? SQUADRON_MAX;
+/** The most of his ships that ever sail together: the spaces on the page he chooses them on. */
+export const SPACES = 3;
+/** ...and the most he may take to a place: all of them against the Armament, two to clear out a patrol. */
+export const mostAt = (place, campaign) => (!campaign.meets(place) && campaign.quiet(place) && place !== START && place !== ROCK ? 2 : campaign.meets(place) ? SPACES : PLACES[place].spaces ?? 2);
 const berths = new Map();
 export const mostHands = (d) => {
   const key = [d.hull, d.extra, d.guns, d.gunWeight].join();
@@ -348,8 +352,8 @@ const worth = (d) => HULLS[d.hull].length * HULLS[d.hull].beam * (HULLS[d.hull].
 /** Nelson's men, prisoners in the hold of every Frenchman since the Nile: the share of a full crew of hers there are of them, set free if she's taken, unless it's known how many she has (`held`). */
 const HELD = 0.4;
 
-/** The one ship nobody can take from him. */
-const BOAT = { ...fit(designOf('rowboat')), name: 'Wren' };
+/** The ship there's always somebody to give him, when he hasn't one left that he can man: an old sloop, short of guns, and just hands enough to sail her. */
+const SPARE = ships(['sloop', 'Wren', { guns: 4, crew: 14 }])[0];
 /** ...and the ship he begins with: as good a sloop as is built. */
 const FIRST = ships(['sloop', 'Kestrel', { extra: 1, guns: 8, crew: 28 }])[0];
 
@@ -357,6 +361,8 @@ const FIRST = ships(['sloop', 'Kestrel', { extra: 1, guns: 8, crew: 28 }])[0];
 export const MATE = 'Thomas Softy';
 /** Who has the Armament. (No other squadron of theirs has an admiral with it.) */
 export const FOE = 'Amiral Bouillabaisse';
+/** ...and what he's good at: going over people. */
+export const FOE_SKILLS = Object.freeze(['ram']);
 
 /**
  * The battle at a place, as the muster page would give it. Its ships and the choices its map is made by are always the same, but not the map itself: that's drawn afresh each time he
@@ -381,6 +387,7 @@ export function battleAt(place, campaign, met = campaign.meets(place)) {
       enemy: [...left(enemy), ...(holds === 'enemy' ? forts : [])], neutral: left(neutral),
     },
     men: campaign.companies.aboard,
+    captain: first.play?.gift && play ? joining(captainAt(place)) : null, // (who comes with a ship that's given him)
     weather: night ? 'night' : 'day', wind: true, terrain: map, holds, hands: first.hands, ally: !!first.ally, met, patrol, play, comes: MAPS[map].port ? null : sideFor(place, campaign, met, make.coast),
     maps: { [map]: make },
     chart: { code: 1 + Math.floor(streamOf(campaign.seed, `${place}:${campaign.turn}`)() * 99999), kept: true },
@@ -399,18 +406,20 @@ const withMate = (men, mate) => (mate && !men.some((m) => m.mate) ? [...men, mat
  * A campaign: its `seed`, which every battle's map comes from; his `name`, as he gave it (null in one begun before he was asked); the `log`, the places he's come to, the last where he lies now, and those of them he's `won`; the `turn`s gone by;
  * `sunk`, the names of the Armament's ships that are gone, `met`, the last turn he fought it, whether it's `beaten`, and whether the Rock is `fallen` to it with him there; his `fleet`, the ships he's taken, each a design with her
  * `name`, the `hands` who'll sail in her next battle (none: she stays out of it) and what's `hurt` in her, if anything is;
- * his `men`, each `{ name, captain, admiral, battles, wounds }` (nothing yet known of one who hasn't fought); the first mate among them marked (`mate`); the `news` of the last battle, for the page to tell; and what's been `told` him of the story, by its keys (`story.js`), so nothing's told twice.
+ * his `men`, each `{ name, captain, admiral, battles, wounds }` (nothing yet known of one who hasn't fought); the first mate among them marked (`mate`), and those with cards of their own (captains.js; the player's is one, the admiral) having a `key`, the `skills` they're good at
+ * and, when they've been knocked about too badly for the next battle, `laid` up; the `deck`, as he's laid his cards: a list of spaces, each with the name of the `ship` in it and the key of the `captain` over her, either of them null; the `news` of the last battle, for the page to tell; and what's been `told` him of the story, by its keys (`story.js`), so nothing's told twice.
  */
 export class Campaign {
-  constructor({ seed = 1 + Math.floor(Math.random() * 99999), name = null, log = [START], won = [], turn = 0, sunk = [], met = -1, beaten = false, fallen = false, fleet, men, news = null, told = [] } = {}) {
+  constructor({ seed = 1 + Math.floor(Math.random() * 99999), name = null, log = [START], won = [], turn = 0, sunk = [], met = -1, beaten = false, fallen = false, fleet, men, deck, skill = 'wind', news = null, told = [] } = {}) {
     Object.assign(this, { seed, name, log, won, turn, sunk, met, beaten, fallen, news, told });
-    this.men = men ?? [{ captain: true, admiral: true }, { name: MATE, mate: true }, ...Array.from({ length: FIRST.crew - 2 }, () => ({}))];
+    this.men = men ?? [{ captain: true, admiral: true, key: YOU, skills: [skill] }, { name: MATE, mate: true }, ...Array.from({ length: FIRST.crew - 2 }, () => ({}))];
     this.fleet = fleet ?? [{ ...FIRST, hands: FIRST.crew }];
+    this.deck = Array.from({ length: SPACES }, (_, k) => ({ ship: null, captain: null, ...(deck ?? [{ ship: FIRST.name, captain: YOU }])[k] }));
   }
 
   /** One kept between visits, checked: null if it isn't a voyage that could have been made. */
   static from(saved) {
-    const { seed, name, log, turn, sunk, met, beaten, fallen, fleet, news } = saved ?? {};
+    const { seed, name, log, turn, sunk, met, beaten, fallen, fleet, news, deck } = saved ?? {};
     let { men, won, told } = saved ?? {};
     const count = (n) => Number.isInteger(n), counts = (list) => Array.isArray(list) && list.every(count);
     if (!count(seed) || !count(turn) || !count(met) || !Array.isArray(sunk) || !Array.isArray(log) || log[0] !== START) return null;
@@ -425,18 +434,21 @@ export class Campaign {
       if (!turn && log.length === 1) return new Campaign({ seed, name: typeof name === 'string' && name ? name : null });
       won = [START, ...won];
     }
-    men = withMate(men, { name: MATE, mate: true });
+    men = withMate(men, { name: MATE, mate: true }).map(({ key, skills, ...m }) => (m.admiral ? { ...m, key: YOU, skills: skillsOf(skills).length ? skillsOf(skills) : ['wind'] } : CAPTAINS[key] ? { ...m, key, skills: skillsOf(skills) } : m));
     const ships = fleet.map(({ hurt, ...s }) => ({ ...fit(designOf(s.hull, s)), name: s.name, hands: s.hands, ...(hurt ? { hurt } : {}) }));
-    const c = new Campaign({ seed, name: typeof name === 'string' && name ? name : null, log, won, turn, sunk, met, beaten: !!beaten, fallen: !!fallen, men, news: news ?? null, told, fleet: ships });
-    if (!men.some((m) => m.admiral)) Object.assign(men[0], { captain: true, admiral: true });
-    if (!c.sailing.length || c.ashore < 0) c.muster();
+    const c = new Campaign({ seed, name: typeof name === 'string' && name ? name : null, log, won, turn, sunk, met, beaten: !!beaten, fallen: !!fallen, men, news: news ?? null, told, fleet: ships, deck: Array.isArray(deck) ? deck.map((d) => ({ ship: d?.ship ?? null, captain: d?.captain ?? null })) : [] });
+    if (!c.men.some((m) => m.admiral)) Object.assign(c.men[0], { captain: true, admiral: true, key: YOU, skills: ['wind'] });
+    // (One from before there were cards to lay, or with more ships out than there are spaces now.)
+    if (!Array.isArray(deck) || c.fleet.some((s) => !!s.hands !== c.sailing.includes(s))) c.muster();
+    c.#tidy();
+    if (c.ashore < 0) c.muster();
     return c;
   }
 
   /** What's kept of it. */
   toJSON() {
-    const { seed, name, log, won, turn, sunk, met, beaten, fallen, fleet, men, news, told } = this;
-    return { seed, name, log, won, turn, sunk, met, beaten, fallen, fleet, men, news, told };
+    const { seed, name, log, won, turn, sunk, met, beaten, fallen, fleet, men, deck, news, told } = this;
+    return { seed, name, log, won, turn, sunk, met, beaten, fallen, fleet, men, deck, news, told };
   }
 
   get at() { return this.log.at(-1); }
@@ -491,41 +503,80 @@ export class Campaign {
   repair() {
     this.turn++;
     this.fleet = this.fleet.map(sound);
+    this.#rested();
     this.news = { place: this.at, outcome: 'mended' };
   }
 
   /** Hold the Rock till the Armament's there: there's time to repair the fleet, if there's any time at all. */
   wait() {
     if (this.left) this.fleet = this.fleet.map(sound);
+    this.#rested();
     this.turn = Math.max(this.turn, COMES);
     this.news = { place: ROCK, outcome: 'waited' };
   }
 
   // ---------------------------------------------------------------- his fleet
 
-  /** The ships that sail to the next battle, and the sailors not told off to any. */
-  get sailing() { return this.fleet.filter((s) => s.hands); }
-  get ashore() { return this.men.length - this.fleet.reduce((n, s) => n + s.hands, 0); }
+  /** The ships that sail to the next battle, in the order of their spaces. */
+  get sailing() { return this.deck.map((d) => this.#ship(d.ship)).filter(Boolean); }
+  #ship(name) { return this.fleet.find((s) => s.name === name) ?? null; }
+  /** Those with cards of their own, and who among them has a ship for the next battle: only he counts as one of her hands, the rest being nobody's to order about. */
+  get captains() { return this.men.filter(carded); }
+  captainOf(ship) { const key = this.deck.find((d) => d.ship === ship.name)?.captain; return this.captains.find((m) => m.key === key) ?? null; }
+  /** The sailors there are to go round (those with ships of their own among them), and those of them not told off to any. */
+  get hands() { const posted = this.sailing.map((s) => this.captainOf(s)); return this.men.filter((m) => !carded(m) || posted.includes(m)).length; }
+  get ashore() { return this.hands - this.fleet.reduce((n, s) => n + s.hands, 0); }
 
-  /** Who sails in each of the `sailing`, her captain first: the admiral in the first of them, a captain in each while there are any, else the first hand, who's promoted. Then who's `ashore`. */
+  /** Who sails in each of the `sailing`, her captain first: whoever's card is over her, else one of her hands who's been a captain already, else the first of them, who's promoted. Then who's `ashore`. */
   get companies() {
-    const captains = this.men.filter((m) => m.captain).sort((a, b) => !!b.admiral - !!a.admiral), mates = this.men.filter((m) => m.mate && !m.captain), hands = this.men.filter((m) => !m.captain && !m.mate);
-    const heads = this.sailing.map(() => captains.shift() ?? hands.shift() ?? mates.shift()); // (the first mate goes with the admiral, if there's anybody else to have a ship)
-    const rest = [...mates, ...captains, ...hands];
-    const aboard = this.sailing.map((s, k) => [heads[k], ...rest.splice(0, s.hands - 1)]);
-    return { aboard, ashore: rest };
+    const plain = this.men.filter((m) => !carded(m)), captains = plain.filter((m) => m.captain && !m.mate), mates = plain.filter((m) => m.mate), hands = plain.filter((m) => !m.captain && !m.mate);
+    const heads = this.sailing.map((s) => this.captainOf(s) ?? captains.shift() ?? hands.shift() ?? mates.shift());
+    const own = heads.findIndex((m) => m?.admiral), rest = [...captains, ...hands];
+    const aboard = this.sailing.map((s, k) => [heads[k], ...(k === Math.max(0, own) ? mates.splice(0, s.hands - 1) : [])]); // (the first mate goes with the admiral, if there's anybody else to have a ship)
+    rest.push(...mates.splice(0)); // (with no room by the admiral, he's the last to be told off)
+    this.sailing.forEach((s, k) => aboard[k].push(...rest.splice(0, s.hands - aboard[k].length)));
+    return { aboard, ashore: [...rest, ...this.captains.filter((m) => !heads.includes(m))] };
   }
 
-  /** Sailors he's short of, to man `ship` as well as those that sail already, with no more in any than she needs. */
-  short(ship) {
-    return Math.max(0, leastHands(ship) + this.sailing.reduce((n, s) => n + (s === ship ? 0 : leastHands(s)), 0) - this.men.length);
+  /** Sailors he's short of, to man `ship` as well as those that sail already, with no more in any than she needs; `out`, whose place she'd be taking. */
+  short(ship, out = null) {
+    return Math.max(0, leastHands(ship) + this.sailing.reduce((n, s) => n + (s === ship || s === out ? 0 : leastHands(s)), 0) - this.hands);
   }
 
-  /** Bring a ship to the next battle, or leave her out of it, and share the sailors out again. One must always sail, and no more than the `most` there's room for. */
-  turnOut(ship, most = SQUADRON_MAX) {
-    const out = this.sailing;
-    if (ship.hands ? out.length === 1 : this.short(ship) || out.length >= most) return;
-    this.#share(ship.hands ? out.filter((s) => s !== ship) : this.fleet.filter((s) => s.hands || s === ship));
+  /** Lay a ship in a space, the ship that was there going back to his hand, or to the space she came from. False if there aren't the hands for her. */
+  lay(ship, space) {
+    const to = this.deck[space], from = this.deck.find((d) => d.ship === ship.name), was = this.#ship(to.ship);
+    if (to === from) return true;
+    if (!from && this.short(ship, was)) return false;
+    if (from) from.ship = to.ship;
+    to.ship = ship.name;
+    if (!from) this.#share(this.sailing);
+    return true;
+  }
+  /** Lay a captain over a space, likewise. (One laid up won't go.) */
+  post(captain, space) {
+    if (captain.laid) return false;
+    const to = this.deck[space], from = this.deck.find((d) => d.captain === captain.key);
+    if (from) from.captain = to.captain;
+    to.captain = captain.key;
+    this.#tidy();
+    return true;
+  }
+  /** Take a card back into his hand: a ship, or a captain. */
+  lift({ name, key }) {
+    for (const d of this.deck) {
+      if (key ? d.captain === key : d.ship === name) d[key ? 'captain' : 'ship'] = null;
+    }
+    this.#tidy();
+  }
+
+  /** Bring a ship to the next battle, or leave her out of it, and share the sailors out again: into the first space free of so many (`most`). */
+  turnOut(ship, most = SPACES) {
+    if (ship.hands) this.lift(ship);
+    else {
+      const space = this.deck.findIndex((d, k) => k < most && !d.ship);
+      if (space >= 0) this.lay(ship, space);
+    }
   }
 
   /** Give a ship `n` hands more, or fewer, of those ashore. */
@@ -534,18 +585,49 @@ export class Campaign {
     if (ship.hands) ship.hands = to;
   }
 
-  /** Man his best ships, as many as there are full crews for, and room for (`most`). */
-  muster(most = SQUADRON_MAX) {
-    if (!this.fleet.some((s) => leastHands(s) <= this.men.length)) this.fleet.push({ ...BOAT, hands: 0 }); // (there's always a boat to be had on some beach)
+  /** Nobody and nothing in a space that isn't there to be, and the hands shared out again if they no longer add up. */
+  #tidy() {
+    for (const d of this.deck) {
+      if (!this.#ship(d.ship)) d.ship = null;
+      if (!this.captains.some((m) => m.key === d.captain && !m.laid)) d.captain = null;
+    }
+    const out = this.sailing;
+    while (out.length && out.reduce((n, s) => n + leastHands(s), 0) > this.hands) this.deck.find((d) => d.ship === out.at(-1).name && out.pop()).ship = null;
+    if (this.ashore < 0 || this.fleet.some((s) => !!s.hands !== out.includes(s)) || out.some((s) => s.hands < leastHands(s))) this.#share(out);
+  }
+
+  /** Room for only so many ships (`most`): those there, and their captains, moved up into the first spaces, and the last of them left out. */
+  fitTo(most) {
+    const out = this.deck.filter((d) => d.ship), rest = this.deck.filter((d) => !d.ship && d.captain);
+    this.deck = Array.from({ length: SPACES }, (_, k) => (k < most && (out[k] ?? rest[k - out.length])) || { ship: null, captain: null });
+    this.#tidy();
+  }
+
+  /** Have a ship he can sail in, whatever's become of the rest: an old sloop, and just hands enough to sail her. */
+  #relief() {
+    if (this.fleet.some((s) => leastHands(s) <= this.hands)) return;
+    if (!this.#ship(SPARE.name)) this.fleet.push({ ...SPARE, hands: 0 });
+    while (this.hands < SPARE.crew) this.men.push({});
+  }
+
+  /** As he'd do himself if he were in a hurry: his best ships in as many spaces as there are full crews for, and room for (`most`); himself in the first of them, and the rest of the captains where they'd do the most good. */
+  muster(most = SPACES) {
+    for (const d of this.deck) d.ship = d.captain = null;
+    this.#relief();
     this.fleet.sort((a, b) => worth(b) - worth(a));
     const out = [];
-    let left = this.men.length;
+    let left = this.hands;
     for (const s of this.fleet) {
-      if (out.length && (left < fullHands(s) || HULLS[s.hull].open || out.length >= most)) continue;
-      if (left < leastHands(s)) continue;
+      if (out.length >= most || left < (out.length ? fullHands(s) : leastHands(s)) || (out.length && HULLS[s.hull].open)) continue;
       out.push(s);
       left -= fullHands(s);
     }
+    out.forEach((s, k) => { this.deck[k].ship = s.name; });
+    const fit = this.captains.filter((m) => !m.laid && !m.admiral), rows = (s) => !!HULLS[s.hull].oars;
+    out.forEach((s, k) => {
+      const suits = (m) => m.skills.filter((x) => (x === 'oars' ? rows(s) : x === 'canvas' || x === 'wind' ? !HULLS[s.hull].open : true)).length;
+      this.deck[k].captain = k ? fit.sort((a, b) => suits(a) - suits(b)).pop()?.key ?? null : YOU;
+    });
     this.#share(out);
   }
 
@@ -566,7 +648,7 @@ export class Campaign {
     this.turn++;
     this.log.push(place);
     this.news = { place, outcome: 'come' };
-    this.muster();
+    this.#rested();
   }
 
   /**
@@ -583,15 +665,25 @@ export class Campaign {
     if ((this.opening || (place === LAST && this.beaten)) && outcome !== 'won') { this.news = { place, outcome: 'again' }; return; }
     const had = this.men.length;
     const first = outcome === 'won' && !met && !this.won.includes(place); // (any prisoners ashore are freed with the place)
-    const { ships: { enemy }, play } = battleAt(place, this), came = (play?.cues ?? []).flatMap((c) => c.come ?? []);
+    const { ships: { enemy }, play } = battleAt(place, this), came = (play?.cues ?? []).flatMap((c) => c.come ?? []), led = this.sailing.map((s) => this.captainOf(s)?.key).filter(Boolean);
     const open = [...enemy, ...came].filter((s) => !HULLS[s.hull].fort && !taken.some((t) => t.name === s.name) && outcome === 'won' && beat.includes(s.name)); // (gone down, but her prisoners fished out)
     const freed = [...taken.filter((s) => s.french), ...open].reduce((n, s) => n + heldIn(s), first ? PLACES[place].held ?? 0 : 0);
     if (first) this.won.push(place);
-    const stayed = this.companies.ashore, self = this.men.find((m) => m.admiral), mate = this.men.find((m) => m.mate);
+    const stayed = this.companies.ashore, self = this.men.find((m) => m.admiral), mate = this.men.find((m) => m.mate), cards = this.captains.filter((m) => !m.admiral);
     const still = this.fleet.filter((s) => !lost.includes(s.name)).map((s) => (s.name in hurts ? { ...s, hurt: hurtOf(hurts[s.name]) } : s));
     this.fleet = [...still, ...[...taken, ...reward].map(kept)].map((s) => (s.hurt ? s : sound(s)));
     this.men = [...withMate([...men, ...stayed], mate && { ...mate, battles: (mate.battles ?? 0) + 1 }), ...Array.from({ length: freed + reward.reduce((n, s) => n + s.crew, 0) }, () => ({}))];
     if (!this.men.some((m) => m.admiral)) this.men.unshift({ ...self, battles: (self.battles ?? 0) + 1 }); // (he always comes ashore somewhere)
+    // Nor is anybody else with a card ever lost: whoever fell, or was carried off, turns up again, but is laid up for the next battle. Whoever had a ship in a battle won is the better for it.
+    this.#rested();
+    const down = cards.filter((m) => !this.men.some((o) => o.key === m.key)), learnt = [];
+    this.men.push(...down.map((m) => ({ ...m, battles: (m.battles ?? 0) + 1, laid: true })));
+    if (outcome === 'won') for (const m of this.captains) if (led.includes(m.key) && !m.laid) {
+      const skill = learn(m, streamOf(this.seed, `learn:${m.key}:${this.turn}`));
+      if (skill) learnt.push({ key: m.key, skill });
+    }
+    const comes = first ? captainAt(place) : null, joins = comes && !this.men.some((m) => m.key === comes) ? comes : null;
+    if (joins) this.men.push(joining(joins));
     if (!here) this.turn++;
     if (!here && outcome !== 'lost') this.log.push(place);
     if (met) {
@@ -599,8 +691,18 @@ export class Campaign {
       this.sunk = [...this.sunk, ...beat];
       this.beaten = outcome === 'won' || !this.armament.length;
     }
-    this.news = { place, outcome, met, lost: lost.length, taken: taken.filter((s) => !s.gift).map((s) => ({ hull: s.hull })), freed, joined: [...taken.filter((s) => s.gift), ...reward].map((s) => s.name), men: this.men.length - had };
-    this.muster();
+    this.news = { place, outcome, met, lost: lost.length, taken: taken.filter((s) => !s.gift).map((s) => ({ hull: s.hull })), freed, joined: [...taken.filter((s) => s.gift), ...reward].map((s) => s.name), men: this.men.length - had, learnt, joins, down: down.map((m) => m.key) };
+    this.#regroup();
+  }
+
+  /** A turn gone by, and whoever was laid up is about again. */
+  #rested() { this.men = this.men.map(({ laid, ...m }) => m); }
+
+  /** The cards as he laid them, less what's gone; or, with nothing left there, laid afresh. */
+  #regroup() {
+    this.#tidy();
+    if (this.sailing.length) this.#share(this.sailing);
+    else this.muster();
   }
 
   /** The Rock lost, and the war with it. */
@@ -619,6 +721,7 @@ export class Campaign {
       if (met) this.log.push(place);
     }
     if (met) this.met = this.turn;
+    this.#rested();
     this.news = { place, outcome: 'off', met };
   }
 }
