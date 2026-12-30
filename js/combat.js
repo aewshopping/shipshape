@@ -11,7 +11,7 @@ import { sounding } from './chart.js';
 import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, hullGap, hullsApart, edgeFace, toLocal, beyondShot } from './hitbox.js';
 import { burst, damped, debrisReach } from './fire.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
-import { Boarding, entered, groupOf, muster, predictMeeting } from './boarding.js';
+import { Boarding, entered, groupOf, muster, predictMeeting, throwOf } from './boarding.js';
 import { TOW_HAND } from './shipboard.js';
 import { RUN_OUT } from './fortPlan.js';
 import { Tow, hindrance, lies } from './tow.js';
@@ -735,7 +735,7 @@ export class Combat {
         const t = inRange[Math.floor(Math.random() * inRange.length)];
         const dist = Math.hypot(t.x - from.x, t.y - from.y);
         const ang = Math.atan2(t.y - from.y, t.x - from.x) + gauss() * sway;
-        m.musket = MUSKET.reload * rand(0.8, 1.2);
+        m.musket = MUSKET.reload * rand(0.8, 1.2) * ship.board.boon('musket');
         m.firedAge = 0;
         // Into the frame of the deck he's firing across.
         const deck = t.deck;
@@ -1043,7 +1043,7 @@ export class Combat {
 
     // Inaccuracy grows with range, and with turning while firing.
     const rangeFrac = Math.min(1, dist / (GUNS.range * carry));
-    const spread = (GUNS.spreadBase + GUNS.spreadAtRange * rangeFrac + GUNS.spreadPerTurnRate * steadiness) * kind.spread;
+    const spread = (GUNS.spreadBase + GUNS.spreadAtRange * rangeFrac + GUNS.spreadPerTurnRate * steadiness) * kind.spread * ship.board.boon('spread');
     ang += gauss() * spread;
     const d = Math.max(GUNS.minRange, dist * (1 + gauss() * GUNS.rangeError * kind.spread));
     // A boat sits low in the water: the guns are depressed to skim it. A ship's side is laid for as it
@@ -1365,7 +1365,7 @@ export class Combat {
     let h = this.heaving.get(s.id);
     if (h?.to !== o) this.heaving.set(s.id, h = { to: o, t: 0, at: null, age: Infinity });
     const gap = hullGap(s, o);
-    let spot = gap.dist <= GRAPPLE.reach ? gap.la : null;
+    let spot = gap.dist <= throwOf(s) ? gap.la : null;
     if (!spot && (h.age += dt) >= 0.1) {
       h.age = 0;
       h.at = predictMeeting(s, o)?.la ?? null;
@@ -1447,8 +1447,9 @@ export class Combat {
         // light one crumples on a heavy side. Between equals both are the blow itself.
         shareMomentum(striker, struck, prow ? striker.forward : normal);
         const blow = ramDamage(closing, face, prow) / RAM.maxDamage;
-        const severity = blow * struck.giveTo(striker);
-        const recoil = blow * striker.giveTo(struck);
+        const [harder, softer] = prow ? [striker.board.boon('ram'), striker.board.boon('stem')] : [1, 1]; // (what a captain who's a hand at it makes of a ram)
+        const severity = blow * struck.giveTo(striker) * harder;
+        const recoil = blow * striker.giveTo(struck) * softer;
         if (prow) striker.impact *= Math.max(0, 1 - RAM.crush * recoil);
         // A hard blow locks the hulls together for a turn, bow to bow as surely as bow to side
         // (however strong her bows, the headrigging fouls); a glancing one doesn't.

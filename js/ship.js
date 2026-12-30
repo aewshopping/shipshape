@@ -2,8 +2,8 @@
 
 import { SHIP, GUNS, BOW, facingOf, arcOf, nearestOf, MORTAR, CREW, MUSKET, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE, RAM, GROUND } from './config.js';
 import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor, followTurn, pathPose, pivots, windKept } from './movement.js';
-import { Shipboard } from './shipboard.js';
-import { lightened } from './shipyard.js';
+import { NO_SKILLS, Shipboard } from './shipboard.js';
+import { handled, lightened } from './shipyard.js';
 import { toLocal } from './hitbox.js';
 import { nameCrew } from './names.js';
 import { reachOf, tooSteep } from './bluffs.js';
@@ -30,6 +30,7 @@ export class Ship {
     this.wary = new Set(); // as a neutral, the sides that have done her harm: she runs from them
     this.origin = team; // the squadron she sailed with, whoever has her now
     this.stats = stats;
+    this.sailedBy = NO_SKILLS; // what her captain was good at when her stats were last worked out (`Shipboard.skills`)
     this.built = stats; // her stats as she was built, before any of her guns went over the side (`lighten`)
     this.lightenedBy = 0; // guns over the side her stats allow for
     this.x = x;
@@ -225,7 +226,14 @@ export class Ship {
    */
   #lighten() {
     this.lightenedBy = this.board.overboard;
-    this.stats = lightened(this.built, this.board.guns.filter((g) => g.over), this.board.masts.filter((m) => m.cut));
+    this.sailedBy = this.board.skills;
+    const b = this.board, trim = lightened(this.built, b.guns.filter((g) => g.over), b.masts.filter((m) => m.cut));
+    this.stats = handled(trim, b.boon('sail'), b.boon('oar'), b.boon('turn'));
+  }
+
+  /** Her captain's known, or another has the ship: she sails as he can make her (`SKILLS`). */
+  underCaptain() {
+    this.#lighten();
   }
 
   /** Begin a battle with the last one's damage still in her (`Shipboard.comeHurt`), and trim her for the guns she hasn't got. */
@@ -677,7 +685,7 @@ export class Ship {
     else if (this.surrendered) this.board.update(dt, { struck: true });
     this.board.awash = this.settled;
     if (this.board.blaze && !this.sinking) this.board.burn(dt, this.#windAboard());
-    if (this.board.overboard !== this.lightenedBy) this.#lighten();
+    if (this.board.overboard !== this.lightenedBy || this.board.skills !== this.sailedBy) this.#lighten();
     else this.board.updateAway(dt);
   }
 

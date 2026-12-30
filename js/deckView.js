@@ -440,7 +440,7 @@ export class DeckView {
    */
   #flow(b) {
     const leaks = b.holes.filter((h) => !h.patched && h.leak > 0.001).map((h) => ({ key: `h${h.id}`, cls: 'in', v: h.leak, what: `${h.y >= 0 ? 'Starboard' : 'Port'} ${partOf(h.x, b.plan)} leak` }));
-    const pumps = b.pumps.filter((p) => p.working && p.crew > 0).map((p) => ({ key: `p${p.id}`, cls: 'out', v: Math.min(p.crew, HOLD.pumpCrew) * HOLD.pumpRate, what: pumpName(b, p) }));
+    const pumps = b.pumps.filter((p) => p.working && p.crew > 0).map((p) => ({ key: `p${p.id}`, cls: 'out', v: Math.min(p.crew, HOLD.pumpCrew) * HOLD.pumpRate * b.boon('pump'), what: pumpName(b, p) }));
     // Her bailers with their buckets: one block for them all.
     const bail = b.bailing > 0 ? [{ key: 'bail', cls: 'out', v: b.bailing, what: `Bailing (${b.crew.filter((c) => c.alive && c.atPost && c.job === 'bailer').length} hands)` }] : [];
     const all = [...leaks, ...pumps, ...bail];
@@ -727,7 +727,7 @@ export class DeckView {
           pace += fitness(c);
         } else coming++;
       }
-      return { at, coming, left: workLeft(target, pace) };
+      return { at, coming, left: workLeft(target, pace * ('leak' in target ? b.boon('plug') : 'cloth' in target ? b.boon('rig') : 1)) };
     };
     const holes = b.holes.filter((h) => !h.patched && h.leak > 0).sort((p, q) => p.id - q.id);
     for (const h of holes) {

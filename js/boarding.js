@@ -52,6 +52,9 @@ function flip(g) {
 /** Whether one of them stands too far over the other (a battery on raised ground) for a line, or men, to go straight between them. */
 export const steepTo = (a, b) => Math.abs(a.stand - b.stand) > RAISED.climb;
 
+/** How far her hands can throw the irons, or a line: further, with a captain who's a hand at it (`SKILLS`). */
+export const throwOf = (s) => GRAPPLE.reach * s.board.boon('irons');
+
 /**
  * Sail both ships on as they're going, a quarter second at a time, and find
  * the first moment their hulls come within reach of the irons: the place on
@@ -59,7 +62,7 @@ export const steepTo = (a, b) => Math.abs(a.stand - b.stand) > RAISED.climb;
  */
 export function predictMeeting(a, b) {
   const step = 0.25;
-  const near = (a.plan.long + b.plan.long) / 2 + GRAPPLE.reach + 1; // centres further apart than this, the hulls can't be in reach
+  const reach = Math.max(throwOf(a), throwOf(b)), near = (a.plan.long + b.plan.long) / 2 + reach + 1; // centres further apart than this, the hulls can't be in reach
   const reachable = near + GRAPPLE.lookahead * (Math.abs(a.speed) + Math.abs(b.speed) + 2);
   if (Math.hypot(a.x - b.x, a.y - b.y) > reachable) return null;
   const pose = (s) => ({ x: s.x, y: s.y, heading: s.heading, v: s.speed, w: s.turnRate, px: s.push.x, py: s.push.y, plan: s.plan });
@@ -77,7 +80,7 @@ export function predictMeeting(a, b) {
     }
     if (Math.hypot(pa.x - pb.x, pa.y - pb.y) > near) continue;
     const g = hullGap(pa, pb);
-    if (g.dist <= GRAPPLE.reach) return { t, la: g.la, lb: g.lb };
+    if (g.dist <= reach) return { t, la: g.la, lb: g.lb };
   }
   return null;
 }
@@ -213,6 +216,7 @@ export function fightStrength(c, deck, busy = true) {
   if (c.captain) s *= MELEE.captain;
   else if (busy && c.job !== 'board' && c.job !== 'repel') s *= MELEE.busy; // taken at his gun, his pump, his grapple...
   if (deck?.alive && deck.side === c.team && captained(deck)) s *= MELEE.home;
+  s *= c.home?.board.boon('melee') ?? 1; // (his own captain's, wherever he is)
   return s;
 }
 
@@ -814,7 +818,7 @@ export class Boarding {
     // Throwing: a grappler who has stood ready at the rail a moment, near where
     // the ships are closest, with them within reach and not passing too fast.
     if (!link) {
-      const inReach = gap.dist <= GRAPPLE.reach && rel <= GRAPPLE.maxRelSpeed;
+      const slow = rel <= GRAPPLE.maxRelSpeed;
       for (const s of [a, b]) {
         const o = s === a ? b : a;
         const key = `${s.id}>${o.id}`;
@@ -827,7 +831,7 @@ export class Boarding {
         const near = men.some((c) => Math.hypot(c.x - here.x, c.y - here.y) <= GRAPPLE.toss);
         const t = near || men.some((c) => c.atPost) ? (this.throwing.get(key) ?? 0) + dt : 0;
         this.throwing.set(key, t);
-        if (!inReach || !near || t < GRAPPLE.throwTime) continue;
+        if (!slow || gap.dist > throwOf(s) || !near || t < GRAPPLE.throwTime) continue;
         link = {
           a, b, la: gap.la, lb: gap.lb,
           rope: Math.max(gap.dist, GRAPPLE.rest),
@@ -906,7 +910,7 @@ export class Boarding {
     // else at the nearest rail, if she's close; else, with her in sight,
     // standing by at the waist on the side toward her.
     const grappling = [a, b].some((s) => wants(s) && free(s));
-    const meet = !grappling || link || gap.dist <= GRAPPLE.reach ? null : this.#meeting(dt, a, b);
+    const meet = !grappling || link || gap.dist <= Math.max(throwOf(a), throwOf(b)) ? null : this.#meeting(dt, a, b);
 
     // What each ship's officers see: where to throw the irons, where the
     // boarding party musters, or where to stand to repel boarders.
@@ -921,7 +925,7 @@ export class Boarding {
         && (held || (wants(s) && free(s) && !(m.grappleGap < gap.dist)))) {
         let spot = null;
         if (link) spot = s === link.a ? link.la : link.lb;
-        else if (gap.dist <= GRAPPLE.reach) spot = mine;
+        else if (gap.dist <= throwOf(s)) spot = mine;
         // (In a rowing boat he pulls his oar till she's near enough for the throw: with one man in her, there's nobody else to.)
         else if (s.dogged) spot = null;
         else if (ahead) spot = ahead;

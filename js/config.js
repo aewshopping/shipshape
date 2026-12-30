@@ -680,6 +680,27 @@ export const SURGEON = Object.freeze({
 });
 
 /**
+ * What a captain may be good at (`captain.skills`, a list of these by key): a thing the ship he commands does better for as long as he's in command of her and on his feet (`Shipboard.boon`).
+ * `name` is what he's called for it and `does` what it comes to, in the cards' words, which must say what `boon` does: how many times over each thing is done, by the rule that reads it. Every key is kept in
+ * the campaigns saved, so add to them and never change one.
+ */
+export const SKILLS = Object.freeze({
+  wind: { name: 'Wind Master', does: '20% faster under sail', boon: { sail: 1.2 } },
+  irons: { name: 'The Grappler', does: 'Grapples reach twice as far', boon: { irons: 2 } },
+  guns: { name: 'Gunnery Great', does: 'Guns reload 30% faster', boon: { reload: 0.7 } },
+  cutlass: { name: 'Crazy Cutlass', does: 'Crew fight 30% harder hand to hand', boon: { melee: 1.3 } },
+  muskets: { name: 'Sharp Shooter', does: 'Muskets reload 30% faster', boon: { musket: 0.7 } },
+  holy: { name: 'Holy Warrior', does: 'Holes are mended 50% faster', boon: { plug: 1.5 } },
+  helm: { name: 'Sea Fox', does: 'Turns 25% tighter', boon: { turn: 1.25 } },
+  aim: { name: 'Dead Eye', does: 'Guns fire 30% straighter', boon: { spread: 0.7 } },
+  bones: { name: 'Sawbones', does: 'Surgeons save 3 in 4, not 2 in 4', boon: { revive: 1.5 } },
+  pumps: { name: 'Bilge Rat', does: 'Pumps throw out 50% more', boon: { pump: 1.5 } },
+  oars: { name: 'Stroke Master', does: '25% faster under oars', boon: { oar: 1.25 } },
+  ram: { name: 'Battering Ram', does: 'Rams hit 50% harder and hurt her half as much', boon: { ram: 1.5, stem: 0.5 } },
+  canvas: { name: 'Sail Wizard', does: 'Sails and masts are mended twice as fast', boon: { rig: 2 } },
+});
+
+/**
  * The helm. She answers her helm only while a man stands at the wheel: with
  * nobody there she can't alter course and runs straight on until a new hand
  * takes it. The captain steers her himself; if he falls, keeping a man at the

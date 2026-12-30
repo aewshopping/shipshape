@@ -7,7 +7,7 @@ import { Combat, bears } from './combat.js';
 import { planEnemyMove, planPrize, planTransfers, planBoats, planDeployment, placeNeutrals } from './ai.js';
 import { designOf, fit, shipOptions } from './shipyard.js';
 import { Line, garrisoned, layField, layAstern, inZone, clearOf, afloat, fitLine, watersOf } from './fleet.js';
-import { canReceive, heldAgainst, matesOf, mayPullTo, maySendTo, steepTo } from './boarding.js';
+import { canReceive, heldAgainst, matesOf, mayPullTo, maySendTo, steepTo, throwOf } from './boarding.js';
 import { walk } from './afoot.js';
 import { legsOf } from './shipboard.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
@@ -2732,7 +2732,7 @@ export class Game {
    */
   #lineOutlook(from, to, irons = false) {
     const idle = from.board.crew.filter((c) => c.alive && !c.prisoner && !c.raft && !c.aboard && ['idle', 'musket', 'grapple'].includes(c.job));
-    const step = 0.25;
+    const step = 0.25, reach = throwOf(from);
     const course = to.team === from.team ? to.command : commandFromUV(holdSpeedU(to), 0, to);
     let near = Infinity;
     let fast = false;
@@ -2748,7 +2748,7 @@ export class Game {
       const gap = hullGap(...now);
       last = gap.dist;
       near = Math.min(near, last);
-      if (gap.dist > GRAPPLE.reach || !past) continue;
+      if (gap.dist > reach || !past) continue;
       const [va, vb] = now.map((p, i) => ({ x: (p.x - past[i].x) / step, y: (p.y - past[i].y) / step }));
       if (Math.hypot(va.x - vb.x, va.y - vb.y) > GRAPPLE.maxRelSpeed) {
         fast = true;
@@ -2759,7 +2759,7 @@ export class Game {
       late = true;
     }
     if (near > LINE_NOTED) return null;
-    return { text: late ? (last <= GRAPPLE.reach ? 'Needs another turn' : 'In reach too briefly') : fast ? 'Passing too fast' : `Too far by ${Math.max(1, Math.ceil(near - GRAPPLE.reach))}`, near };
+    return { text: late ? (last <= reach ? 'Needs another turn' : 'In reach too briefly') : fast ? 'Passing too fast' : `Too far by ${Math.max(1, Math.ceil(near - reach))}`, near };
   }
 
   /**

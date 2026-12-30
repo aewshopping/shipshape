@@ -431,7 +431,7 @@ function exposure(me, cmd, foe, foeCmd, memo) {
     for (const side of BATTERIES) {
       if (i * dt >= ready[side] && !shot[side]) shot[side] = shotValue(his[i - 1], side, mine[i - 1], foe.ammo[side], me, foe.board.bore(side));
     }
-    if (!rammed) rammed = ramValue(his[i - 1], mine[i - 1]) * me.giveTo(foe);
+    if (!rammed) rammed = ramValue(his[i - 1], mine[i - 1]) * me.giveTo(foe) * foe.board.boon('ram');
   }
   let hurt = 0.8 * rammed;
   for (const side of BATTERIES) hurt += 7 * shot[side] * power[side];
@@ -857,11 +857,11 @@ function evaluate(me, cmd, foe, foeCmd, aggression, fear, threat, memo = null) {
     // A ram tells as the hulls weigh against each other: a heavy bow does the more, a light the less.
     if (!rammed) {
       // (Running aboard a battery hurts nobody but herself.)
-      const r = ramValue(pm, pf) * (foe.fort ? -me.giveTo(foe) : foe.giveTo(me));
+      const r = ramValue(pm, pf) * (foe.fort ? -me.giveTo(foe) : foe.giveTo(me) * me.board.boon('ram'));
       if (r !== 0) { score += r * 0.6 * aggression; rammed = true; }
     }
     if (!gotRammed && !foe.fort) {
-      const r = ramValue(pf, pm) * me.giveTo(foe);
+      const r = ramValue(pf, pm) * me.giveTo(foe) * foe.board.boon('ram');
       if (r > 0) { score -= r * 0.8 * fear; gotRammed = true; }
     }
   }
