@@ -78,6 +78,7 @@ const land = (word) => ({ clime: CLIMES.findIndex((c) => c.word === word) });
  * something to be had at each of them: ships, sailors, or both (`lab/campaign-check.mjs`).
  * `map` is its real harbour, if that's been drawn (`ports.js`), with how that `lies`, in the page's words, and `hands`, how many are in each of its batteries if they're short of them. The Rock's he `holds` himself, and the Armament comes in
  * against him there. The Sublime Porte's is the Sultan's, his `ally`: its batteries fight on his side, but their own officers command them. (The Armament's met in no other, but at sea off it, on the land the tiles show.)
+ * `errand` is what the French are about till they find out he's there (`sendOut`, errand.js); without one, they know from the first.
  * `spaces` is how many of his own ships he may bring (`mostAt`; two unless it says).
  * `play` makes a story of it, the first time he comes: `ready`, that it begins as the ships lie, with none to be placed, and `at`, where his do then (`layAt`, staged.js);
  * `gift`, a ship that's his from the first, `people` naming her crew (`names.js`), if she comes through it; `escort`, ships on his side that sail for themselves (`ally`); `cues`, what happens as it goes on (`Staged`);
@@ -86,31 +87,31 @@ const land = (word) => ({ clime: CLIMES.findIndex((c) => c.word === word) });
  */
 export const PLACES = {
   cyprus: { name: 'Cyprus', at: [60, 20], spaces: 1, enemy: ships(['sloop', 'Colibri', { crew: 17 }]), play: { ready: true, word: 'One sloop against another.' } }, // (where he begins, and must win before he goes anywhere)
-  nile: { name: 'The Nile', at: [59, 25], // (where the Armament lies to begin with, and only those it left behind after that)
+  nile: { name: 'The Nile', at: [59, 25], errand: 'anchor', // (where the Armament lies to begin with, and only those it left behind after that)
     enemy: ships(['brig', 'Mutine', { crew: 12 }, { moored: true, held: 24, hurt: { guns: [0, 1, 2], masts: [1] } }], ['gunboat', 'Vautour', { crew: 14 }]) },
-  lycia: { name: 'Lycian Shore', at: [57, 18], enemy: ships(['sloop', 'Puce', { crew: 14 }], ['gunboat', 'Moustique', { crew: 10 }]), play: {
+  lycia: { name: 'Lycian Shore', at: [57, 18], errand: 'cruise', enemy: ships(['sloop', 'Puce', { crew: 14 }], ['gunboat', 'Moustique', { crew: 10 }]), play: {
     word: 'A Dutch convoy wants an escort.', escort: ships(['fluyt', 'Vrouw Anna'], ['trawler', 'Zeester']), reward: ships(['brig', 'Halcyon', { crew: 26 }]) } },
-  crete: { name: 'Crete', at: [50, 20], enemy: ships(['brig', 'Hargneux', { crew: 28 }], ['brig', 'Speedy', { crew: 28 }, { held: 0 }]), play: {
+  crete: { name: 'Crete', at: [50, 20], errand: 'cruise', enemy: ships(['brig', 'Hargneux', { crew: 28 }], ['brig', 'Speedy', { crew: 28 }, { held: 0 }]), play: {
     word: 'One of them is a British brig, taken at the Nile.', cues: [{ key: 'signal', turn: 3, of: 'Speedy' }, { key: 'rising', turn: 6, rise: 'Speedy' }] } },
-  cyclades: { name: 'The Cyclades', at: [52, 16], enemy: ships(['gunboat', 'Guêpe', { crew: 16 }], ['sloop', 'Sauvage']), neutral: ships(['fluyt', 'Windhond'], ['trawler', 'Meermin']), make: { isles: 4 } },
+  cyclades: { name: 'The Cyclades', at: [52, 16], errand: { beside: 'Windhond' }, enemy: ships(['gunboat', 'Guêpe', { crew: 16 }], ['sloop', 'Sauvage']), neutral: ships(['fluyt', 'Windhond', {}, { moored: true }], ['trawler', 'Meermin']), make: { isles: 4 } },
   porte: { name: 'Sublime Porte', at: [56, 10], port: true, map: 'porte', holds: 'player', ally: true, lies: 'The Golden Horn, under the Seraglio', play: {
     word: 'The Sultan has a present for you.', ready: true, at: [[-170, 150, 100], [-110, 120, 100]], gift: ships(['galley', 'Yildiz', { extra: 4, crew: 66 }]), people: 'sultan', clear: true,
     cues: [{ key: 'ambush', turn: 3, come: ships(['brig', 'Hirondelle'], ['brig', 'Bergère']), from: [-590, 360] }] } },
-  sevastopol: { name: 'Black Sea', at: [64, 3], enemy: ships(['frigate', 'Sérieuse', { crew: 22 }, { moored: true, hurt: { guns: [0, 1, 2, 3], masts: [0, 2] } }], ['gunboat', 'Bourrasque']), neutral: ships(['fluyt', 'Zeepaard']) },
-  cyrene: { name: 'Cyrenaica', at: [46, 23], enemy: ships(['sloop', 'Alouette', { crew: 10 }, { moored: true }]), neutral: ships(['whaler', 'Jonas']) },
-  ionian: { name: 'Ionian Isles', at: [42, 16], enemy: ships(['brig', 'Hasard'], ['sloop', 'Pétrel'], ['fluyt', 'Espérance', { crew: 12 }, { held: 30 }]), neutral: ships(['trawler', 'Kabeljauw']), make: { isles: 3 } },
-  venice: { name: 'Venice Lagoon', at: [34, 2], enemy: ships(['galley', 'Bucentaure', { crew: 40 }, { held: 40 }], ['gunboat', 'Rialto']), neutral: ships(['fluyt', 'Halve Maen']), make: { ...land('Marsh'), shoals: 3, spits: 4 } },
-  sirte: { name: 'Gulf of Sirte', at: [41, 25], enemy: ships(['brig', 'Mouette'], ['sloop', 'Phalène'], ['gunboat', 'Frelon']), neutral: ships(['fluyt', 'Koopvaarder']), night: true, make: { shoals: 3 } },
+  sevastopol: { name: 'Black Sea', at: [64, 3], errand: 'anchor', enemy: ships(['frigate', 'Sérieuse', { crew: 22 }, { moored: true, hurt: { guns: [0, 1, 2, 3], masts: [0, 2] } }], ['gunboat', 'Bourrasque']), neutral: ships(['fluyt', 'Zeepaard']) },
+  cyrene: { name: 'Cyrenaica', at: [46, 23], errand: 'anchor', enemy: ships(['sloop', 'Alouette', { crew: 10 }, { moored: true }]), neutral: ships(['whaler', 'Jonas']) },
+  ionian: { name: 'Ionian Isles', at: [42, 16], errand: { passage: 'Espérance' }, enemy: ships(['brig', 'Hasard'], ['sloop', 'Pétrel'], ['fluyt', 'Espérance', { crew: 12 }, { held: 30 }]), neutral: ships(['trawler', 'Kabeljauw']), make: { isles: 3 } },
+  venice: { name: 'Venice Lagoon', at: [34, 2], errand: 'cruise', enemy: ships(['galley', 'Bucentaure', { crew: 40 }, { held: 40 }], ['gunboat', 'Rialto']), neutral: ships(['fluyt', 'Halve Maen']), make: { ...land('Marsh'), shoals: 3, spits: 4 } },
+  sirte: { name: 'Gulf of Sirte', at: [41, 25], errand: 'cruise', enemy: ships(['brig', 'Mouette'], ['sloop', 'Phalène'], ['gunboat', 'Frelon']), neutral: ships(['fluyt', 'Koopvaarder']), night: true, make: { shoals: 3 } },
   tripoli: { name: 'Tripoli', at: [36, 23], spaces: 3, port: true, map: 'tripoli', hands: 12, held: 50, lies: 'The harbour, behind its reef and shoals', enemy: ships(['gunboat', 'Scorpion']), neutral: ships(['trawler', 'Garnaal'], ['fluyt', 'Vliegende Vis']) },
   malta: { name: 'Malta', at: [38, 20], spaces: 3, port: true, map: 'malta', hands: 9, lies: 'The harbour, behind its narrow mouth', enemy: ships(['frigate', 'Carthage', { crew: 26 }, { hurt: { guns: [0, 5], masts: [] } }], ['gunboat', 'Taon']), neutral: ships(['trawler', 'Bruinvis']) },
-  naples: { name: 'Bay of Naples', at: [36, 11], spaces: 3, enemy: ships(['brig', 'Fortune'], ['brig', 'Sardine'], ['fluyt', 'Marie-Galante', { crew: 34 }, { held: 10 }]), neutral: ships(['fluyt', 'Goudvink']) },
-  bon: { name: 'Cape Bon', at: [32, 18], spaces: 3, enemy: ships(['galley', 'Sirène', {}, { held: 30 }], ['brig', 'Bécasse', { crew: 26 }], ['gunboat', 'Fauvette']), neutral: ships(['whaler', 'Walvis']), make: { coast: SIDES_OF_MAP.west, shore: 3 } },
-  genoa: { name: 'Ligurian Sea', at: [30, 4], spaces: 3, enemy: ships(['bomb', 'Foudre'], ['brig', 'Ligurie'], ['sloop', 'Étincelle']), neutral: ships(['fluyt', 'Zilveren Maan']) },
-  barcelona: { name: 'Catalonia', at: [20, 9], spaces: 3, enemy: ships(['frigate', 'Vestale'], ['brig', 'Lodi'], ['sloop', 'Libellule'], ['fluyt', 'Providence', { crew: 16 }, { held: 50 }]), neutral: ships(['fluyt', 'Gouden Leeuw']), make: { shore: 3, bays: 3 } },
-  balearics: { name: 'Mallorca', at: [21, 13], spaces: 3, enemy: ships(['frigate', 'Sensible'], ['brig', 'Corneille'], ['sloop', 'Pie'], ['gunboat', 'Bourdon']), neutral: ships(['trawler', 'Zeemeeuw']), night: true, make: { shore: 3 } },
-  barbary: { name: 'Barbary Shore', at: [22, 16], spaces: 3, enemy: ships(['frigate', 'Alceste'], ['brig', 'Grive'], ['galley', 'Hydre', {}, { held: 36 }]), neutral: ships(['fluyt', 'Zwarte Ruiter']) },
+  naples: { name: 'Bay of Naples', at: [36, 11], errand: { passage: 'Marie-Galante' }, spaces: 3, enemy: ships(['brig', 'Fortune'], ['brig', 'Sardine'], ['fluyt', 'Marie-Galante', { crew: 34 }, { held: 10 }]), neutral: ships(['fluyt', 'Goudvink']) },
+  bon: { name: 'Cape Bon', at: [32, 18], errand: 'anchor', spaces: 3, enemy: ships(['galley', 'Sirène', {}, { held: 30 }], ['brig', 'Bécasse', { crew: 26 }], ['gunboat', 'Fauvette']), neutral: ships(['whaler', 'Walvis']), make: { coast: SIDES_OF_MAP.west, shore: 3 } },
+  genoa: { name: 'Ligurian Sea', at: [30, 4], errand: 'cruise', spaces: 3, enemy: ships(['bomb', 'Foudre'], ['brig', 'Ligurie'], ['sloop', 'Étincelle']), neutral: ships(['fluyt', 'Zilveren Maan']) },
+  barcelona: { name: 'Catalonia', at: [20, 9], errand: { passage: 'Providence' }, spaces: 3, enemy: ships(['frigate', 'Vestale'], ['brig', 'Lodi'], ['sloop', 'Libellule'], ['fluyt', 'Providence', { crew: 16 }, { held: 50 }]), neutral: ships(['fluyt', 'Gouden Leeuw']), make: { shore: 3, bays: 3 } },
+  balearics: { name: 'Mallorca', at: [21, 13], errand: 'cruise', spaces: 3, enemy: ships(['frigate', 'Sensible'], ['brig', 'Corneille'], ['sloop', 'Pie'], ['gunboat', 'Bourdon']), neutral: ships(['trawler', 'Zeemeeuw']), night: true, make: { shore: 3 } },
+  barbary: { name: 'Barbary Shore', at: [22, 16], errand: 'cruise', spaces: 3, enemy: ships(['frigate', 'Alceste'], ['brig', 'Grive'], ['galley', 'Hydre', {}, { held: 36 }]), neutral: ships(['fluyt', 'Zwarte Ruiter']) },
   gibraltar: { name: 'Gibraltar', at: [10, 18], spaces: 3, port: true, map: 'gibraltar', holds: 'player', lies: 'The harbour, under the Rock' },
-  lisbon: { name: 'Atlantic', at: [3, 13], spaces: 3, enemy: ships(['line', 'Swiftsure', { crew: 34 }, { held: 60, hurt: { guns: [7, 8, 9, 10], masts: [0, 2] } }], ['frigate', 'Minerve'], ['frigate', 'Carrère'], ['brig', 'Cigale']), neutral: ships(['whaler', 'Potvis']) },
+  lisbon: { name: 'Atlantic', at: [3, 13], errand: { passage: 'Swiftsure' }, spaces: 3, enemy: ships(['line', 'Swiftsure', { crew: 34 }, { held: 60, hurt: { guns: [7, 8, 9, 10], masts: [0, 2] } }], ['frigate', 'Minerve'], ['frigate', 'Carrère'], ['brig', 'Cigale']), neutral: ships(['whaler', 'Potvis']) },
   toulon: { name: 'Toulon', at: [25, 6], spaces: 3, port: true, map: 'toulon', lies: 'The arsenal, behind its two roads', enemy: ships(['line', 'Tonnant'], ['frigate', 'Junon'], ['bomb', 'Volcan']) },
 };
 /** A place as it's spoken of: "Malta", "the Gulf of Sirte". */
@@ -388,7 +389,8 @@ export function battleAt(place, campaign, met = campaign.meets(place)) {
     },
     men: campaign.companies.aboard,
     captain: first.play?.gift && play ? joining(captainAt(place)) : null, // (who comes with a ship that's given him)
-    weather: night ? 'night' : 'day', wind: true, terrain: map, holds, hands: first.hands, ally: !!first.ally, met, patrol, play, comes: MAPS[map].port ? null : sideFor(place, campaign, met, make.coast),
+    weather: night ? 'night' : 'day', wind: true, terrain: map, holds, hands: first.hands, errand: met || MAPS[map].port || play?.ready ? null : patrol ? 'cruise' : first.errand ?? null, // (the Armament has been told of him)
+     ally: !!first.ally, met, patrol, play, comes: MAPS[map].port ? null : sideFor(place, campaign, met, make.coast),
     maps: { [map]: make },
     chart: { code: 1 + Math.floor(streamOf(campaign.seed, `${place}:${campaign.turn}`)() * 99999), kept: true },
   };

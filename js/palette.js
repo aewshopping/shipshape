@@ -31,6 +31,7 @@ export const DAY = Object.freeze({
   hair:  ['#2a1a12', '#a84c1d'],
   iron:  ['#1b1a27', '#363c58', '#58628a', '#8893bd', '#c3cbe8'],             // guns, shot, buckles
   blood: ['#4f0b17', '#8e1323'],
+  violet:['#3c1f7a', '#7a3fd0'],                                              // a captain's coat
   pink:  ['#e0656f'],                                                         // cheeks and mouths
   deep:  ['#2193df', '#269ee6'],                                              // patches of deeper water
   teal:  ['#2199cf', '#26a1dc'],                                              // and of darker, greener water

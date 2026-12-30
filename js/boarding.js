@@ -602,6 +602,7 @@ export class Boarding {
 
   /** She has shown whose side she's on (`ship.guise`): from now on the enemy knows her for what she is. */
   unmask(ship, events) {
+    if (this.watch?.heard(ship)) events.push({ type: 'sighted', by: null, x: ship.x, y: ship.y });
     if (!ship.guise) return;
     ship.guise = false;
     events.push({ type: 'unmasked', ship, x: ship.x, y: ship.y });

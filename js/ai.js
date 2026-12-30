@@ -56,6 +56,7 @@ import { rangeMult, ammoRange, ramDamage } from './combat.js';
 import { debrisReach } from './fire.js';
 import { rand, wrapAngle } from './util.js';
 import { inZone, clearOf, afloat, layAstern, layDefault } from './fleet.js';
+import { boundFor } from './errand.js';
 
 const SAMPLES = 12;
 /** Ships closer than this (centre to centre) are in danger of running aboard each other. */
@@ -174,6 +175,7 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   const target = prize ?? main;
   planDuties(me);
   // With no enemy that she knows of left in sight, a man-of-war stands on as a merchantman on passage does.
+  // (Nor does one who doesn't know there's an enemy near leave off what she's about.)
   if ((role || !target) && !course) return goAbout(me, role ?? 'merchant', { enemies, main, boats, consorts, inWay, planned, noise, fireThreshold, island });
   // With no gun left to fight, she's better without their weight: running or closing to board, she heaves them over.
   me.orders.heave = (haven || boardIt) && !me.lash ? me.board.guns.filter((g) => !g.working && !g.over && !g.heave).map((g) => g.id) : [];
@@ -366,6 +368,9 @@ function goAbout(me, role, { enemies, main, boats, consorts, inWay, planned, noi
   const guesses = ships.map((e) => ({ e, cmd: predictFoe(e)[0].cmd }));
   const top = me.topSpeedAt(me.heading);
   const spot = role === 'fishing' && !running ? fishingSpot(me, enemies) : null;
+  // On an errand of her own (a man-of-war, only till she knows there's an enemy about), she's bound for somewhere, or lies where she is.
+  const errand = !running && me.errand && me.side === me.origin && (roleOf(me) || me.unaware) ? me.errand : null, bound = errand && boundFor(me, planned);
+  if (errand && !bound) return commandFromUV(0, 0, me);
   let best = null;
   let bestScore = -Infinity;
   for (const u of [0, 0.25, 0.5, 0.75, 1]) {
@@ -383,7 +388,10 @@ function goAbout(me, role, { enemies, main, boats, consorts, inWay, planned, noi
         for (const b of foeBoats) score += 0.2 * Math.min(Math.hypot(b.x - end.x, b.y - end.y), near * 1.5);
         score -= SHY.home * Math.max(0, sailToEdge(memo.pilot, end.x, end.y, edgeGap(end.x, end.y)));
       } else {
-        if (role === 'boat') {
+        if (bound) {
+          // About her errand: toward where she's bound, round any land in the way, at her pace.
+          score -= 0.3 * sailingDistance(memo.pilot, end, bound) + (bound.v === null ? 0 : 0.5 * Math.abs(cmd.v1 - bound.v));
+        } else if (role === 'boat') {
           // Lying quiet: barely making way, and holding her heading.
           score -= Math.abs(cmd.v1 - SHY.idle * top) + 2 * Math.abs(cmd.turn);
         } else if (role === 'merchant') {
@@ -393,8 +401,8 @@ function goAbout(me, role, { enemies, main, boats, consorts, inWay, planned, noi
           // Working her ground: toward its next spot, at a trawler's crawl.
           score -= 0.3 * Math.hypot(spot.x - end.x, spot.y - end.y) + 0.5 * Math.abs(cmd.v1 - Math.min(top, FISH.pace));
         }
-        // Not running, she stays well clear of the edge of the map: she'd leave the battle by mistake.
-        score -= keepOff(me, cmd, memo);
+        // Not running, she stays well clear of the edge of the map: she'd leave the battle by mistake. (Unless she means to.)
+        if (!bound?.out) score -= keepOff(me, cmd, memo);
       }
       score -= crowding(me, cmd, inWay, planned, memo);
       score -= seaRoom(me, cmd, memo) + heat(me, cmd, [...enemies, ...consorts]);

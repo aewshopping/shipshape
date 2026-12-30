@@ -23,7 +23,7 @@ import { ropeSag } from './shipArt.js';
 import { Ashore, NOISES } from './ashore.js';
 import { layShadows } from './shadows.js';
 import { ART_UNIT, snapper } from './pixels.js';
-import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing, drawHullRing, drawMark, drawFallRing, HALF_FALL } from './overlay.js';
+import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing, drawHullRing, drawLookout, drawMark, drawFallRing, HALF_FALL } from './overlay.js';
 import { drawClouds, drawCloudShadows, cloudsBlow } from './clouds.js';
 import { Land } from './land.js';
 import { CHARTED, CODE_MAX, MAPS, asMade, changesTo, checkMake, mapOf, spell, writeChart } from './atlas.js';
@@ -41,12 +41,13 @@ import { DeckView } from './deckView.js';
 import { showNaming } from './namePage.js';
 import { Speaker } from './speaker.js';
 import { Staged, layAt } from './staged.js';
-import { BEACH, briefing, cueTold, newsTold } from './story.js';
+import { SEEN, UNSEEN, BEACH, briefing, cueTold, newsTold } from './story.js';
 import { TitleScene } from './titleArt.js';
 import { BeachScene } from './beach.js';
 import { FOE, FOE_SKILLS, Campaign, PLACES, ROCK, START, battleAt } from './campaign.js';
 import { YOU } from './captains.js';
 import { showDeck } from './deckPage.js';
+import { sendOut } from './errand.js';
 import { furlSea, showCampaign, voyageWords } from './campaignPage.js';
 import { showModes } from './modes.js';
 import { nameCrew, shortName, promoted } from './names.js';
@@ -607,7 +608,7 @@ export class Game {
   /** Have something of the story told (`story.js`), if there is anything, and remember that it has been. */
   #tell(tale) {
     if (!tale) return;
-    this.campaign.told.push(tale.key);
+    this.campaign.told.push(tale.key, ...(tale.also ? [tale.also] : []));
     this.#keepCampaign();
     this.speaker.say(tale.lines);
   }
@@ -992,7 +993,7 @@ export class Game {
       kinds[team] = ship ? `${classOf(ship)}${ship.stand ? `, ${levelName(ship.stand)}` : ''}${team === 'neutral' ? ', neutral' : ''}` : '';
       if (team !== 'neutral') this.ui.setCardName(team, names[team]); // they've no card, only the condition panel
     }
-    this.deck.setNames(names, kinds);
+    this.deck.setNames(names, kinds, Object.fromEntries(Object.keys(names).map((team) => [team, this.#featured(team)?.board.skills ?? []])));
   }
 
   resize() {
@@ -1264,8 +1265,11 @@ export class Game {
     this.ui.setTurn('Deployment');
     for (const o of this.overlays.values()) o.visible = false;
     const captains = this.mode === 'two' ? ['player', 'enemy'] : ['player'];
-    if (this.mode === 'one') planDeployment(this.fleetOf('enemy'), this.zones.enemy, this.island);
     if (this.zones.neutral) placeNeutrals(this.squadron('neutral'), this.zones.neutral, this.island);
+    // In the campaign the French may be about business of their own, and not know he's there till they see him.
+    const { errand } = this.terms, french = this.fleetOf('enemy');
+    this.combat.boarding.watch = errand && french.length ? sendOut(french, errand, this.zones.enemy, this.squadron('neutral'), this.island, this.terms.weather === 'night') : null;
+    if (this.mode === 'one' && !this.combat.boarding.watch) planDeployment(french, this.zones.enemy, this.island);
     this.deployQueue = captains.slice(1);
     this.#deployCaptain(captains[0]);
   }
@@ -1536,7 +1540,7 @@ export class Game {
     ctx.save();
     for (const team of Object.keys(this.zones)) {
       const own = team === this.planTeam;
-      if (!own && this.zones[team].open) continue; // (anywhere at all in the port)
+      if (!own && (this.zones[team].open || (this.bout && (team === 'neutral' || this.terms.errand)))) continue; // (anywhere at all in the port; and in the campaign nobody's told him where to find them)
       const pts = this.zones[team].corners().map((q) => cam.toScreen(q.x, q.y));
       ctx.beginPath();
       pts.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
@@ -1615,6 +1619,7 @@ export class Game {
     }
     this.ui.setTurn(this.turn);
     this.#cue();
+    if (this.combat.boarding.watch && !this.combat.boarding.watch.warned) this.#tellOnce('unseen', UNSEEN);
     for (const s of this.ships) {
       // Nothing to board unless she's grappled: that order lapses once she's clear. Striking and
       // sending hands across are for one turn at a time.
@@ -1642,6 +1647,16 @@ export class Game {
       // Sailing continuously, his ships hold the courses and orders they have, as if he'd touched nothing.
       if (this.running && this.phase === 'planning') this.endPlanning();
     });
+  }
+
+  /** Have Softy say `lines` in a battle of the campaign, if he never has before (`key`, among what it's `told`). */
+  #tellOnce(key, lines) {
+    if (!this.bout || this.campaign.told.includes(key)) return;
+    this.campaign.told.push(key);
+    // (And in the campaign as it stood before the battle, which is what's gone back to when it's decided.)
+    const was = JSON.parse(this.bout.before);
+    this.bout.before = JSON.stringify({ ...was, told: [...was.told, key] });
+    this.speaker.say(lines);
   }
 
   /** Whatever's due in the story of the battle this turn comes about (`staged.js`), and whoever has something to say of it says it. */
@@ -3749,6 +3764,15 @@ export class Game {
           this.ui.notice(`${e.ship.name}: ${e.count === 1 ? 'her last hand joins' : `${e.count} hands join`} ${this.mode === 'one' && e.ship.team === 'player' ? 'you' : this.admiralOf(e.ship.team)}`, p.x, p.y - 40, 'word');
           break;
         }
+        case 'sighted': {
+          // The French know he's there: they leave off what they were about.
+          this.audio.bell();
+          const p = this.#project(e.x, 0, e.y);
+          this.ui.notice(e.by ? `${e.by.name} has seen you!` : 'They’ve heard your guns!', p.x, p.y - 40, 'word');
+          this.#stopRunning();
+          this.#tellOnce('seen', SEEN);
+          break;
+        }
         case 'unmasked': {
           const p = this.#project(e.ship.x, 0, e.ship.y);
           this.ui.notice(`${e.ship.name} shows her true colours!`, p.x, p.y - 40, 'word');
@@ -4122,6 +4146,8 @@ export class Game {
    */
   #drawRings(ctx, cam) {
     if (this.phase === 'title' || this.phase === 'deploy' || this.curtain || this.#choosing) return;
+    const watch = this.combat.boarding.watch, eyes = watch && !watch.warned ? this.ships.filter((s) => s.unaware && s.alive) : [];
+    if (eyes.length) drawLookout(ctx, cam, eyes, watch.sees);
     const fleet = !this.#duel || this.fleetOf('player').length > 1 || this.fleetOf('enemy').length > 1;
     for (const team of ['player', 'enemy', 'neutral']) {
       const ship = this.#featured(team);

@@ -77,6 +77,8 @@
 .deck-title[data-team="player"] { color: var(--player); }
 .deck-title[data-team="enemy"] { color: var(--enemy); }
 .deck-title[data-team="neutral"] { color: var(--neutral); }
+.deck-skills { display: inline-flex; gap: 3px; margin-left: 6px; vertical-align: -2px; }
+.deck-skills svg { display: block; width: 16px; height: 16px; }
 .deck-kind { color: var(--ink); font-size: 16px; font-weight: 400; white-space: nowrap; }
 
 /* Her speed: the knots over the word, so her name and kind keep the room. */

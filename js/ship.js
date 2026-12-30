@@ -27,6 +27,8 @@ export class Ship {
     this.team = team; // 'player' | 'enemy' | 'neutral': who commands her now (her captor's, once she sails as his prize)
     this.guise = false; // a neutral whose crew have come over to a side, and who hasn't shown it yet: she still passes for one
     this.shown = false; // set as her people do something hostile: her guise ends that step (`Boarding.unmask`)
+    this.watch = null;     // the lookout she keeps with her consorts, in a battle where they don't know at first that he's there (`errand.js`)...
+    this.errand = null;    // ...and what she's about till they do
     this.wary = new Set(); // as a neutral, the sides that have done her harm: she runs from them
     this.origin = team; // the squadron she sailed with, whoever has her now
     this.stats = stats;
@@ -146,7 +148,13 @@ export class Ship {
    */
   knowsFoe(o) {
     if (o.spiked && !o.board.crewAlive) return false; // an empty battery that can never fire again is nobody's enemy
+    if (this.unaware && !o.ally) return false;
     return o.side !== this.side && !this.neutral && (!o.seemsNeutral || this.activeOrders.target === o);
+  }
+
+  /** Whether she and her consorts are still about their own business, not knowing there's an enemy near (`errand.js`). */
+  get unaware() {
+    return !!this.watch && !this.watch.warned && this.team === this.origin && this.side === this.team;
   }
 
   /** `by` has done her harm: a neutral keeps away from his side from now on. */

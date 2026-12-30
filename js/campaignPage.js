@@ -6,7 +6,8 @@
 import { CLIMES, CORNERS_OF_MAP, MAPS, SIDES_OF_MAP } from './atlas.js';
 import { LAST, PAUSE, PLACES, ROCK, battleAt, prisonersAt, beyond, called } from './campaign.js';
 import { HEIGHT, WIDTH, drawLive, giveUp, lengthOf, paintSea, paintShips, spotOf } from './campaignArt.js';
-import { HULLS } from './config.js';
+import { HULLS, SKILLS } from './config.js';
+import { CAPTAINS, YOU } from './captains.js';
 import { PlanInput } from './input.js';
 import { squadronWords } from './muster.js';
 import { ART_MAX, ART_UNIT, freshContext, isBlank, retire, settleScale } from './pixels.js';
@@ -70,8 +71,8 @@ const ON = 'Now for Toulon, and Nelson.';
 /** What came of the last turn, in a line or two; before the first, how the story stands. */
 function newsOf({ news, beaten, left, log }) {
   if (!news) return 'A French sloop has followed the Kestrel to Cyprus.';
-  const { outcome, met, lost, taken = [], freed, joined = [] } = news;
-  if (outcome === 'again') return 'Beaten off. Your fleet is as it was: muster it, and try again.';
+  const { outcome, met, lost, taken = [], freed, joined = [], joins, learnt = [], down = [] } = news, nameOf = (key) => (key === YOU ? 'You' : CAPTAINS[key].name);
+  if (outcome === 'again') return 'Beaten off. Your fleet is as it was: try again.';
   if (outcome === 'off' && met) return 'You got clear of the Armament, with all your ships.';
   if (outcome === 'off') return 'You broke off the battle. The turn is lost.';
   if (outcome === 'mended') return 'Every gun and mast is replaced.';
@@ -79,7 +80,7 @@ function newsOf({ news, beaten, left, log }) {
   if (outcome === 'waited') return '';
   if (outcome === 'lost') return `Beaten: every ship that sailed is lost.${met ? ' The Armament sails on.' : ''}`;
   const said = [taken.length ? `${plural(taken.length, 'ship')} taken` : '', lost ? `${lost} lost` : ''].filter(Boolean).join(', ') || 'No ships taken or lost';
-  return `${met && beaten ? 'The Armament is beaten! ' : outcome === 'away' ? 'Got clear. ' : ''}${said}.${freed ? ` ${freed} of Nelson’s men freed.` : ''}${joined.map((name) => ` The ${name} joins you.`).join('')}${log.length < 2 ? ` The Armament sails from the Nile in ${PAUSE} turns, for Gibraltar. Be there first.` : ''}${beaten && met ? ` ${ON}` : ''}`;
+  return `${met && beaten ? 'The Armament is beaten! ' : outcome === 'away' ? 'Got clear. ' : ''}${said}.${freed ? ` ${freed} of Nelson’s men freed.` : ''}${joined.map((name) => ` The ${name} joins you.`).join('')}${joins ? ` ${nameOf(joins)} joins you.` : ''}${learnt.map(({ key, skill }) => ` ${nameOf(key)} ${key === YOU ? 'are' : 'is'} now a ${SKILLS[skill].name.replace('The ', '')} too.`).join('')}${down.length ? ` ${down.map(nameOf).join(' and ')} laid up for a battle.` : ''}${log.length < 2 ? ` The Armament sails from the Nile in ${PAUSE} turns, for Gibraltar. Be there first.` : ''}${beaten && met ? ` ${ON}` : ''}`;
 }
 
 /**

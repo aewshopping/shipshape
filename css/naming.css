@@ -1,5 +1,5 @@
 /* A new campaign: the player's own card at the head, with his name beside it, and under it everything he might be good at. */
-.naming { --w: 108px; }
+.naming { --w: 102px; }
 .naming .playing-card { cursor: default; }
 .naming-top { display: flex; gap: 14px; align-items: center; }
 .naming-words { flex: 1 1 auto; min-width: 0; }

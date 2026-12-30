@@ -1276,6 +1276,25 @@ export const DEPLOY = Object.freeze({
   way: Object.freeze([0.4, 0.9]), // the share of her best speed the computer's ships start with: between these
 });
 
+/** What the French are about in a battle of the campaign till they know he's there (`errand.js`). */
+export const ERRAND = Object.freeze({
+  day: 240,             // units: how far off they sight him by day...
+  night: 130,           // ...and by night
+  front: -75,           // units from the front of their half of the map...
+  off: Object.freeze([60, 200]), // ...they're met between, further in than that
+  abroad: 260,          // ...and so far to either side of its middle
+  start: 420,           // one seen across the map starts about this far to one side of its middle, to leave it by the other
+  apart: 48,            // units an escort keeps from the ship she's with
+  alongside: 22,        // ...and one hove to beside a neutral, from her side
+  pace: 0.6,            // share of her best speed any of them makes till then
+  beat: 260,            // units about where she began that one cruises up and down...
+  near: 70,             // ...going on to the next place within this of the last...
+  turns: 10,            // ...or after so many turns
+  room: 14,             // units of water deeper than she draws that each is found with ahead of her...
+  ahead: 40,            // ...so far ahead of her middle
+  offshore: 60,         // units from the edge of the map
+});
+
 /**
  * Where the map ends: every battle is fought inside the same square of sea, centred on the middle of the field
  * and big enough for the largest squadrons' deployment zones with sea room behind them. A ship whose middle

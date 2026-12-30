@@ -341,8 +341,10 @@ export class Combat {
     }
   }
 
-  /** Each ship's enemies still fighting, nearest first (`ship.foes`, and the nearest, `ship.foe`). */
+  /** Each ship's enemies still fighting, nearest first (`ship.foes`, and the nearest, `ship.foe`), once any lookout of theirs has seen what there is to see. */
   #sightFoes(ships) {
+    const saw = this.boarding.watch?.look(ships);
+    if (saw) this.events.push({ type: 'sighted', by: saw, x: saw.x, y: saw.y });
     for (const s of ships) {
       if (!s.alive) continue;
       const foes = ships.filter((o) => o !== s && o.alive && s.knowsFoe(o));

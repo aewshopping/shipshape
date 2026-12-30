@@ -169,8 +169,29 @@ const CUES_TOLD = {
     ...said('bey', 'My gunners take no orders from you, Admiral. But if a Frenchman should sail in front of them, accidents happen.'),
   ],
 };
+/** The first time the French don't know he's there, and the first time they find out. */
+export const UNSEEN = softy('They don’t know we’re here, Admiral. The dashed line is as far as they can see. Outside it, they’ll carry on with whatever they’re up to.', 'So we can choose our moment. But fire a gun, and they’ll hear it wherever they are.');
+export const SEEN = softy('That’s done it. They’ve seen us, Admiral.');
 /** ...and what's to be said then. */
 export const cueTold = (key) => CUES_TOLD[key] ?? null;
+
+/** Softy on each captain (captains.js), as they sign on. */
+const CAPTAINS_TOLD = {
+  griet: softy('The convoy’s mate wants to come too. Griet van Dam. She’s been looking at our sails, and she sighed.'),
+  pike: softy('The Speedy’s captain has asked to stay, Admiral. Mr Pike. He’s already sharpening something.'),
+  eleni: softy('A sponge diver’s come aboard, name of Kanaris. She threw a hook across the harbour for a bet. I owe her a shilling.'),
+  kemal: softy('Kemal Reis came with the galley, and says he’ll stay with it. He officially isn’t here.'),
+  ivan: softy('There’s a Mr Grekov asking for a command. I said, what sort of ship? He said, a hard one.'),
+  avery: softy('We’ve a new captain, Admiral. Tom Avery. I didn’t hear him come in. Nobody did.'),
+  flint: softy('Old Josiah Flint was in the prison ship! Nelson’s own gunner. Do speak up when you talk to him.'),
+  zorzi: softy('A Signor Contarini wishes to serve, Admiral. He steers beautifully. He sings while he does it, mind.'),
+  rahma: softy('Rahma al-Masri’s joined us. She told me where my hat would land before the wind took it.'),
+  matteo: softy('One of the Knights has come aboard, Admiral. Fra Matteo. He’s blessed the ship, and re-nailed most of it.'),
+  carmela: softy('We’ve a surgeon who wants a ship of her own. Esposito. She says my knee is a disgrace.'),
+  tarrant: softy('Jack Tarrant’s signed on. He’s been sunk four times. I asked if that was a recommendation.'),
+  jordi: softy('A Mr Puig would like to join us. He won’t say what he does. He’s never been late, whatever the wind.'),
+  hawke: softy('Captain Hawke was below in the Swiftsure! Good. I’ve seen her guns fire twice while the other fellow’s yawned.'),
+};
 
 /** What's to be said over the campaign's chart, the first of them that's due (`when`) and hasn't been. */
 const CHART_TOLD = [
@@ -197,18 +218,22 @@ const CHART_TOLD = [
   { key: 'beaten', when: (c) => c.beaten, lines: [
     ...softy('We’ve beaten them, Admiral. The whole Armament. I had to sit down for a minute.', 'And there’s word of Nelson! They’ve taken him to Toulon and locked him up behind every gun they’ve got left.', 'I’ll tell the others, shall I? They’ll only ask where we’re going.')] },
   { key: 'beaten off', when: (c) => c.news?.outcome === 'lost', lines: softy(
-    'Well. We’re alive, and I’ve known days I couldn’t say that.', 'There’s always a boat to be had on some beach, Admiral. We’ve done it before with less. No, that’s not true. But we’ll do it.') },
+    'Well. We’re alive, and I’ve known days I couldn’t say that.', 'The ships that sailed are gone, but whoever stayed behind is still ours. Gibraltar hasn’t moved. We’ll just have to be there with less.') },
   { key: 'sailed', when: (c) => !c.beaten && c.turn > PAUSE, lines: softy(
     'The Armament’s out, Admiral. It moves when we do, a place a turn, and it isn’t saying which way it’ll go.', 'If it’s going to be somewhere next turn, you’ll be told so, tap by tap. I’d have a look before we sail into it.') },
-  { key: 'fleet', when: (c) => c.fleet.length > 1, lines: softy(
-    'That’s two of us! I make that a fleet.', 'Tap Fleet to see what we have. You choose who sails to the next fight, and how many hands go in each.') },
+  { key: 'fleet', when: (c) => c.fleet.length > 1 || c.captains.length > 1, lines: softy(
+    'More than one of us! I make that a fleet.', 'Tap Fleet and you’ll find every ship and captain we’ve got, on cards. Drag a ship to a space, and a captain over her, and they’ll sail to the next fight.', 'Every captain’s good at something, and it only works in the ship they’re in. There’s never room for everybody, so choose well.') },
   { key: 'freed', when: (c) => c.news?.freed > 0, lines: softy(
     'Nelson’s men, Admiral, straight out of the hold and asking for work.', 'There are more of them below in every Frenchman afloat. Beat her and they’re free. If she sinks, we fish them out, so blaze away.') },
   { key: 'hurt', when: (c) => c.mendable, lines: softy(
     'We’ve lost guns or masts, and they won’t grow back. Repair will see to every ship we have, but it costs us a turn.') },
 ];
 /** What's to be said over the chart now, as `briefing` has it. */
-export const newsTold = (campaign) => CHART_TOLD.find(({ key, when }) => !campaign.told.includes(key) && when(campaign)) ?? null;
+export function newsTold(campaign) {
+  const fresh = (key) => !campaign.told.includes(key), due = CHART_TOLD.find(({ key, when }) => fresh(key) && when(campaign)) ?? null, joins = campaign.news?.joins, met = joins && `captain ${joins}`;
+  if (!met || !fresh(met) || campaign.over || campaign.lost) return due;
+  return { key: met, lines: [...(due?.lines ?? []), ...CAPTAINS_TOLD[joins]], also: due?.key }; // (whoever's just signed on is always spoken for, whatever else there is)
+}
 
 /** Everything there is to be said, for `lab/campaign-check.mjs`: each lot of lines by its key. */
-export const ALL_TOLD = { beach: BEACH, ...PLACES_TOLD, ...CUES_TOLD, ...TOULON, ...ARMAMENT_TOLD, ...Object.fromEntries(PATROLS_TOLD.map((l, n) => [`patrol ${n}`, l])), ...Object.fromEntries(CHART_TOLD.map(({ key, lines }) => [`chart: ${key}`, lines])) };
+export const ALL_TOLD = { beach: BEACH, unseen: UNSEEN, seen: SEEN, ...PLACES_TOLD, ...CUES_TOLD, ...TOULON, ...ARMAMENT_TOLD, ...Object.fromEntries(PATROLS_TOLD.map((l, n) => [`patrol ${n}`, l])), ...Object.fromEntries(Object.entries(CAPTAINS_TOLD).map(([k, l]) => [`captain ${k}`, l])), ...Object.fromEntries(CHART_TOLD.map(({ key, lines }) => [`chart: ${key}`, lines])) };

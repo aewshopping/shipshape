@@ -615,6 +615,33 @@ export function drawShownRing(ctx, cam, ship, { team = ship.team, bold = false, 
 }
 
 /**
+ * How far a squadron that hasn't noticed him can see: one dashed line about the water all of them can see between them, `radius` units from each of `ships`, so
+ * he can keep outside it. No line is drawn where another of them sees past it.
+ */
+export function drawLookout(ctx, cam, ships, radius) {
+  ctx.save();
+  ctx.beginPath();
+  for (const s of ships) {
+    const others = ships.filter((o) => o !== s), steps = 120;
+    let on = false;
+    for (let i = 0; i <= steps; i++) {
+      const a = (i / steps) * Math.PI * 2, x = s.x + Math.cos(a) * radius, y = s.y + Math.sin(a) * radius;
+      if (others.some((o) => Math.hypot(o.x - x, o.y - y) < radius)) { on = false; continue; }
+      const p = cam.toScreen(x, y);
+      if (on) ctx.lineTo(p.x, p.y); else ctx.moveTo(p.x, p.y);
+      on = true;
+    }
+  }
+  ctx.setLineDash([9, 8]);
+  for (const [width, colour] of [[4, 'rgba(8, 24, 40, 0.5)'], [2, 'rgba(255, 244, 220, 0.8)']]) {
+    ctx.lineWidth = width;
+    ctx.strokeStyle = colour;
+    ctx.stroke();
+  }
+  ctx.restore();
+}
+
+/**
  * A line close about a ship's hull, that she may be picked out from one lying near her: round each a captain may choose
  * for an order, and the ship the order is for. In her side's colour, or `colour`.
  */

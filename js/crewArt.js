@@ -97,25 +97,24 @@ const ADMIRAL = LOOKS + 1; // and her admiral's
 const MATE = LOOKS + 2; // and the campaign's first mate, who's to be known wherever he is
 const ALL_LOOKS = LOOKS + 3;
 /**
- * The campaign's captains (captains.js), by key, each in colours nobody else wears, so they're known on their cards and on deck alike: `j` the coat and `w` what crosses it (a sash, a cross, a lining),
- * `h` what's on the head and `a` the hair, `f` the skin and `t` the breeches; `cut` says whose figure it's cut on: a captain's, with a cocked hat and epaulettes (`naval`), a turban as wide as one (`turban`), or a sailor's cap, scarf or
- * bare head (`plain`). They're all on the player's side, so they're painted once each, after the three sides' looks.
+ * The campaign's captains (captains.js), by key. Every one of them wears a captain's cocked hat and long coat with gold on the shoulders (the owner's), so they're all captains at a glance, but each in colours
+ * nobody else wears, so they're known on their cards and on deck alike: `j` the coat and `w` the waistcoat under it, `h` the hat and `u` the cockade in it, `a` the hair, `f` the skin and `t` the breeches. They're all on the player's side, so they're painted once each, after the three sides' looks.
  */
 const COATS = {
-  griet: { cut: 'plain', j: ['flame', 2], w: ['white', 4], h: ['straw', 3], a: ['straw', 2], f: ['skin', 4], t: ['blue', 1] },
-  pike: { cut: 'naval', j: ['red', 1], w: ['white', 4], h: ['ink', 0], a: ['hair', 1], f: ['skin', 3], t: ['white', 3] },
-  eleni: { cut: 'plain', j: ['green', 2], w: ['gold', 3], h: ['ink', 0], a: ['ink', 0], f: ['skin', 2], t: ['white', 4] },
-  kemal: { cut: 'turban', j: ['madder', 2], w: ['gold', 3], h: ['white', 5], a: ['ink', 0], f: ['skin', 2], t: ['green', 1] },
-  ivan: { cut: 'plain', j: ['green', 0], w: ['gold', 1], h: ['iron', 1], a: ['wood', 1], f: ['skin', 4], t: ['ink', 1] },
-  avery: { cut: 'plain', j: ['turf', 2], w: ['earth', 1], h: ['earth', 2], a: ['fire', 0], f: ['skin', 4], t: ['earth', 1] },
-  flint: { cut: 'naval', j: ['iron', 1], w: ['fire', 1], h: ['ink', 0], a: ['white', 4], f: ['skin', 3], t: ['iron', 0] },
-  zorzi: { cut: 'naval', j: ['gold', 1], w: ['white', 5], h: ['red', 2], a: ['ink', 0], f: ['skin', 3], t: ['ink', 1] },
-  rahma: { cut: 'turban', j: ['teal', 1], w: ['gold', 2], h: ['blue', 4], a: ['ink', 0], f: ['skin', 1], t: ['canvas', 3] },
-  matteo: { cut: 'plain', j: ['ink', 1], w: ['white', 5], h: ['hair', 0], a: ['hair', 0], f: ['skin', 3], t: ['ink', 0] },
-  carmela: { cut: 'plain', j: ['white', 4], w: ['blood', 1], h: ['hair', 0], a: ['hair', 0], f: ['skin', 3], t: ['red', 1] },
-  tarrant: { cut: 'plain', j: ['blue', 3], w: ['blue', 1], h: ['gold', 3], a: ['gold', 1], f: ['skin', 3], t: ['blue', 0] },
-  jordi: { cut: 'plain', j: ['wood', 2], w: ['red', 3], h: ['red', 3], a: ['ink', 0], f: ['skin', 2], t: ['ink', 0] },
-  hawke: { cut: 'naval', j: ['dusk', 1], w: ['white', 4], h: ['ink', 0], a: ['fire', 1], f: ['skin', 4], t: ['white', 4] },
+  griet: { j: ['fire', 1], w: ['white', 4], h: ['blue', 0], u: ['fire', 2], a: ['gold', 2], f: ['skin', 4], t: ['blue', 1] },
+  pike: { j: ['red', 1], w: ['white', 5], h: ['ink', 0], u: ['white', 5], a: ['hair', 1], f: ['skin', 3], t: ['white', 4] },
+  eleni: { j: ['green', 0], w: ['gold', 3], h: ['jungle', 0], u: ['white', 5], a: ['ink', 0], f: ['skin', 2], t: ['white', 5] },
+  kemal: { j: ['green', 1], w: ['white', 5], h: ['white', 4], u: ['red', 2], a: ['ink', 0], f: ['skin', 1], t: ['red', 2] },
+  ivan: { j: ['white', 4], w: ['blue', 1], h: ['green', 0], u: ['gold', 2], a: ['wood', 4], f: ['skin', 4], t: ['green', 0] },
+  avery: { j: ['turf', 3], w: ['wood', 4], h: ['wood', 1], u: ['turf', 5], a: ['ink', 0], f: ['skin', 0], t: ['wood', 2] },
+  flint: { j: ['ink', 0], w: ['fire', 1], h: ['fire', 0], u: ['fire', 2], a: ['white', 5], f: ['skin', 3], t: ['iron', 3] },
+  zorzi: { j: ['gold', 1], w: ['blood', 1], h: ['blood', 1], u: ['gold', 2], a: ['hair', 0], f: ['skin', 3], t: ['ink', 0] },
+  rahma: { j: ['sea', 3], w: ['gold', 2], h: ['blue', 1], u: ['gold', 2], a: ['ink', 0], f: ['skin', 1], t: ['canvas', 3] },
+  matteo: { j: ['blood', 1], w: ['white', 5], h: ['ink', 0], u: ['red', 2], a: ['white', 3], f: ['skin', 2], t: ['ink', 0] },
+  carmela: { j: ['pink', 0], w: ['white', 5], h: ['blood', 0], u: ['pink', 0], a: ['hair', 0], f: ['skin', 2], t: ['white', 4] },
+  tarrant: { j: ['blue', 3], w: ['blue', 0], h: ['gold', 2], u: ['blue', 0], a: ['ink', 0], f: ['skin', 0], t: ['blue', 0] },
+  jordi: { j: ['wood', 2], w: ['canvas', 3], h: ['red', 2], u: ['gold', 3], a: ['ink', 0], f: ['skin', 2], t: ['wood', 0] },
+  hawke: { j: ['violet', 1], w: ['white', 5], h: ['violet', 0], u: ['white', 5], a: ['fire', 1], f: ['skin', 4], t: ['white', 4] },
 };
 const CARDED = Object.keys(COATS);
 const WOUNDS = 3;      // none, a wooden leg, two
@@ -188,6 +187,24 @@ function admiralRows(view, rows) {
     if (view === 'front') for (const j of [sh + 1, sh + 2]) if (out[j]?.[3] === 'j') out[j][3] = 'g';
   }
   return out.map((r) => r.join(''));
+}
+
+/** One of the campaign's captains: a captain's figure, with a cockade in the hat, and a long coat, open down the front, its skirts hanging either side of the breeches. */
+function cardedRows(view, rows) {
+  const out = captainRows(view, rows).map((r) => [...r]), head = out.findIndex((r) => r.includes('h')), hips = out.findIndex((r, j) => j > head + 2 && r.includes('t'));
+  const hat = out[head], first = hat.indexOf('h'), last = hat.lastIndexOf('h');
+  if (view === 'front') {
+    hat[(first + last) >> 1] = 'u';
+    // The coat hangs open down the front of the waistcoat.
+    const chest = out.findIndex((r) => r.includes('w')), mid = (first + last) >> 1;
+    if (chest > 0) {
+      out[chest] = out[chest].map((ch, i) => (ch === 'w' && i !== mid ? 'j' : ch));
+      for (const j of [chest - 1, chest + 1]) if (out[j]?.[mid] === 'j') out[j][mid] = 'w';
+    }
+  }
+  if (view === 'right') hat[last - 1] = 'u';
+  if (hips > 0) for (const [i, on] of [[out[hips].indexOf('t'), -1], [out[hips].lastIndexOf('t'), 1]]) if (out[hips][i + on] === '.' && (view !== 'right' || on < 0)) out[hips][i + on] = 'j'; // (side on, only the tails behind)
+  return Object.assign(out.map((r) => r.join('')), { hanging: rows.hanging });
 }
 
 /** Which columns of the cell his wooden leg stands in, for a view: his right leg (the leading one side on). */
@@ -273,9 +290,8 @@ function paintCrew(ramps) {
               : f in HANG ? [...FRONT[f]].reverse() // on a rope running up the screen he's the other way up, his face to the sky still
               : backOf(FRONT[f]);
             if (f in HANG) r = Object.assign(r, { hanging: true });
-            const cut = COATS[CARDED[look - ALL_LOOKS]]?.cut;
-            if (look === CAPTAIN || cut === 'naval') r = captainRows(base, r);
-            else if (cut === 'turban') r = captainRows(base, r).map((l) => l.replace(/g/g, 'j'));
+            if (look === CAPTAIN) r = captainRows(base, r);
+            else if (look >= ALL_LOOKS) r = cardedRows(base, r);
             else if (look === ADMIRAL) r = admiralRows(base, r);
             r = pegRows(base, r, wounds);
             const x0 = (vi * FRAMES.length + fi) * CELL;

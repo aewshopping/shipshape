@@ -4,6 +4,7 @@
 //
 //   node lab/campaign-check.mjs
 //   node lab/campaign-check.mjs --fights=20     and the computer fights each battle for both sides, this many times
+//   node lab/campaign-check.mjs --errand=ionian     the French left to their own business there, for six campaigns: whether it goes as it should
 //   node lab/campaign-check.mjs --fights=20 --at=malta,toulon     or only at these (`sea`: the Armament, met off Malta)
 //
 // The computer's captain on both sides is no player, who does a good deal better: it's to weigh one place against another.
@@ -24,6 +25,7 @@ import { afloat, layField, watersOf } from '../js/fleet.js';
 import { printable } from '../js/pixelFont.js';
 import { Ship } from '../js/ship.js';
 import { shipOptions } from '../js/shipyard.js';
+import { sendOut } from '../js/errand.js';
 import { Staged, layAt } from '../js/staged.js';
 import { ALL_TOLD, briefing, cueTold } from '../js/story.js';
 
@@ -63,7 +65,7 @@ function eveOf(key, seed, early = false) {
 function lay(place, seed) {
   const eve = eveOf(place, seed), most = mostAt(whereIs(place), eve);
   eve.muster(most);
-  const { ships, terrain: map, maps, holds, hands, comes, play, chart: { code } } = battleAt(whereIs(place), eve);
+  const { ships, terrain: map, maps, holds, hands, comes, play, errand, weather, chart: { code } } = battleAt(whereIs(place), eve);
   const chart = { map, make: maps[map], seed: code, holds, hands, comes };
   let berth = 0;
   const sides = Object.fromEntries(['player', 'enemy', 'neutral'].map((team) => [team, ships[team].map((d, k) => new Ship({
@@ -74,32 +76,37 @@ function lay(place, seed) {
   if (play?.at) layAt(sides.player.filter((s) => !s.fort), play.at, land);
   for (const s of awaited) s.await();
   for (const s of all) {
-    const design = s.neutral ? null : ships[s.team][sides[s.team].indexOf(s)];
+    const design = ships[s.team][sides[s.team].indexOf(s)];
     if (design?.hurt) s.comeHurt(design.hurt);
     s.moored = !!design?.moored;
     s.ally = !!design?.ally;
     if (s.team === 'player') s.riding = false; // (he doesn't wait for them to come to him)
     s.name = design?.name ?? s.name;
   }
-  return { chart, all, zones, land, staged: new Staged(play?.cues ?? [], [...all, ...awaited], land), awaited };
+  // (Placed as the game places them, if they're about business of their own.)
+  const french = sides.enemy.filter((s) => !s.fort), watch = errand && french.length ? sendOut(french, errand, zones.enemy, sides.neutral, land, weather === 'night') : null;
+  return { chart, all, zones, land, watch, errand, staged: new Staged(play?.cues ?? [], [...all, ...awaited], land), awaited };
 }
 
 /** The battle at `place` fought by the computer on both sides: who won, and in how many turns. */
 function fight(place, seed) {
-  const { all, land, staged, awaited } = lay(place, seed), ships = [...all, ...awaited].filter((s) => !s.neutral); // (the computer's captains leave neutrals alone)
+  const { all, land, staged, awaited, watch } = lay(place, seed), ships = [...all, ...awaited].filter((s) => !s.neutral); // (the computer's captains leave neutrals alone)
   const combat = new Combat();
   combat.land = land;
+  combat.boarding.watch = watch;
   const fighting = (s) => s.alive && !s.sinking && !s.escaped && s.side === s.team;
   const left = (team) => (team === 'enemy' && staged.awaited) || ships.some((s) => s.team === team && !s.ally && fighting(s));
   for (const s of ships) {
-    s.speed = s.moored ? 0 : s.stats.maxSpeed * DEPLOY.way[0];
+    if (!s.errand) s.speed = s.moored ? 0 : s.stats.maxSpeed * DEPLOY.way[0];
     s.foe = ships.find((o) => o.team !== s.team);
   }
   let turn = 0;
   for (; turn < TURNS && left('player') && left('enemy'); turn++) {
     staged.next(turn + 1);
+    const planned = { player: new Set(), enemy: new Set() };
     for (const s of ships.filter(fighting)) {
-      s.command = planEnemyMove(s, null, { ships, boats: combat.boarding.boats, island: land }) ?? s.command;
+      s.command = planEnemyMove(s, null, { ships, planned: planned[s.team], boats: combat.boarding.boats, island: land }) ?? s.command;
+      planned[s.team].add(s);
       planTransfers(s, ships, combat.boarding);
       if (!turn) for (const side of SIDES) s.board.rearm(side);
     }
@@ -117,7 +124,31 @@ function fight(place, seed) {
 const count = (list) => Object.entries(Object.groupBy(list, (d) => d.hull)).map(([hull, all]) => (all.length > 1 ? `${all.length} ${hull}` : hull)).join(', ');
 
 const flag = (name) => process.argv.find((a) => a.startsWith(`--${name}=`))?.split('=')[1];
-if (flag('only')) {
+/** The French at `place` left to their errand with nobody to see, for 30 turns: whether they were found water for it at all, how near they began to him, and what became of them. */
+function errands(place, seed) {
+  const { all, land, watch, errand } = lay(place, seed);
+  if (!errand) return null;
+  if (!watch) return { lost: true };
+  const french = all.filter((s) => s.team === 'enemy'), his = all.filter((s) => s.team === 'player'), combat = new Combat(), charge = french.find((s) => s.name === errand.passage);
+  const near = Math.min(...french.flatMap((s) => his.map((o) => Math.hypot(o.x - s.x, o.y - s.y)))) - watch.sees, dry = french.filter((s) => !afloat(s, land)).length;
+  let aground = 0, apart = 0, turn = 0, out = null;
+  combat.land = land;
+  for (; turn < 45 && out === null; turn++) {
+    const planned = new Set();
+    for (const s of french) if (s.alive) { s.command = planEnemyMove(s, null, { ships: french, planned, island: land }); planned.add(s); }
+    for (const s of french) s.beginTurn();
+    for (let t = 0; t < Math.round(TURN_TIME / SIM_STEP); t++) { for (const s of french) s.step(SIM_STEP); combat.update(SIM_STEP, french); combat.takeEvents(); }
+    aground += french.filter((s) => s.ground).length;
+    apart = Math.max(apart, ...french.filter((s) => s.alive).map((s) => Math.hypot(s.x - french[0].x, s.y - french[0].y)));
+    if (charge?.escaped) out = turn + 1;
+  }
+  return { near: Math.round(near), dry, aground, apart: Math.round(apart), out, gone: french.filter((s) => s.escaped && s !== charge).length };
+}
+
+if (flag('errand')) {
+  const place = flag('errand');
+  for (let seed = 1; seed <= 6; seed++) console.log(place, seed, JSON.stringify(errands(place, seed)));
+} else if (flag('only')) {
   const [place, seed] = flag('only').split(':');
   console.log(JSON.stringify(fight(place, +seed)));
 } else if (flag('lay')) {

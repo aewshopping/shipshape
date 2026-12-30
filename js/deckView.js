@@ -22,11 +22,11 @@
 // handed to the game (`orders.set`) to give, and so are her own captain and
 // the fleets (`command`).
 
-import { DUTIES, FIRE, FURNACE, HOLD, SURGEON, servesFor, TURN_TIME, knotsOf } from './config.js';
+import { DUTIES, FIRE, FURNACE, HOLD, SURGEON, SKILLS, servesFor, TURN_TIME, knotsOf } from './config.js';
 import { fitness, legsOf, workLeft, driveOf } from './shipboard.js';
 import { fightStrength, handsAtHome, crewByDuty, muster, outnumbered } from './boarding.js';
 import { portrait } from './crewArt.js';
-import { DISMOUNTED, LEAK, LEAKS, PUMP, WALL, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, FLAME, HEAVE, OVERBOARD, AXE, JURY_MAST, PLANK, DUTY_ICONS, HAND, TRUMPET } from './icons.js';
+import { DISMOUNTED, LEAK, LEAKS, PUMP, WALL, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, FLAME, HEAVE, OVERBOARD, AXE, JURY_MAST, PLANK, DUTY_ICONS, HAND, SKILL_ICONS, TRUMPET } from './icons.js';
 
 /** Which part of her a spot on deck is, by its distance along her (local x): her bow and quarter are a quarter of her length from her middle. */
 function partOf(x, plan) {
@@ -120,6 +120,7 @@ export class DeckView {
     this.title = this.panel.querySelector('.deck-title');
     this.titleName = this.title.querySelector('.deck-name');
     this.titleKind = this.title.querySelector('.deck-kind');
+    this.titleSkills = this.title.querySelector('.deck-skills');
     this.speed = this.panel.querySelector('.deck-speed');
     this.names = { player: '', enemy: '' };
     this.tank = {
@@ -228,6 +229,12 @@ export class DeckView {
     const kind = this.kinds?.[this.team] ?? '';
     if (this.titleName.textContent !== name) this.titleName.textContent = name;
     if (this.titleKind.textContent !== kind) this.titleKind.textContent = kind;
+    // What her captain's good at, in the campaign, a picture each.
+    const skills = this.skills?.[this.team] ?? [];
+    if (this.titleSkills.dataset.of !== skills.join()) {
+      this.titleSkills.dataset.of = skills.join();
+      this.titleSkills.innerHTML = skills.map((k) => `<i title="${SKILLS[k].name}: ${SKILLS[k].does}">${SKILL_ICONS[k]}</i>`).join('');
+    }
     if (this.title.dataset.team !== this.team) this.title.dataset.team = this.team;
   }
 
@@ -248,7 +255,8 @@ export class DeckView {
   }
 
   /** The names of the ships on show on each side's card ({ player, enemy }), and their kinds of ship. */
-  setNames(names, kinds = {}) {
+  setNames(names, kinds = {}, skills = {}) {
+    this.skills = { ...skills };
     this.names = { ...names };
     this.kinds = { ...kinds };
     this.#title();
