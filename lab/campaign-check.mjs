@@ -50,13 +50,13 @@ function eveOf(key, seed, early = false) {
   const place = whereIs(key), c = new Campaign({ seed, won: place === START ? [] : [START] });
   for (const k of roadTo(place, seed).slice(1, -1)) {
     if (early && k === ROCK) break;
-    if (k === ROCK && place === LAST) c.turn = COMES - 1;
+    if (k === ROCK && place === LAST) c.met = c.turn = COMES - 1; // (and clear of the Armament, if it's by the same road)
     const { ships: { player, enemy, neutral }, men, play } = battleAt(k, c), sailed = [...men, ...player.filter((s) => s.gift).map((s) => Array(s.crew).fill({}))].flat();
     if (!enemy.length && !play) { c.arrive(k); continue; }
     c.settle(k, { outcome: 'won', lost: [], men: Array.from({ length: Math.ceil((sailed.length + neutral.reduce((n, s) => n + s.crew, 0)) * 0.75) }, (_, i) => ({ captain: !i, admiral: !i, ...(i ? {} : { key: 'you', skills: ['wind'] }) })),
       reward: play?.reward, taken: [...player.filter((s) => s.gift), ...neutral, ...enemy.map((s) => ({ ...s, french: true }))].filter((s) => s.hull !== 'rowboat' && !HULLS[s.hull].fort) }); // (a battery taken stays where it is)
   }
-  if (place === ROCK) c.turn = COMES - 1;
+  if (place === ROCK) c.met = c.turn = COMES - 1;
   if (key === 'sea') c.turn = 7; // (it's off Malta a turn later)
   return c;
 }
@@ -320,19 +320,19 @@ if (flag('errand')) {
   const battles = [START, ...called, 'sea'];
   for (const k of battles) for (let n = 1; n <= fights && (chosen?.includes(k) ?? true); n++) lots.push([k, n]);
   /** Another of this script on each of a `list` of errands, as many at once as the machine has hands for: what each says. */
-  const sendOut = async (list, errand) => {
+  const farmOut = async (list, errand) => {
     const said = [], left = [...list.entries()];
     await Promise.all(Array.from({ length: availableParallelism() }, async () => {
       for (let next = left.shift(); next; next = left.shift()) {
-        said[next[0]] = await new Promise((done, fail) => {
-          execFile(process.execPath, [fileURLToPath(import.meta.url), errand(next[1])], (err, out, bad) => (err ? fail(new Error(bad || err.message)) : done(JSON.parse(out))));
+        said[next[0]] = await new Promise((done) => {
+          execFile(process.execPath, [fileURLToPath(import.meta.url), errand(next[1])], (err, out, bad) => (err ? (amiss.push(`${errand(next[1])}: ${(bad || err.message).match(/^\w*Error.*/m)?.[0]}`), done(null)) : done(JSON.parse(out))));
         });
       }
     }));
     return said;
   };
-  const laid = await sendOut(battles, (k) => `--lay=${k}`);
-  for (const [n, said] of (await sendOut(lots, ([k, seed]) => `--only=${k}:${seed}`)).entries()) (came[lots[n][0]] ??= []).push(said);
+  const laid = await farmOut(battles, (k) => `--lay=${k}`);
+  for (const [n, said] of (await farmOut(lots, ([k, seed]) => `--only=${k}:${seed}`)).entries()) if (said) (came[lots[n][0]] ??= []).push(said);
   const edges = Object.entries({ ...SIDES_OF_MAP, ...CORNERS_OF_MAP });
   for (const [n, k] of battles.entries()) {
     const p = k === 'sea' ? { name: 'Armament off Malta' } : PLACES[k];

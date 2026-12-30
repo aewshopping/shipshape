@@ -170,7 +170,7 @@ const CUES_TOLD = {
   ],
 };
 /** The first time the French don't know he's there, and the first time they find out. */
-export const UNSEEN = softy('They don’t know we’re here, Admiral. The dashed line is as far as they can see. Outside it, they’ll carry on with whatever they’re up to.', 'So we can choose our moment. But fire a gun, and they’ll hear it wherever they are.');
+export const UNSEEN = softy('They don’t know we’re here, Admiral. They can see as far as the dashed line. Stay outside it and they never will.', 'So we can choose our moment. But fire a gun, and they’ll hear it wherever they are.');
 export const SEEN = softy('That’s done it. They’ve seen us, Admiral.');
 /** ...and what's to be said then. */
 export const cueTold = (key) => CUES_TOLD[key] ?? null;
@@ -222,7 +222,7 @@ const CHART_TOLD = [
   { key: 'sailed', when: (c) => !c.beaten && c.turn > PAUSE, lines: softy(
     'The Armament’s out, Admiral. It moves when we do, a place a turn, and it isn’t saying which way it’ll go.', 'If it’s going to be somewhere next turn, you’ll be told so, tap by tap. I’d have a look before we sail into it.') },
   { key: 'fleet', when: (c) => c.fleet.length > 1 || c.captains.length > 1, lines: softy(
-    'More than one of us! I make that a fleet.', 'Tap Fleet and you’ll find every ship and captain we’ve got, on cards. Drag a ship to a space, and a captain over her, and they’ll sail to the next fight.', 'Every captain’s good at something, and it only works in the ship they’re in. There’s never room for everybody, so choose well.') },
+    'More than one of us! I make that a fleet.', 'Every ship and captain we’ve got is a card. Drag a ship to a space, and a captain over her, and off they sail.', 'Every captain’s good at something, and it only works in the ship they’re in. There’s never room for everybody, so choose well.') },
   { key: 'freed', when: (c) => c.news?.freed > 0, lines: softy(
     'Nelson’s men, Admiral, straight out of the hold and asking for work.', 'There are more of them below in every Frenchman afloat. Beat her and they’re free. If she sinks, we fish them out, so blaze away.') },
   { key: 'hurt', when: (c) => c.mendable, lines: softy(
