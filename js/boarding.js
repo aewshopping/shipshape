@@ -31,7 +31,7 @@
 // passing for a neutral until she does something hostile (`unmask`).
 
 import { DUTIES, RAISED, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, AMMO, TERRAIN, MAP, BLAST, FORT, MUSKET, isRound, edgeGap } from './config.js';
-import { Approach, besides, breach, walk, walkTo } from './afoot.js';
+import { Approach, besides, breach, footing, walk, walkTo } from './afoot.js';
 import { hullGap, nearestOnHull, toLocal } from './hitbox.js';
 import { fitness, TOW_HAND } from './shipboard.js';
 import { lies } from './tow.js';
@@ -335,23 +335,28 @@ export function canReceive(to, team) {
  * May hands leave `from` for `to`? A ship still fighting may send them to any that `canReceive` them; one that has struck
  * only to a friend still fighting: her people have given their word, and are out of it till they're off her. Those in a
  * battery may go only where they can walk, to another battery (`walk`, afoot.js); but any who came there off a ship (`c.ship`), however many batteries
- * they've been in since, may always be sent back to her, and she's the only ship they may go to.
+ * they've been in since, may always be sent back to her, and she's the only ship they may go to while she's theirs; with her lost, any friend will take them, as she has berths for them.
  */
 export function maySendTo(from, to) {
   if (to === from || !canReceive(to, from.team)) return false;
   if (!from.alive && !(from.surrendered && to.alive && to.side === from.team)) return false;
   if (!from.fort) return true;
   if (to.fort) return !!walk(from, to);
-  return to.alive && to.side === from.team && from.board.crew.some((c) => c.ship === to && standing(c));
+  return to.alive && to.side === from.team && from.board.crew.some((c) => mayJoin(c, to) && standing(c));
+}
+
+/** May a man in a battery go off to ship `to`: he came off her; or he came off one that's lost, or gone, so any friend will do, and he signs on with her? */
+export function mayJoin(c, to) {
+  return !!c.ship && (c.ship === to || !(c.ship.alive && c.ship.side === c.team));
 }
 
 /**
  * May `boat` be sent on to `to`? To any ship that `canReceive` her people; but those off a ship that has struck (`op.parole`)
  * only to a friend still fighting: they may board nobody till they've signed on with another ship. And those on their way out of a
- * battery (`op.shore`) only to a battery, or the ship they came from.
+ * battery (`op.shore`) only to a battery, or a ship they may all join (`mayJoin`).
  */
 export function mayPullTo(boat, to) {
-  return (!boat.op.shore || to?.fort || boat.men.every((c) => c.ship === to)) && canReceive(to, boat.team) && (!boat.op.parole || (to.alive && to.side === boat.team));
+  return (!boat.op.shore || to?.fort || boat.men.every((c) => mayJoin(c, to))) && canReceive(to, boat.team) && (!boat.op.parole || (to.alive && to.side === boat.team));
 }
 
 /** Is she held by the enemy of `team` (fighting, or a prize of theirs), so that hands sent to her must board her? */
@@ -1780,8 +1785,9 @@ export class Boarding {
     // captain makes it; an enemy's that has struck needs hands enough to work her.
     const hostile = heldAgainst(to, team);
     const foot = from.fort && to.fort, back = from.fort && !foot; // (by the path between two batteries; or men going back to their own ship, who have their berths in her)
-    const free = Math.min(from.board.crew.filter((c) => this.#spared(c) && (!back || c.ship === to)).length, from.board.crew.filter((c) => this.#spared(c)).length - planned);
-    const room = to.alive && !hostile && !back ? this.berthsFree(to) : Infinity;
+    const free = Math.min(from.board.crew.filter((c) => this.#spared(c) && (!back || mayJoin(c, to))).length, from.board.crew.filter((c) => this.#spared(c)).length - planned);
+    const own = back ? from.board.crew.filter((c) => this.#spared(c) && c.ship === to).length : 0; // (hers already, and have their berths)
+    const room = to.alive && !hostile ? this.berthsFree(to) + own : Infinity;
     const min = to.alive || hostile ? 1 : Math.max(1, minCrewOf(to) - toCount);
     const gap = hullGap(from, to).dist;
     const by = (n) => (foot ? 'foot' : gap <= TRANSFER.lineGap && n <= room && !steepTo(from, to) ? 'over' : 'boat');
@@ -1815,8 +1821,8 @@ export class Boarding {
     const wants = to.alive && !terms.hostile && !to.fort && !led(to);
     const worth = (c) => (c.captain && wants ? -99 : dutyWorth(c, from.board.duties));
     const men = from.board.crew
-      .filter((c) => this.#spared(c) && (!from.fort || to.fort || c.ship === to))
-      .sort((a, b) => worth(a) - worth(b))
+      .filter((c) => this.#spared(c) && (!from.fort || to.fort || mayJoin(c, to)))
+      .sort((a, b) => (!to.fort && from.fort ? (b.ship === to) - (a.ship === to) : 0) || worth(a) - worth(b))
       .slice(0, n);
     if (!men.length) return null;
     const op = { id: opId++, team: from.team, from, to, men, mode: terms.by(men.length), crowded: men.length > terms.room, t: 0, spot: null, boat: null, landed: 0, held: to.side, parole: from.surrendered, shore: !!from.fort };
@@ -2421,14 +2427,14 @@ export class Boarding {
   /**
    * Where a boat pulls back to when the ship she was bound for is lost: the
    * ship she came from, if she's still her side's and fighting, else the
-   * nearest of her side afloat and fighting (never one that has struck): for a battery's people, the nearest battery.
+   * nearest of her side afloat and fighting (never one that has struck): for a battery's people, the nearest battery, or a ship they may join.
    */
   #haven(op) {
     const from = op.from;
     if (!from.sinking && from.alive && from.side === op.team) return from;
     let best = null;
     for (const s of this.#ships ?? []) {
-      if (!s.alive || s.side !== op.team || (op.shore && !s.fort)) continue;
+      if (!s.alive || s.side !== op.team || (op.shore && !s.fort && !op.boat.men.every((c) => mayJoin(c, s)))) continue;
       if (!best || Math.hypot(s.x - op.boat.x, s.y - op.boat.y) < Math.hypot(best.x - op.boat.x, best.y - op.boat.y)) best = s;
     }
     return best;
@@ -2489,6 +2495,25 @@ export class Boarding {
       const w = toWorld(to, 0, 0);
       events.push({ type: 'transferred', ship: to, from: op.from, count: op.landed, taken, boarding, x: w.x, y: w.y });
       this.#drop(op);
+    }
+  }
+
+  /** Is there ground a man could be laid on at a point ashore? */
+  ashoreAt(x, y) {
+    const { land } = this;
+    return !!land && (land.isles ?? [land]).some((i) => i.survey && footing(i.survey, x - i.dx, y - i.dy) !== null);
+  }
+
+  /** A man's been brought round on the deck of `s`: if she's been taken from his side meanwhile he's a prisoner; if she's only a friend's he goes home, if there's a way, and if there isn't he's one of her hands, whether she has a berth for him or not. */
+  wake(c, s) {
+    if (s.side && s.side !== c.team) this.#takePrisoner(c);
+    if (!c.aboard || c.team !== s.team || !s.alive) return;
+    if (c.home.alive && c.home.side === c.team && this.#next(s, (o) => o === c.home)) {
+      c.job = 'board';
+      c.task = { key: 'aboard', job: 'board', x: c.x, y: c.y, target: null, duty: 'marines' };
+    } else {
+      this.#enlist(c, s);
+      this.#standDown(c);
     }
   }
 

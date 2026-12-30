@@ -895,9 +895,14 @@ export class Combat {
       // Scuttled where she can't go down, she only settles: her people shut the sea cocks and stay aboard her.
       if (s.scuttled && s.settled && !s.sinking) s.scuttled = s.board.opened = false;
       if (!s.alive && !s.surrendered && !(s.board.blaze && !s.sinking && !s.escaped)) continue; // (taken and afire, her fire is still told of)
-      // Her surgeons' work: a man brought round, or a body over the side.
+      // Her surgeons' work: a man brought round, or a body over the side (or, out of a battery that stands ashore, laid on the ground behind it).
       for (const n of s.board.notices.splice(0)) {
         const w = toWorld(s, n.x, n.y);
+        if (n.type === 'revived') this.boarding.wake(n.man, s);
+        if (n.type === 'overboard' && s.fort && this.boarding.ashoreAt(w.x, w.y)) {
+          this.boarding.slain.push({ c: n.man, x: w.x, y: w.y });
+          continue;
+        }
         this.events.push({ ...n, ship: s, x: w.x, y: w.y });
       }
       // Struck, her people still pump and plug; but if the sea beats them she goes down all the same.

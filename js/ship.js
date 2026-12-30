@@ -70,6 +70,7 @@ export class Ship {
       c.team = team;
       c.home = this;
     }
+    this.board.team = team;
     nameCrew(this.board.crew, team);
 
     this.speed = stats.startSpeed; // actual current speed
@@ -769,7 +770,8 @@ export class Ship {
    * his ships from now on, her standing orders and helm her new captain's to set.
    */
   commission(team) {
-    this.team = team;
+    this.team = this.board.team = team;
+    this.board.newHands();
     this.board.belayHeave();
     this.board.fightFire();
     this.scuttled = this.board.opened = false;
