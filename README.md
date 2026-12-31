@@ -119,42 +119,68 @@ Every ship has exactly the same speed, turning, guns, crew and range.
 
 **Start** offers a **Campaign**, a **Custom battle** and a **Challenge battle** (still to be built).
 
-First say what you're to be called. The Armament has beaten Nelson at the Nile, taken him prisoner, and is to sail for Gibraltar. You get the news on a beach in
-Cyprus from Thomas Softy, your old first mate, who has a rowing boat and tells you how things stand all through the campaign. Tap what's being said to have it
+First make your own card: what you're to be called, and the two things you're good at (see **Captains**). The Armament has beaten Nelson at the Nile, taken him prisoner, and is to sail for Gibraltar. You get the news on a beach in
+Cyprus from Thomas Softy, your old first mate, who has a good sloop waiting, the Kestrel, and a French one close behind her: that's your first battle, to be fought till you win it. He tells you how things stand all through the campaign. Tap what's being said to have it
 all at once, and again to go on. The Armament isn't hunting you, but if it's at Gibraltar before you the war is lost: build a fleet
-from the ships you take on the way, be there first and hold it, and then sail for Toulon to free Nelson.
+on the way, be there first and hold it, and then sail for Toulon to free Nelson.
 
 Drag the map to look about, and pinch or turn the wheel to zoom; tap one of the gold places you can sail to, and what waits there is told under the map: the French and
-any prisoners they hold, the neutrals, the land about, and whether it's by night or in a wind. **Set Sail** takes you there to fight.
+any prisoners they hold, the neutrals, the land about, and whether it's by night. There's always a wind, as an arrow under the enemy's card shows. **Set Sail** takes you there to fight.
 
+* **What wins a battle** is told with it, and under the dial as you give your orders: often one ship to be taken or sunk, or friends to be seen clear, and not every Frenchman there. It's won at the end of the turn it's done. Beating them all wins it too.
 * **Turns.** To sail to the next place and fight there takes a turn, win or lose. The Armament lies at the Nile for four turns, repairing, and then goes a place
   a turn, as you do. You can see where the Armament lies, but not which way it will go: that differs from one campaign to the next. The page warns you of any
   place it may be at next turn.
 * **Repair.** Guns and masts lost in a battle stay lost (a mast is replaced by a shorter one) in your ships and in those you take. **Repair** replaces them all, throughout
   the fleet, and takes a turn. Or sail on as you are.
-* **Ships.** Every ship you hold when a battle is won is yours to keep, and is made good before the next. Begin with neutrals: the
+* **Ships** come to you in more ways than one. Some places have a story to them: a convoy to be seen clear, whose owners pay with a brig; a crew who'll take their ship back from the French if you give them time; a present from the Sultan, if you
+  can get her away. Things change as those battles go on, so listen to Softy. Then every ship you hold when a battle is won is yours to keep, and is made good before the next, and the
   first of your men on a neutral's deck wins her over, crew and all. A ship you lose is gone for good.
 * **Sailors.** All your ships are manned from one company. It grows by the crews of the neutrals you win over and by Nelson's men, held
-  prisoner in the French ships you take, more in some than in others, and in one or two of the ports: no others. The dead stay dead, and
-  the wounded keep their wooden legs. Only you, the admiral, always live to fight the next battle.
-* **Fleet.** Before each battle, once you have more than one ship, you choose which of them sail and how many hands go in each. **Share out**
-  does it for you. Whoever stays behind is safe, whatever comes of the battle.
+  prisoner in the French ships you beat, more in some than in others, and in one or two of the ports. Win, and they're freed whether you took the ship or sank her, so there's no need to hold your fire. The dead stay dead, and
+  the wounded keep their wooden legs. Only you, the admiral, and Thomas Softy always live to fight the next battle.
+* **Your cards.** Every ship you have is a card, and so is every captain. Before each battle there's a table with room for one, two or three ships, by the place, and a space for a captain over each. Drag a
+  ship to a space and a captain over her, or back to your hand; or tap a card to see all about it, set how many hands go in a ship, and lay it with a button. A ship needs no captain with a card:
+  one of her own people will do. **Best hand** lays them for you. Whoever stays behind is safe, whatever comes of the battle. **Fleet**, on the map's page, shows them all at any time.
+* **Captains.** Each is good at two things and never more, and it helps only the ship they command, for as long as they're on their feet: the moment they fall it's gone from her, and it comes back only if they're brought round. You begin with
+  yourself, and choose your two; others join you where there's a reason for it. Each skill is at level one, two or three. Win a battle, and everybody who led a ship in it goes up a level in one of theirs: you choose which. A captain who dies, and isn't
+  brought round in the battle or after it, is lost for good; only you always come back. The skills, by level:
+
+  | Skill | What it does |
+  | --- | --- |
+  | Wind Master | 20, 35 or 50% faster under sail |
+  | The Grappler | Grapples reach that much further |
+  | Gunnery Great | Guns reload that much faster |
+  | Crazy Cutlass | The crew fight that much harder hand to hand |
+  | Sharp Shooter | Muskets reload that much faster |
+  | Holy Warrior | Holes are mended that much faster |
+  | Sea Fox | Turns that much tighter |
+  | Dead Eye | Guns fire that much straighter |
+  | Sawbones | Surgeons save that many more of the fallen |
+  | Bilge Rat | Pumps throw out that much more |
+  | Stroke Master | That much faster under oars |
+  | Battering Ram | Rams hit that much harder, and hurt her that much less |
+  | Sail Wizard | Sails and masts are mended that much faster |
+
+  Their pictures stand by a ship's name on her condition panel, the enemy's too: the French admiral is a Battering Ram.
+* **Unseen.** At most places the French don't know you're there. They go about their own business, cruising, lying at anchor or seeing a prison ship across the map, till you come inside the dashed line drawn round them, which is as far as they can see (about
+  half as far by night), or they hear one of your guns, however far off. Then they come for you; but a merchantman or prison ship makes for the edge of the map, and if she gets there she's gone, prisoners and all. The Armament always knows, and so does a port, unless its watch is asleep.
 * **Meeting the Armament.** If you go where it lies, or it comes to a place while you're there, you must fight it: three ships of the line, two frigates and a brig,
   far too much for most fleets at sea. You can always run: abandon the battle, or get your ships off the edge of the map, and they lie where you met it, ready to sail next turn. Stay there with it, and it
   fights you again. Lose, and it sails on; but the ships you sank or took are gone from it for good. Beat it and there's no more race.
 * **Losing a battle** loses you every ship that sailed, but not those that stayed. You may fight there again or go another way. Get ships clear off the edge of the
-  map instead, and you keep those and sail on. Abandon a battle and you lose only the turn.
+  map instead, and you keep those and sail on. The race goes on while you have a ship left; lose the last of them and the campaign is over. Abandon a battle and you lose only the turn.
 * **The way** is yours to choose: any line on the map can be sailed, either way. The quickest roads all go by Malta. The Sublime Porte, the Black Sea beyond
   it, the Venice Lagoon, Tripoli, the Ligurian Sea, Catalonia, Toulon and the Atlantic lie off them: each has ships to be had, and costs you turns. The further west, the harder the
   fighting. Go back to a place you've been to and there's always a French patrol in it, the stronger the more ships and men you have, so there are ships and sailors to be had anywhere for a turn. A port you've won stays yours, batteries and all.
-* **The Sublime Porte** is the Sultan's, and he's your friend: his five batteries fire on any Frenchman who comes within their reach, but their own officers command them, and if your ships are lost they won't win the day for you.
+* **The Sublime Porte** is the Sultan's, and he's your friend. He gives you a fine galley: get her off the edge of the map, or beat whoever tries to stop you, and she's yours. His five batteries fire on any Frenchman who comes within their reach, but their own officers command them, and if your ships are lost they won't win the day for you.
 * **Gibraltar** is where the Armament is best met: you fight it in the harbour under the Rock, and hold the port and all six of its stone batteries, with their red-hot shot, besides your fleet. Come early and there's no battle till it does; **Wait**
   passes the time, and your fleet is repaired meanwhile. Lose there, or abandon the battle, and the campaign is over: nothing is left to stop the invasion of England.
-* **Toulon**, behind eight stone batteries, three of them with red-hot shot, is the last battle of all, once the Armament is beaten, wherever that was. Lose it then and you may try again with the fleet you had. You can go there sooner and try your luck, as at any other place, but it's
+* **Toulon**, behind eight stone batteries, three of them with red-hot shot, is the last battle of all, once the Armament is beaten, wherever that was. Lose it then and you may try again with whatever fleet you have left. You can go there sooner and try your luck, as at any other place, but it's
   stronger than nearly any fleet you'll have by then.
 * The land about a battle is what the map shows there, on the same sides, but no two battles have quite the same coast, except at the ports. You come in by the side you sailed from. At Tripoli it's the harbour itself, with six batteries of six heavy guns: two on the mole, one under the
-  castle, one on the beach and two on the English Fort's height. At Malta too, with two batteries on each point of its mouth and two on the anchorage, but these are wooden: round shot breaks them down, and they burn. All must be taken, blown up or silenced to win there. A deep ship can't come in without passing under their guns; men in boats can storm any of them.
-* The game remembers how far you've come. **Start again** (tap it twice) begins a new campaign.
+  castle, one on the beach and two on the English Fort's height. At Malta too, with two batteries on each point of its mouth and two on the anchorage, but these are wooden: round shot breaks them down, and they burn. You needn't beat them to win there, only the ship you've come for. A deep ship can't come in without passing under their guns; men in boats can storm any of them.
+* The game remembers how far you've come. **Restart**, on the campaign's page or where you choose your battle, begins a new one (tap it twice).
 
 ### Battle settings
 
@@ -266,11 +292,11 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   and two down each side, and every ball they stop wears one down, the sides sooner than the front: a wooden one falls in a few good broadsides, a stone one only to a long pounding by
   the heaviest ships. With its section down a gun has no shelter. It's
   grappled, boarded and carried as a ship is. Ships can send hands to it. Nobody climbs a wall that's standing, nor a cliff: a boat goes round to its open back, or to a section that's down, and if it's ashore her men land where there's a
-  way up to it (a beach, or the steps of a quay) and go on foot, however far round that is, by paths, ramps and gates. Its people turn and fire their muskets at any coming to storm it.
+  way up to it (a beach, or the steps of a quay) and go on foot, however far round that is, by paths, ramps and gates. They go in a huddle, and each man attacks as he gets there. Its people turn and fire their muskets at any coming to storm it.
   Its own people can go only to another battery they can walk to, never to a ship; but men you sent there from a ship can always go back to her (see **Sending hands across**).
   It never strikes for want of hands: you may empty it, and it's still yours, but it does nothing, and the first enemy inside has it.
   With its last gun gone it's beaten, but its people have up to three turns to get away to another battery of yours by **Transfer** before it strikes. **Strike** offers **Blow it up** in place
-  of burning: its people drop everything and run clear, out by the back, and it goes up in the third turn with anyone still inside, leaving a ruin no ship can sail through. With the enemy already in it they stay and fight. One you've carried you may hold, or spike its guns and leave.
+  of burning: its people drop everything and run clear, out by the back, and it goes up in the third turn with anyone still inside, leaving a ruin no ship can sail through. With the enemy already in it they stay and fight. One you've carried you may hold, or spike its guns so they never fire again. Either way your men stay in it, with its people their prisoners, till you send them on: to another battery, or back to their ship.
 
   A **bastion battery** is a triangle. Its guns stand along two walls that meet at a rounded point, as many on each, and the third side is open, with no wall at all.
   Each wall is a side of its own, with its own shot button and arc: together they cover everything ahead and out to either beam.
@@ -395,7 +421,7 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   wheel, as it can a pump ("Helm shot away"): she runs straight on until a carpenter mends it, in about a turn once one is free. While it's down as you plan, you
   can choose only her speed.
 * **Surgeons.** A spare hand kneels by each of the fallen on her deck and works on him for 6 seconds (two turns).
-  Half the time the man comes round; otherwise the surgeon shoves the body over the side. A man brought round isn't
+  Half the time the man comes round (even if there's no berth for him); otherwise the surgeon shoves the body over the side, or in a battery drags it out by the way in and lays it there. A man brought round isn't
   what he was:
   * the first time he has a **wooden leg**, and does everything (walking, loading, pumping, repairs, muskets,
     fighting) at **75%**;
@@ -434,7 +460,7 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
 * **Striking her colours.** A ship surrenders when the hands standing on her own deck fall to 15% of her type's usual
   crew (as the shipyard first offers her: 6 for a frigate, 11 for a ship of the line, however many she sails with).
   Hands away in a boat or on another deck don't count, except her own men on a ship she's lashed alongside. Grappled to others of her side, they strike
-  or fight on together (see **Ships grappled together**). That counts
+  or fight on together, and grappled to the enemy it's both sides' numbers that decide it, not this (see **Ships grappled together**). That counts
   as a win. With every gun dismounted she fights on: she can still run, ram or board. Her captain can also strike at any time (see **Giving her up**). If the enemy is lashed
   alongside or has boarders on her deck, she is carried as if by boarding (see **Boarding**). A struck ship heaves to
   and answers no helm. Her people keep pumping, plugging leaks, mending and tending the wounded, but nothing else.
@@ -621,10 +647,10 @@ afloat, wherever she lies.
   alongside without harm. Tap **Grapple** again, on either, to cast off.
 * **Ships grappled together** are one group, whoever lies between them, once they're within 10 units of each other
   (locked by a ram counts too). For as long as the lines hold, each side's ships in it fight as one:
-  * Their hands are added together, on whichever deck they stand, and so is the least they can have without striking.
+  * Their hands are added together, on whichever deck they stand, fighting or not.
   * One captain living serves for them all.
-  * A side so outnumbered that its hands are fewer than half the enemy's (a quarter with a captain living) for 3 seconds
-    together yields, all its ships at once, whether or not anyone has boarded. The condition panel warns of it.
+  * With the enemy grappled too, a side whose hands in all the ships are fewer than half the enemy's (a third with a captain living) for 3 seconds
+    together yields, all its ships at once, whether or not anyone has boarded. Nothing else makes it strike. The condition panel shows both numbers, and warns of it.
   * Boarders can pass over one ship to reach the next.
 
   Cast off, or cut a ship out, and each is judged by who's still grappled to her. If friends part and one of them hasn't
@@ -648,7 +674,7 @@ afloat, wherever she lies.
 * **Carried by boarders.** A ship with boarders on her deck yields by the same odds, grappled or not. Her people are made
   prisoner, and the boarders become her prize crew.
 * **Cut off.** Boarders who can't get home (the ships parted, or their own ship sunk) fight on while they number at
-  least half of her men on that deck, then surrender. Men left on the deck of a ship of their own side join her crew.
+  least half of her side's men there and in any ship grappled to her, then surrender. Men left on the deck of a ship of their own side join her crew.
 * **Retaking a prize.** A ship of yours the enemy has taken can be boarded and taken back. If she has hands and guns
   enough she fights again under her own colours; otherwise she lies struck. An enemy struck to nobody is taken by
   boarding her, or by sending hands to her (see **Sending hands across**).
@@ -728,8 +754,8 @@ zone of their own to one side of the battle and are always sailed by the compute
   bring them back); everyone in her goes. If the ship she's bound for sinks, is taken by someone else, or is one of
   yours that strikes, she turns back.
 * **From a battery.** Its people go on foot, so only to batteries there's a way to by land: the sheet says about how many turns it takes, and a dashed line shows the path.
-  Men who came there from a ship can also go back to her, and to no other ship, however many batteries they've been in since: they walk down to the water, and a boat
-  takes them off. With men from two ships in it, both ships can be tapped, and only her own go to each.
+  Men who came there from a ship can also go back to her, and while she's afloat to no other ship, however many batteries they've been in since: they walk down to the water, and a boat
+  takes them off. If she's gone, they may go to any of your ships still fighting instead, and join her crew, as far as she has room. With men from two ships in it, both ships can be tapped, and only her own go to each.
 * **Room aboard.** One of your ships still fighting takes only as many hands as she has berths free. You can send
   more: they go by boat, however near she is, and those she can't take stay in it, lying to beside her until you send
   it on.
@@ -774,9 +800,13 @@ All code is plain ES modules in `js/`:
 | `fleet.js` | Fleets in line astern (following the flagship's wake, lining up), and the deployment zones |
 | `campaign.js` | The campaign: its map of the Mediterranean, the places and the ways between them, the battle at each, and the player's ships and sailors |
 | `campaignArt.js`, `campaignPage.js` | The campaign's map painted in square tiles, and the page it's on |
-| `fleetPage.js` | The page before a campaign's battle: which ships sail, and the hands in each |
+| `deckPage.js`, `cardArt.js` | The cards laid before a campaign's battle: which ships sail, and who commands them; and the ships' pictures on them |
+| `captains.js` | The campaign's captains: who they are, and what each is good at |
+| `errand.js` | What the French are about in a campaign's battle till they find out you're there |
 | `story.js`, `speaker.js`, `portraits.js` | The campaign's story, the box it's told in, and the faces of those who tell it |
-| `namePage.js`, `beach.js` | How a campaign begins: the player's name, and Thomas Softy rowing in to the beach |
+| `staged.js` | What's set to happen as a campaign's battle goes on: ships that come over the horizon, or change sides |
+| `raisePage.js` | After a campaign's battle is won: what each captain gets better at |
+| `namePage.js`, `beach.js` | How a campaign begins: the player's name and skills, and Thomas Softy rowing in to the beach |
 | `modes.js` | The page that offers the campaign, a custom battle or a challenge |
 | `sea.js` | The sea: its darker patches, the swell and the pixel wave crests |
 | `land.js` | Paints the island from its chart: ground, trees, rocks, granite and surf, in tiles a zoom |
@@ -818,7 +848,7 @@ All code is plain ES modules in `js/`:
 | `picker.js` | The shipyard, that page's other half: choosing each ship's design |
 | `audio.js` | Synthesised sound effects (Web Audio, no files) |
 
-Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `fire`, `combat`, `boarding`, `fleet`, `ai`, `campaign`) has no rendering dependencies, so it can run headless in Node.
+Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `fire`, `combat`, `boarding`, `fleet`, `ai`, `campaign`, `captains`, `errand`) has no rendering dependencies, so it can run headless in Node.
 
 ## Version 1 scope
 

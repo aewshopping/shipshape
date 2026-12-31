@@ -11,7 +11,7 @@ import { sounding } from './chart.js';
 import { entryFace, insideHull, insideRigging, hullContact, hullOverlap, hullGap, hullsApart, edgeFace, toLocal, beyondShot } from './hitbox.js';
 import { burst, damped, debrisReach } from './fire.js';
 import { gauss, rand, clamp01, lerp } from './util.js';
-import { Boarding, entered, muster, predictMeeting } from './boarding.js';
+import { Boarding, entered, groupOf, muster, predictMeeting, throwOf } from './boarding.js';
 import { TOW_HAND } from './shipboard.js';
 import { RUN_OUT } from './fortPlan.js';
 import { Tow, hindrance, lies } from './tow.js';
@@ -339,10 +339,13 @@ export class Combat {
       const fuse = s.board.blaze?.fuse ?? null;
       if (fuse !== null && !s.sinking && (fuse <= 0 || s.turnTime >= TURN_TIME - SIM_STEP / 2)) this.explode(s, ships);
     }
+    for (const s of ships) s.underCaptain(); // (whoever fell in it)
   }
 
-  /** Each ship's enemies still fighting, nearest first (`ship.foes`, and the nearest, `ship.foe`). */
+  /** Each ship's enemies still fighting, nearest first (`ship.foes`, and the nearest, `ship.foe`), once any lookout of theirs has seen what there is to see. */
   #sightFoes(ships) {
+    const saw = this.boarding.watch?.look(ships);
+    if (saw) this.events.push({ type: 'sighted', by: saw, x: saw.x, y: saw.y });
     for (const s of ships) {
       if (!s.alive) continue;
       const foes = ships.filter((o) => o !== s && o.alive && s.knowsFoe(o));
@@ -814,7 +817,7 @@ export class Combat {
       for (const c of o.board.deckSquares()) {
         const w = toWorld(o, c.x, c.y);
         const near = 1 - Math.hypot(w.x - s.x, w.y - s.y) / reach;
-        if (near > 0 && Math.random() < BLAST.light * near ** BLAST.fade && o.board.ignite(c.x, c.y)) fires++;
+        if (near > 0 && Math.random() < s.packed * BLAST.light * near ** BLAST.fade && o.board.ignite(c.x, c.y)) fires++;
       }
       if (fires) this.events.push({ type: 'debris', ship: o, by: s, fires, x: o.x, y: o.y });
     }
@@ -874,7 +877,7 @@ export class Combat {
     const dx = gap.pb.x - gap.pa.x || o.x - by.x;
     const dy = gap.pb.y - gap.pa.y || o.y - by.y;
     const d = Math.hypot(dx, dy) || 1;
-    const severity = BLAST.blow * force * o.giveTo(by);
+    const severity = by.packed * BLAST.blow * force * o.giveTo(by);
     const shove = BLAST.shove * force * (o.ground ? 1 / GROUND.hold : 1) * o.giveTo(by);
     if (!o.settled) {
       o.push.x += (dx / d) * shove;
@@ -895,9 +898,14 @@ export class Combat {
       // Scuttled where she can't go down, she only settles: her people shut the sea cocks and stay aboard her.
       if (s.scuttled && s.settled && !s.sinking) s.scuttled = s.board.opened = false;
       if (!s.alive && !s.surrendered && !(s.board.blaze && !s.sinking && !s.escaped)) continue; // (taken and afire, her fire is still told of)
-      // Her surgeons' work: a man brought round, or a body over the side.
+      // Her surgeons' work: a man brought round, or a body over the side (or, out of a battery that stands ashore, laid on the ground behind it).
       for (const n of s.board.notices.splice(0)) {
         const w = toWorld(s, n.x, n.y);
+        if (n.type === 'revived') this.boarding.wake(n.man, s);
+        if (n.type === 'overboard' && s.fort && this.boarding.ashoreAt(w.x, w.y)) {
+          this.boarding.slain.push({ c: n.man, x: w.x, y: w.y });
+          continue;
+        }
         this.events.push({ ...n, ship: s, x: w.x, y: w.y });
       }
       // Struck, her people still pump and plug; but if the sea beats them she goes down all the same.
@@ -942,10 +950,10 @@ export class Combat {
   /**
    * Whether a battery with its last gun gone gives up now. First its people are sent away to the nearest other battery with
    * berths for any of them, and it holds on till they're off, or `FORT.leaveBy` seconds at most. With the enemy inside
-   * its walls it's fought out hand to hand instead. (Ordered burnt, it's to be blown up, guns or no guns.)
+   * its walls it's fought out hand to hand instead. (One with its guns spiked was never expected to fire. Ordered burnt, it's to be blown up, guns or no guns.)
    */
   #silenced(s) {
-    if (s.board.workingGuns || s.board.condemned) return false;
+    if (s.board.workingGuns || s.board.condemned || s.spiked) return false;
     if (s.silent === null) {
       s.silent = 0;
       this.events.push({ type: 'silenced', ship: s, x: s.x, y: s.y });
@@ -958,7 +966,9 @@ export class Combat {
 
   /**
    * Whether her side has too few hands left to fight her: on her own, `strikeAt` or fewer; grappled with others of her
-   * side, no more than all their limits added together among them all. (Burning by her captain's order, she's meant to be
+   * side, no more than all their limits added together among them all. Grappled with the enemy, though, or with boarders on her deck, it's the two
+   * sides' whole numbers set against each other that decide it (`outnumbered`, in boarding.js), and never her own
+   * alone; nor does a ship strike with an enemy she has carried still alongside. (Burning by her captain's order, she's meant to be
    * left: she fights on while there's a man aboard.) A rowing boat never strikes while a man of hers lives, and a battery never does for want of hands: with nobody
    * left in it, it's taken by the first enemy inside.
    */
@@ -967,6 +977,7 @@ export class Combat {
     if (s.unyielding) return false;
     if (s.fort && !entered(s)) return false;
     const m = muster(s);
+    if (m.hands && (m.foes || groupOf(s).some((o) => !o.alive && o.team !== s.team))) return false;
     return m.hands <= m.least;
   }
 
@@ -1035,7 +1046,7 @@ export class Combat {
 
     // Inaccuracy grows with range, and with turning while firing.
     const rangeFrac = Math.min(1, dist / (GUNS.range * carry));
-    const spread = (GUNS.spreadBase + GUNS.spreadAtRange * rangeFrac + GUNS.spreadPerTurnRate * steadiness) * kind.spread;
+    const spread = (GUNS.spreadBase + GUNS.spreadAtRange * rangeFrac + GUNS.spreadPerTurnRate * steadiness) * kind.spread * ship.board.boon('spread');
     ang += gauss() * spread;
     const d = Math.max(GUNS.minRange, dist * (1 + gauss() * GUNS.rangeError * kind.spread));
     // A boat sits low in the water: the guns are depressed to skim it. A ship's side is laid for as it
@@ -1357,7 +1368,7 @@ export class Combat {
     let h = this.heaving.get(s.id);
     if (h?.to !== o) this.heaving.set(s.id, h = { to: o, t: 0, at: null, age: Infinity });
     const gap = hullGap(s, o);
-    let spot = gap.dist <= GRAPPLE.reach ? gap.la : null;
+    let spot = gap.dist <= throwOf(s) ? gap.la : null;
     if (!spot && (h.age += dt) >= 0.1) {
       h.age = 0;
       h.at = predictMeeting(s, o)?.la ?? null;
@@ -1439,8 +1450,9 @@ export class Combat {
         // light one crumples on a heavy side. Between equals both are the blow itself.
         shareMomentum(striker, struck, prow ? striker.forward : normal);
         const blow = ramDamage(closing, face, prow) / RAM.maxDamage;
-        const severity = blow * struck.giveTo(striker);
-        const recoil = blow * striker.giveTo(struck);
+        const [harder, softer] = prow ? [striker.board.boon('ram'), striker.board.boon('stem')] : [1, 1]; // (what a captain who's a hand at it makes of a ram)
+        const severity = blow * struck.giveTo(striker) * harder;
+        const recoil = blow * striker.giveTo(struck) * softer;
         if (prow) striker.impact *= Math.max(0, 1 - RAM.crush * recoil);
         // A hard blow locks the hulls together for a turn, bow to bow as surely as bow to side
         // (however strong her bows, the headrigging fouls); a glancing one doesn't.

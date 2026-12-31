@@ -96,6 +96,27 @@ const CAPTAIN = LOOKS; // the last looks of each side: a captain's
 const ADMIRAL = LOOKS + 1; // and her admiral's
 const MATE = LOOKS + 2; // and the campaign's first mate, who's to be known wherever he is
 const ALL_LOOKS = LOOKS + 3;
+/**
+ * The campaign's captains (captains.js), by key. Every one of them wears a captain's cocked hat and long coat with gold on the shoulders (the owner's), so they're all captains at a glance, but each in colours
+ * nobody else wears, so they're known on their cards and on deck alike: `j` the coat and `w` the waistcoat under it, `h` the hat and `u` the cockade in it, `a` the hair, `f` the skin and `t` the breeches. They're all on the player's side, so they're painted once each, after the three sides' looks.
+ */
+const COATS = {
+  griet: { j: ['fire', 1], w: ['white', 4], h: ['blue', 0], u: ['fire', 2], a: ['gold', 2], f: ['skin', 4], t: ['blue', 1] },
+  pike: { j: ['red', 1], w: ['white', 5], h: ['ink', 0], u: ['white', 5], a: ['hair', 1], f: ['skin', 3], t: ['white', 4] },
+  eleni: { j: ['green', 0], w: ['gold', 3], h: ['jungle', 0], u: ['white', 5], a: ['ink', 0], f: ['skin', 2], t: ['white', 5] },
+  kemal: { j: ['green', 1], w: ['white', 5], h: ['white', 4], u: ['red', 2], a: ['ink', 0], f: ['skin', 1], t: ['red', 2] },
+  ivan: { j: ['white', 4], w: ['blue', 1], h: ['green', 0], u: ['gold', 2], a: ['wood', 4], f: ['skin', 4], t: ['green', 0] },
+  avery: { j: ['turf', 3], w: ['wood', 4], h: ['wood', 1], u: ['turf', 5], a: ['ink', 0], f: ['skin', 0], t: ['wood', 2] },
+  flint: { j: ['ink', 0], w: ['fire', 1], h: ['fire', 0], u: ['fire', 2], a: ['white', 5], f: ['skin', 3], t: ['iron', 3] },
+  zorzi: { j: ['gold', 1], w: ['blood', 1], h: ['blood', 1], u: ['gold', 2], a: ['hair', 0], f: ['skin', 3], t: ['ink', 0] },
+  rahma: { j: ['sea', 3], w: ['gold', 2], h: ['blue', 1], u: ['gold', 2], a: ['ink', 0], f: ['skin', 1], t: ['canvas', 3] },
+  matteo: { j: ['blood', 1], w: ['white', 5], h: ['ink', 0], u: ['red', 2], a: ['white', 3], f: ['skin', 2], t: ['ink', 0] },
+  carmela: { j: ['pink', 0], w: ['white', 5], h: ['blood', 0], u: ['pink', 0], a: ['hair', 0], f: ['skin', 2], t: ['white', 4] },
+  tarrant: { j: ['blue', 3], w: ['blue', 0], h: ['gold', 2], u: ['blue', 0], a: ['ink', 0], f: ['skin', 0], t: ['blue', 0] },
+  jordi: { j: ['wood', 2], w: ['canvas', 3], h: ['red', 2], u: ['gold', 3], a: ['ink', 0], f: ['skin', 2], t: ['wood', 0] },
+  hawke: { j: ['violet', 1], w: ['white', 5], h: ['violet', 0], u: ['white', 5], a: ['fire', 1], f: ['skin', 4], t: ['white', 4] },
+};
+const CARDED = Object.keys(COATS);
 const WOUNDS = 3;      // none, a wooden leg, two
 const TEAMS = ['player', 'enemy', 'neutral'];
 const TEAM_RAMP = { player: 'blue', enemy: 'red', neutral: 'white' };
@@ -168,6 +189,24 @@ function admiralRows(view, rows) {
   return out.map((r) => r.join(''));
 }
 
+/** One of the campaign's captains: a captain's figure, with a cockade in the hat, and a long coat, open down the front, its skirts hanging either side of the breeches. */
+function cardedRows(view, rows) {
+  const out = captainRows(view, rows).map((r) => [...r]), head = out.findIndex((r) => r.includes('h')), hips = out.findIndex((r, j) => j > head + 2 && r.includes('t'));
+  const hat = out[head], first = hat.indexOf('h'), last = hat.lastIndexOf('h');
+  if (view === 'front') {
+    hat[(first + last) >> 1] = 'u';
+    // The coat hangs open down the front of the waistcoat.
+    const chest = out.findIndex((r) => r.includes('w')), mid = (first + last) >> 1;
+    if (chest > 0) {
+      out[chest] = out[chest].map((ch, i) => (ch === 'w' && i !== mid ? 'j' : ch));
+      for (const j of [chest - 1, chest + 1]) if (out[j]?.[mid] === 'j') out[j][mid] = 'w';
+    }
+  }
+  if (view === 'right') hat[last - 1] = 'u';
+  if (hips > 0) for (const [i, on] of [[out[hips].indexOf('t'), -1], [out[hips].lastIndexOf('t'), 1]]) if (out[hips][i + on] === '.' && (view !== 'right' || on < 0)) out[hips][i + on] = 'j'; // (side on, only the tails behind)
+  return Object.assign(out.map((r) => r.join('')), { hanging: rows.hanging });
+}
+
 /** Which columns of the cell his wooden leg stands in, for a view: his right leg (the leading one side on). */
 const PEG = { front: (i) => i <= 2, back: (i) => i >= 4, right: (i) => i >= 3 };
 
@@ -190,8 +229,9 @@ function pegRows(view, rows, wounds) {
 
 /** One man's colours, [ramp, tone] for each mark: from his number and side, never his job. */
 function lookColours(team, look) {
-  const T = TEAM_RAMP[team];
+  const T = TEAM_RAMP[team], coat = COATS[CARDED[look - ALL_LOOKS]];
   const base = { w: ['white', 4], k: ['ink', 0], g: ['gold', 2], p: ['wood', 3], c: ['white', 5], i: ['iron', 2], m: ['wood', 2], r: ['wood', 4] };
+  if (coat) return { ...base, ...coat };
   if (look === MATE) return { ...base, h: ['iron', 1], a: ['hair', 1], f: ['skin', 3], j: [T, 2], w: ['red', 2], t: ['blue', 0] };
   if (look >= CAPTAIN) return { ...base, h: ['ink', 0], a: ['white', 3], f: ['skin', 3], j: [T, 0], t: ['white', 4] };
   const skins = [3, 2, 1, 4];
@@ -227,7 +267,7 @@ onRelight(() => {
 /** The crew atlas painted with `ramps`, as a canvas of its own. */
 function paintCrew(ramps) {
   const cols = VIEWS.length * FRAMES.length + 2;
-  const rows = TEAMS.length * ALL_LOOKS * WOUNDS;
+  const rows = (TEAMS.length * ALL_LOOKS + CARDED.length) * WOUNDS;
   const w = cols * CELL;
   const h = rows * CELL;
   const words = new Uint32Array(w * h);
@@ -238,7 +278,7 @@ function paintCrew(ramps) {
     words[y * w + x] = word(ramp[Math.max(0, Math.min(ramp.length - 1, t))]);
   };
   TEAMS.forEach((team, ti) => {
-    for (let look = 0; look < ALL_LOOKS; look++) {
+    for (let look = 0; look < ALL_LOOKS + (ti ? 0 : CARDED.length); look++) {
       const C = lookColours(team, look);
       for (let wounds = 0; wounds < WOUNDS; wounds++) {
         const y0 = rowOf(team, look, wounds) * CELL;
@@ -251,6 +291,7 @@ function paintCrew(ramps) {
               : backOf(FRONT[f]);
             if (f in HANG) r = Object.assign(r, { hanging: true });
             if (look === CAPTAIN) r = captainRows(base, r);
+            else if (look >= ALL_LOOKS) r = cardedRows(base, r);
             else if (look === ADMIRAL) r = admiralRows(base, r);
             r = pegRows(base, r, wounds);
             const x0 = (vi * FRAMES.length + fi) * CELL;
@@ -269,7 +310,6 @@ function paintCrew(ramps) {
         }
       }
     }
-    void ti;
   });
   const { cv, g } = paperOf(w, h);
   g.putImageData(new ImageData(new Uint8ClampedArray(words.buffer), w, h), 0, 0);
@@ -278,13 +318,14 @@ function paintCrew(ramps) {
 
 /** His row of the atlas. */
 function rowOf(team, look, wounds) {
+  if (look >= ALL_LOOKS) return (TEAMS.length * ALL_LOOKS + look - ALL_LOOKS) * WOUNDS + Math.min(WOUNDS - 1, wounds);
   const ti = Math.max(0, TEAMS.indexOf(team));
   return (ti * ALL_LOOKS + look) * WOUNDS + Math.min(WOUNDS - 1, wounds);
 }
 
-/** His look's number: an admiral's, the first mate's (`c.mate`), the captain's own, or a sailor's from his number. */
+/** His look's number: one of the campaign's captains' (`c.key`), an admiral's, the first mate's (`c.mate`), the captain's own, or a sailor's from his number. */
 export function lookOf(c) {
-  return c.admiral ? ADMIRAL : c.mate ? MATE : c.captain ? CAPTAIN : (c.id * 7 + 3) % LOOKS;
+  return COATS[c.key] ? ALL_LOOKS + CARDED.indexOf(c.key) : c.admiral ? ADMIRAL : c.mate ? MATE : c.captain ? CAPTAIN : (c.id * 7 + 3) % LOOKS;
 }
 
 /** The view nearest to an angle on the screen (0 facing right, π/2 facing down at us), holding `last` until he's turned well past it. */
@@ -359,7 +400,7 @@ export function portrait(c) {
   else {
     const cv = paintCrew(DAY);
     const all = [];
-    for (const team of TEAMS) for (let l = 0; l < ALL_LOOKS; l++) for (let w = 0; w < WOUNDS; w++) all.push([team, l, w]);
+    for (const team of TEAMS) for (let l = 0; l < ALL_LOOKS + (team === TEAMS[0] ? CARDED.length : 0); l++) for (let w = 0; w < WOUNDS; w++) all.push([team, l, w]);
     sitFor(cv, all);
     cv.width = cv.height = 0;
   }

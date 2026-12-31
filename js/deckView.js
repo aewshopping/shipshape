@@ -22,11 +22,11 @@
 // handed to the game (`orders.set`) to give, and so are her own captain and
 // the fleets (`command`).
 
-import { DUTIES, FIRE, FURNACE, HOLD, SURGEON, servesFor, TURN_TIME, knotsOf } from './config.js';
+import { DUTIES, FIRE, FURNACE, HOLD, SURGEON, SKILLS, skillDoes, servesFor, TURN_TIME, knotsOf } from './config.js';
 import { fitness, legsOf, workLeft, driveOf } from './shipboard.js';
 import { fightStrength, handsAtHome, crewByDuty, muster, outnumbered } from './boarding.js';
 import { portrait } from './crewArt.js';
-import { DISMOUNTED, LEAK, LEAKS, PUMP, WALL, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, FLAME, HEAVE, OVERBOARD, AXE, JURY_MAST, PLANK, DUTY_ICONS, HAND, TRUMPET } from './icons.js';
+import { DISMOUNTED, LEAK, LEAKS, PUMP, WALL, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, FLAME, HEAVE, OVERBOARD, AXE, JURY_MAST, PLANK, DUTY_ICONS, HAND, SKILL_ICONS, TRUMPET } from './icons.js';
 
 /** Which part of her a spot on deck is, by its distance along her (local x): her bow and quarter are a quarter of her length from her middle. */
 function partOf(x, plan) {
@@ -120,6 +120,7 @@ export class DeckView {
     this.title = this.panel.querySelector('.deck-title');
     this.titleName = this.title.querySelector('.deck-name');
     this.titleKind = this.title.querySelector('.deck-kind');
+    this.titleSkills = this.title.querySelector('.deck-skills');
     this.speed = this.panel.querySelector('.deck-speed');
     this.names = { player: '', enemy: '' };
     this.tank = {
@@ -247,6 +248,14 @@ export class DeckView {
     else this.show(team);
   }
 
+  /** What her captain's good at, in the campaign, a picture each after her name: gone the moment he falls. */
+  #handAt(skills) {
+    const of = Object.entries(skills).join();
+    if (this.titleSkills.dataset.of === of) return;
+    this.titleSkills.dataset.of = of;
+    this.titleSkills.innerHTML = Object.entries(skills).map(([k, level]) => `<i title="${SKILLS[k].name}: ${skillDoes(k, level)}">${SKILL_ICONS[k]}</i>`).join('');
+  }
+
   /** The names of the ships on show on each side's card ({ player, enemy }), and their kinds of ship. */
   setNames(names, kinds = {}) {
     this.names = { ...names };
@@ -259,6 +268,7 @@ export class DeckView {
    * ({ player, enemy }); `marks` the water in each ship's hold when she last set sail.
    */
   update(shown, marks = new Map()) {
+    this.#handAt(shown[this.team]?.board.skills ?? {});
     if (!this.isOpen) return;
     const ship = shown[this.team];
     if (!ship) return;
@@ -307,16 +317,17 @@ export class DeckView {
     const rising = b.inflow - b.pumping > 0.05;
     this.#hold(b, rising, mark);
     this.#fire(b);
-    // Her hands; grappled with others of her side, those of them all as well, which is what her striking mark goes by.
+    // Her hands; grappled with others of her side, those of them all as well, which is what her striking mark goes by; and
+    // with the enemy, both sides' in all the ships, as that's what decides who yields (the mark: how few hers can be against so many).
     const crew = handsAtHome(ship);
     const all = muster(ship);
-    const joined = all.mates.length > 1;
-    const [hands, least, full] = joined ? [all.hands, all.least, all.mates.reduce((n, s) => n + s.board.complement, 0)] : [crew, ship.fort ? 0 : b.strikeAt, b.complement]; // (a battery never strikes for want of hands)
+    const joined = all.mates.length > 1, against = ship.alive && all.foes > 0;
+    const [hands, least, full] = against ? [all.hands, all.share * all.foes, Math.max(all.hands, all.foes, all.mates.reduce((n, s) => n + s.board.complement, 0))] : joined ? [all.hands, all.least, all.mates.reduce((n, s) => n + s.board.complement, 0)] : [crew, ship.fort ? 0 : b.strikeAt, b.complement]; // (a battery never strikes for want of hands)
     const yielding = ship.alive && outnumbered(all);
     const crewCls = yielding || hands <= least + 4 ? 'bad' : crew < b.sailHands ? 'warn' : '';
     // Gone down: how many of her people are out there on a raft.
     const adrift = ship.sinking || ship.exploded ? this.adrift(ship) : 0;
-    this.#set('crew', adrift ? `${adrift} ${ship.fort ? 'got clear' : 'on a raft'}` : joined ? `${crew} of ${hands}` : `${crew}`, adrift ? 'bad' : crewCls);
+    this.#set('crew', adrift ? `${adrift} ${ship.fort ? 'got clear' : 'on a raft'}` : against ? `${hands} v ${all.foes}` : joined ? `${crew} of ${hands}` : `${crew}`, adrift ? 'bad' : crewCls);
     style(this.gauge.fill, 'width', pct((adrift || hands) / full));
     style(this.gauge.mark, 'left', pct(least / full));
     this.#cls(this.gauge.fill, adrift ? 'bad' : crewCls);
@@ -439,7 +450,7 @@ export class DeckView {
    */
   #flow(b) {
     const leaks = b.holes.filter((h) => !h.patched && h.leak > 0.001).map((h) => ({ key: `h${h.id}`, cls: 'in', v: h.leak, what: `${h.y >= 0 ? 'Starboard' : 'Port'} ${partOf(h.x, b.plan)} leak` }));
-    const pumps = b.pumps.filter((p) => p.working && p.crew > 0).map((p) => ({ key: `p${p.id}`, cls: 'out', v: Math.min(p.crew, HOLD.pumpCrew) * HOLD.pumpRate, what: pumpName(b, p) }));
+    const pumps = b.pumps.filter((p) => p.working && p.crew > 0).map((p) => ({ key: `p${p.id}`, cls: 'out', v: Math.min(p.crew, HOLD.pumpCrew) * HOLD.pumpRate * b.boon('pump'), what: pumpName(b, p) }));
     // Her bailers with their buckets: one block for them all.
     const bail = b.bailing > 0 ? [{ key: 'bail', cls: 'out', v: b.bailing, what: `Bailing (${b.crew.filter((c) => c.alive && c.atPost && c.job === 'bailer').length} hands)` }] : [];
     const all = [...leaks, ...pumps, ...bail];
@@ -726,7 +737,7 @@ export class DeckView {
           pace += fitness(c);
         } else coming++;
       }
-      return { at, coming, left: workLeft(target, pace) };
+      return { at, coming, left: workLeft(target, pace * ('leak' in target ? b.boon('plug') : 'cloth' in target ? b.boon('rig') : 1)) };
     };
     const holes = b.holes.filter((h) => !h.patched && h.leak > 0).sort((p, q) => p.id - q.id);
     for (const h of holes) {

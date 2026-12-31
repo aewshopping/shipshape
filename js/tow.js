@@ -105,7 +105,7 @@ export function lies(s, p, q) {
 
 /** Why a line can't be thrown between these two yet: 'far', 'fast' (they're passing too fast), or null when it can. */
 export function hindrance(a, b, gap = hullGap(a, b).dist) {
-  if (gap > GRAPPLE.reach) return 'far';
+  if (gap > GRAPPLE.reach * (a.board?.boon('irons') ?? 1)) return 'far';
   const va = a.velocity;
   const vb = b.velocity;
   return Math.hypot(va.x - vb.x, va.y - vb.y) > GRAPPLE.maxRelSpeed ? 'fast' : null;

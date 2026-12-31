@@ -1,0 +1,29 @@
+/* A new campaign: the player's own card at the head, with his name beside it, and under it everything he might be good at, to choose two of. */
+.naming { --w: 102px; }
+.naming .playing-card { cursor: default; }
+.naming-top { display: flex; gap: 14px; align-items: center; }
+.naming-words { flex: 1 1 auto; min-width: 0; }
+.naming-words label { display: block; }
+.naming-words input { width: 100%; text-align: left; }
+.naming-words .hint { min-height: 60px; } /* (three lines) */
+.skill-choice { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 0 12px; margin-top: 10px; }
+.muster .skill-choice button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  height: 46px;
+  padding: 0 6px;
+  border-radius: 6px;
+  border-bottom: 1px solid var(--line);
+  background: none;
+  font-size: 16px;
+  font-weight: 700;
+  text-align: left;
+  white-space: nowrap;
+}
+.muster .skill-choice button[aria-pressed="true"] { background: var(--paper); color: #10283a; }
+.skill-choice svg { display: block; width: 24px; height: 24px; }
+@media (min-width: 760px) {
+  .naming .muster-body { padding-top: 28px; }
+  .skill-choice { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+}

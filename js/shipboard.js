@@ -28,7 +28,7 @@
 // Coordinates are the ship's local frame: x forward (bow +17.5, stern -16.5),
 // y to starboard (port is negative y). Pure logic: no rendering.
 
-import { GUNS, GUN_WEIGHTS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDES, BOW, BATTERIES, DUTIES, CARPENTRY, GRAPPLE, MELEE, SURGEON, HEAVE, CUT_AWAY, JURY, BAIL, HELM, FIRE, SCUTTLE, MORTAR, FURNACE, FORT, isRound, servesFor } from './config.js';
+import { GUNS, GUN_WEIGHTS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDES, BOW, BATTERIES, DUTIES, CARPENTRY, GRAPPLE, MELEE, SURGEON, HEAVE, CUT_AWAY, JURY, BAIL, HELM, FIRE, SCUTTLE, MORTAR, FURNACE, FORT, SKILLS, SKILL_LEVELS, isRound, servesFor } from './config.js';
 import { FRIGATE_PLAN } from './deckPlan.js';
 import { behind } from './fortPlan.js';
 import { Blaze, STUCK, damped, kindled } from './fire.js';
@@ -55,6 +55,8 @@ const CROSS_DECK = 5;
 /** Jobs that keep a man at one exact place (a gun, a pump, the wheel...): others step aside for him. */
 /** The post of the hand told off to throw a tow line, at the same work as the grapplers but none of them (`Combat.#heaveLine`). */
 export const TOW_HAND = 'tow';
+/** What a captain with nothing to be known for is good at. */
+export const NO_SKILLS = Object.freeze({});
 const FIXED = new Set(['gun', 'standby', 'pump', 'carpenter', 'rigger', 'rower', 'helm', 'grapple', 'surgeon', 'swabber', 'bailer', 'firefighter', 'stoker']);
 
 let holeId = 1;
@@ -209,6 +211,8 @@ export class Shipboard {
     this.traces = [];     // recent shot paths, for the deck plan: { x0, y0, x1, y1, age, below }
     this.casualties = []; // recent deaths: { x, y, age }
     this.notices = [];    // what her surgeons and swabbers did, for Combat to tell: { type: 'revived' | 'overboard' | 'heaved', man | gun, x, y }
+    this.team = null;     // whose she is, as far as her people know (`Ship`)
+    this.laidOut = 0;     // the fallen dragged out of a battery, to be laid behind it: each has a place of his own
     this.overboard = 0;   // guns heaved over the side and masts cut away: each lightens her (Ship.step)
     this.bailers = 0;     // what her men bailing this moment are good for (each by his `fitness`)
     this.bailOn = false;  // there's water in her to bail: more than `BAIL.from`, until it's down to `BAIL.until`
@@ -286,9 +290,22 @@ export class Shipboard {
 
   // ------------------------------------------------------------- queries
 
-  /** The side whose people work her: her captain's, or in a battery, which has none, its own. */
+  /** The side whose people work her: her captain's, or in a battery, which has none, its own (`team`, kept by `Ship`: once it's taken, its old people are still among its crew, below). */
   get mannedBy() {
-    return (this.captain ?? this.crew[0])?.team;
+    return this.captain?.team ?? this.team;
+  }
+
+  /** What her captain's good at (`SKILLS`), each by its key with its level: nothing, with none in command of her, or him down. */
+  get skills() {
+    const c = this.captain;
+    return c?.skills && c.alive && !c.prisoner && !c.raft ? c.skills : NO_SKILLS;
+  }
+
+  /** How many times over a thing's done aboard her for having the captain she has: 1, but for what he's good at. */
+  boon(what) {
+    let k = 1;
+    for (const id in this.skills) k *= SKILLS[id].boon[what]?.(SKILL_LEVELS[this.skills[id] - 1]) ?? 1;
+    return k;
   }
 
   /** Her hands still in the fight: alive, not taken prisoner, not cast adrift. */
@@ -366,7 +383,7 @@ export class Shipboard {
   get pumping() {
     let n = 0;
     for (const p of this.pumps) if (p.working) n += Math.min(p.crew, HOLD.pumpCrew);
-    return n * HOLD.pumpRate + this.bailing;
+    return n * HOLD.pumpRate * this.boon('pump') + this.bailing;
   }
 
   /** Water per second her bailers are throwing out with buckets right now. */
@@ -380,7 +397,7 @@ export class Shipboard {
 
   /** Most water the pumps still working can shift with full crews. */
   get pumpCapacity() {
-    return this.workingPumps * HOLD.pumpCrew * HOLD.pumpRate;
+    return this.workingPumps * HOLD.pumpCrew * HOLD.pumpRate * this.boon('pump');
   }
 
   /**
@@ -436,18 +453,18 @@ export class Shipboard {
 
   /** Seconds for a full crew to load one of her guns: heavier guns load more slowly. */
   get reloadTime() {
-    return GUNS.reload * this.weight.reload;
+    return GUNS.reload * this.weight.reload * this.boon('reload');
   }
 
   /** As `reloadTime`, for one battery: her bow guns load at the pace of the heaviest of them. */
   reloadOf(side) {
     if (side !== BOW) return this.reloadTime;
     const bow = this.guns.filter((g) => g.side === BOW).map((g) => g.w.reload);
-    return GUNS.reload * (this.plan.mortar ? GUN_WEIGHTS[this.plan.mortar.weight].reload : Math.max(...bow, this.weight.reload));
+    return GUNS.reload * this.boon('reload') * (this.plan.mortar ? GUN_WEIGHTS[this.plan.mortar.weight].reload : Math.max(...bow, this.weight.reload));
   }
 
   #loadTime(g) {
-    return (g.loaded ? GUNS.switchTime : GUNS.reload) * g.w.reload;
+    return (g.loaded ? GUNS.switchTime : GUNS.reload) * g.w.reload * this.boon('reload');
   }
 
   /**
@@ -1281,20 +1298,20 @@ export class Shipboard {
           break;
         }
         const h = t.target;
-        h.leak = Math.max(0, h.leak - (HOLD.plugRate + HOLD.plugFrac * h.leak) * dt * pace);
+        h.leak = Math.max(0, h.leak - (HOLD.plugRate + HOLD.plugFrac * h.leak) * dt * pace * this.boon('plug'));
         if (h.leak <= 0) h.patched = true;
         break;
       }
       case 'rigger': {
         const m = t.target;
-        if (m.up) m.cloth = Math.min(1, m.cloth + RIG.repairRate * dt * pace);
-        else this.#raise(m, dt * pace);
+        if (m.up) m.cloth = Math.min(1, m.cloth + RIG.repairRate * dt * pace * this.boon('rig'));
+        else this.#raise(m, dt * pace * this.boon('rig'));
         break;
       }
       case 'musket':
       case 'repel':
         // Standing still at his post with nothing else to do, he reloads his musket.
-        c.musket = Math.max(0, c.musket - dt * pace);
+        c.musket = Math.max(0, c.musket - (dt * pace) / this.boon('musket'));
         break;
       case 'surgeon':
         this.#tend(c, t.target, dt * pace);
@@ -1459,7 +1476,7 @@ export class Shipboard {
     }
 
     // Pumps: man them all once there's water in the hold, enough to match any inflow otherwise.
-    const pumpHands = this.water > 0.5 ? Infinity : Math.ceil(inflow / HOLD.pumpRate);
+    const pumpHands = this.water > 0.5 ? Infinity : Math.ceil(inflow / (HOLD.pumpRate * this.boon('pump')));
     let hands = 0;
     for (let k = 0; k < HOLD.pumpCrew; k++) {
       for (const p of this.pumps) {
@@ -2186,19 +2203,37 @@ export class Shipboard {
     return killed;
   }
 
-  /** Where a surgeon kneels by fallen man `d`: on the inboard side of him, to work on him or shove him to the rail. */
+  /** Where a surgeon kneels by fallen man `d`: on the inboard side of him, to work on him or shove him to the rail; or, dragging him out of a battery, behind him on his way. */
   #surgeonSpot(d) {
+    if (this.plan.fort && (d.care?.drag ?? this.pastSaving(d))) {
+      const to = this.#wayLaid(d), far = Math.hypot(to.x - d.x, to.y - d.y) || 1;
+      return { x: d.x - ((to.x - d.x) / far) * 0.75, y: d.y - ((to.y - d.y) / far) * 0.75 };
+    }
     const out = Math.sign(d.y) || 1;
     return this.plan.spot(d.x, d.y - out * 0.75, 0.4);
   }
 
+  /** The next point on the way of fallen man `d` out of a battery, down the stairs and out by its open back to where he's to be laid: the fallen lie side by side there, either side of the way in. */
+  #wayLaid(d) {
+    d.laid ??= this.laidOut++;
+    const x = this.plan.lines.stern - 1.2, most = Math.max(1, Math.floor((this.plan.halfWidth(this.plan.lines.stern + 0.6) - 2.6) / 1.5));
+    const k = d.laid % (2 * most), y = (k % 2 ? 1 : -1) * (2.2 + Math.floor(k / 2) * 1.5);
+    const via = this.plan.viaLadder(d.x, d.y, this.plan.lines.stern + 0.6, y);
+    return via ?? { x: x - Math.floor(d.laid / (2 * most)) * 1.8, y, there: true };
+  }
+
   /**
-   * Is fallen man `d` one her surgeons won't work on: a boarder, one of the
-   * people she had before she was taken and sailed as a prize (her captain's
-   * side is not theirs), or one already brought round as often as he can be?
+   * Is fallen man `d` one her surgeons won't work on: not of the side that has her (a boarder, or one of the
+   * people she had before she was taken), or already brought round as often as he can be? One of
+   * theirs from another ship is as good as her own, and however full she is there's room for him.
    */
   pastSaving(d) {
-    return !!d.aboard || d.team !== this.mannedBy || d.wounds >= SURGEON.maxWounds;
+    return d.team !== this.mannedBy || d.wounds >= SURGEON.maxWounds;
+  }
+
+  /** She's changed hands: whoever her old people were hauling to the rail, or trying to bring round, may be saved by her new ones, if he's theirs. */
+  newHands() {
+    for (const d of this.onDeck()) if (!d.alive && !d.care?.tried) d.care = null;
   }
 
   /**
@@ -2206,7 +2241,7 @@ export class Shipboard {
    * work (fewer, if he's wounded himself). One of hers who can still be saved
    * he works on for `SURGEON.reviveTime`, and then either he comes round or
    * he's past help. Anyone past help, or not one of hers, he shoves along the
-   * deck to the rail and over the side.
+   * deck to the rail and over the side; or, from a battery, out by its open back, to be laid on the ground there.
    */
   #tend(c, d, work) {
     if (!d || d.alive || d.gone) return;
@@ -2214,31 +2249,28 @@ export class Shipboard {
     if (!care.drag) {
       care.t += work;
       if (care.t < SURGEON.reviveTime) return;
-      if (Math.random() < SURGEON.reviveChance) {
+      if (Math.random() < SURGEON.reviveChance * this.boon('revive')) {
         this.#revive(d);
         c.revived++;
         return;
       }
-      care.drag = true;
+      care.drag = care.tried = true;
       return;
     }
     if (this.plan.fort) {
-      // Out of a battery by its open back.
-      const back = this.plan.lines.stern + 0.6;
-      const via = this.plan.viaLadder(d.x, d.y, back, d.y);
-      const to = via ?? { x: back, y: d.y };
-      const far = Math.hypot(to.x - d.x, to.y - d.y);
-      const step = Math.min(far, CREW.runSpeed * SURGEON.dragSpeed * work);
+      const to = this.#wayLaid(d);
+      const far = Math.hypot(to.x - d.x, to.y - d.y), step = Math.min(far, CREW.runSpeed * SURGEON.dragSpeed * work);
       if (far > 1e-6) {
         d.x += ((to.x - d.x) / far) * step;
         d.y += ((to.y - d.y) / far) * step;
       }
-      Object.assign(c.task, { x: d.x + 0.75, y: d.y });
-      Object.assign(c, { x: d.x + 0.75, y: d.y });
-      if (via || far - step > 1e-6) return;
+      const p = this.#surgeonSpot(d);
+      c.x = c.task.x = p.x;
+      c.y = c.task.y = p.y;
+      if (!to.there || far - step > 1e-6) return;
       d.gone = true;
       d.care = null;
-      this.notices.push({ type: 'overboard', man: d, x: back - 1.8, y: d.y });
+      this.notices.push({ type: 'overboard', man: d, x: d.x, y: d.y });
       return;
     }
     // Shoving him athwartships to her side, following him on.
@@ -2264,7 +2296,7 @@ export class Shipboard {
     const said = this.notices.length;
     for (const d of this.onDeck()) {
       if (d.alive || d.gone || d.wounds >= SURGEON.maxWounds || (d.care?.drag && !this.pastSaving(d))) continue;
-      if (Math.random() >= SURGEON.reviveChance) continue;
+      if (Math.random() >= SURGEON.reviveChance * this.boon('revive')) continue;
       this.#revive(d);
       d.prisoner = !!holder && d.team !== holder;
     }
@@ -2401,6 +2433,7 @@ export class Shipboard {
     c.alive = false;
     c.falls++;
     c.care = null;
+    c.laid = null;
     c.crossing = null;
     c.task = null;
     c.goal = null;

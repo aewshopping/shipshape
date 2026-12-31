@@ -187,7 +187,7 @@ export class ShipView {
     this.shudder = 0;
     this.sinkVisual = 0;    // seconds since she began to founder (real time)
     this.wakeAcc = 0;
-    this.gone = false;
+    this.gone = ship.escaped; // (one still to come)
     this.place = null;      // where she's drawn this frame, worked out with her shadow
     this.auto = false;      // left to her captain, as her enemy may know it: a mark beside her far-off flag
     this.hidden = false;    // not to be seen at all (the enemy deploying, unseen)

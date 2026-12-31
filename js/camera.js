@@ -17,8 +17,10 @@ const SETTLE_AFTER = 0.25;
 /** World units across the view when the glass is first trained on a ship: her length and a little sea either side. */
 const DETAIL_SPAN = 46;
 
-/** World units up the screen when the art is drawn as small as it goes: past that it's a chart. */
-const FURTHEST = 960;
+/** World units up the screen at the furthest the glass draws back of itself to frame the action: the player may go further. */
+const FRAMED = 960;
+/** How much nearer than the whole of the map the art's still drawn, as a share of that scale: any further out it's a chart, so it's one only with nearly all the map in sight (the owner's). */
+const NEARLY_ALL = 1.2;
 /** How far past that the glass must be drawn, as a share of its scale, before it's the chart. */
 const CHART_AT = 0.95;
 /** Drawn right back on the chart: units left to see past the map's edge, and pixels of the screen under the cards at the top and the buttons at the bottom. */
@@ -120,13 +122,13 @@ export class CameraRig {
    * pixels tall (closer than that would only blow the pixels up); and the furthest the art is drawn (`far`).
    */
   get #limits() {
-    const far = this.h / FURTHEST, side = 2 * (MAP.half + WHOLE.past);
-    return { min: Math.min(far, this.w / side, Math.max(this.h * 0.6, this.h - WHOLE.top - WHOLE.bottom) / side), far, max: nearestScale(this.dpr) };
+    const side = 2 * (MAP.half + WHOLE.past), min = Math.min(this.h / FRAMED, this.w / side, Math.max(this.h * 0.6, this.h - WHOLE.top - WHOLE.bottom) / side);
+    return { min, far: Math.min(this.h / FRAMED, min * NEARLY_ALL), max: nearestScale(this.dpr) };
   }
 
   /** Whether it's drawn back so far that the battle is shown on a chart. */
   get charting() {
-    return this.scale < (this.h / FURTHEST) * CHART_AT;
+    return this.scale < this.#limits.far * CHART_AT;
   }
 
   /**
@@ -139,7 +141,8 @@ export class CameraRig {
     if (s < min * CHART_AT) return Math.max(least, s);
     let want = settleScale(Math.min(max, s), this.dpr);
     if (want > max * 1.0001) want = max;
-    return want < min * 0.999 ? settleScale(min * 1.5, this.dpr) : want;
+    for (let k = 1.1; want < min * 0.999; k *= 1.1) want = settleScale(min * k, this.dpr); // (the next one nearer, so letting go never turns it to a chart)
+    return want;
   }
 
   /**
@@ -243,7 +246,7 @@ export class CameraRig {
     const halfH = Math.max(1, (box.maxY - box.minY) / 2);
     // Never so close that a ship fills the screen, nor so far that she's a speck.
     let scale = Math.min(usableW / (2 * halfW), usableH / (2 * halfH));
-    scale = Math.min(this.h / 150, Math.max(this.h / FURTHEST, scale));
+    scale = Math.min(this.h / 150, Math.max(this.h / FRAMED, scale));
     const cx = (box.minX + box.maxX) / 2;
     const cy = (box.minY + box.maxY) / 2;
     // Shift so the box sits in the middle of the unpadded area.

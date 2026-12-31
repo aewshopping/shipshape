@@ -679,6 +679,33 @@ export const SURGEON = Object.freeze({
   dragSpeed: 0.5,       // a surgeon shoving a body to the rail goes at this fraction of his own pace
 });
 
+/** What a captain's skill is worth at each of its three levels (the owner's): the share by which it betters the thing it's of. */
+export const SKILL_LEVELS = Object.freeze([0.2, 0.35, 0.5]);
+/** A thing done so much more, faster or harder; one done so much the quicker, reckoned as time; and one there's so much less of. */
+const more = (by) => 1 + by, quicker = (by) => 1 / (1 + by), less = (by) => 1 - by;
+/**
+ * What a captain may be good at (`captain.skills`, each with its level, from 1 to 3): a thing the ship he commands does better for as long as he's in command of her and on his feet (`Shipboard.boon`).
+ * `name` is what he's called for it and `does` what it comes to in the cards' words, with the level's percentage for its `#`, which must say what `boon` does: how many times over each thing is done, by the rule that reads it, for what the
+ * level's worth. Every key is kept in the campaigns saved, so add to them and never change one.
+ */
+export const SKILLS = Object.freeze({
+  wind: { name: 'Wind Master', does: '# faster under sail', boon: { sail: more } },
+  irons: { name: 'The Grappler', does: 'Grapples reach # further', boon: { irons: more } },
+  guns: { name: 'Gunnery Great', does: 'Guns reload # faster', boon: { reload: quicker } },
+  cutlass: { name: 'Crazy Cutlass', does: 'Crew fight # harder hand to hand', boon: { melee: more } },
+  muskets: { name: 'Sharp Shooter', does: 'Muskets reload # faster', boon: { musket: quicker } },
+  holy: { name: 'Holy Warrior', does: 'Holes are mended # faster', boon: { plug: more } },
+  helm: { name: 'Sea Fox', does: 'Turns # tighter', boon: { turn: more } },
+  aim: { name: 'Dead Eye', does: 'Guns fire # straighter', boon: { spread: less } },
+  bones: { name: 'Sawbones', does: 'Surgeons save # more of the fallen', boon: { revive: more } },
+  pumps: { name: 'Bilge Rat', does: 'Pumps throw out # more', boon: { pump: more } },
+  oars: { name: 'Stroke Master', does: '# faster under oars', boon: { oar: more } },
+  ram: { name: 'Battering Ram', does: 'Rams hit # harder, and hurt # less', boon: { ram: more, stem: less } },
+  canvas: { name: 'Sail Wizard', does: 'Sails and masts are mended # faster', boon: { rig: more } },
+});
+/** What a skill comes to at a level, in words. */
+export const skillDoes = (key, level) => SKILLS[key].does.replaceAll('#', `${Math.round(SKILL_LEVELS[level - 1] * 100)}%`);
+
 /**
  * The helm. She answers her helm only while a man stands at the wheel: with
  * nobody there she can't alter course and runs straight on until a new hand
@@ -1095,7 +1122,7 @@ export const MELEE = Object.freeze({
   // Ships grappled together, near enough to cross between, are one group. All of a side's in it yield together when its
   // hands on all their decks fall below this share of the enemy's there...
   surrender: 0.5,
-  surrenderCaptain: 0.25, // ...or below this share while a captain of theirs lives...
+  surrenderCaptain: 0.33, // ...or below this share while a captain of theirs lives...
   waver: 3,             // ...and it has gone on for this many seconds: a turn, so both captains see it coming
   // Boarders cut off on the enemy's deck yield when fewer than this share of her men there.
   isolated: 0.5,
@@ -1150,7 +1177,9 @@ export const TRANSFER = Object.freeze({
   besideGap: 0.5,       // units of water between her side and a boat lying alongside, or one that ships are passing
   arrive: 2,            // a boat this near a ship's hull comes alongside her
   turnAt: 6,            // units short of a point her course turns at that she makes for the next
-  ashore: 0.12,         // seconds between one man and the next getting out of her, to go up to a battery on foot
+  ashore: 0.25,         // seconds between one rank and the next getting out of her, to go up to a battery on foot
+  abreast: 3,           // men in a rank of a party on foot, where the way's wide enough...
+  elbow: 1.1,           // ...and units between one of them and the next
   strokes: 2.4,         // strokes of her oars a second, pulling hard (for the drawing: her speed is boatSpeed)
   // What shot does to a boat. A round shot stoves her in; chain shot (made for the rigging) seldom finds
   // her low hull; grape kills the men as on any deck (AMMO.grape.killChance a ball).
@@ -1251,6 +1280,25 @@ export const DEPLOY = Object.freeze({
   shore: 20,            // ...and a battery of a port's may stand so far off its waterline, units, and twice as far inland
   slip: 260,            // units: ships at anchor in one, in the computer's hands, slip their cables as an enemy comes this near
   way: Object.freeze([0.4, 0.9]), // the share of her best speed the computer's ships start with: between these
+});
+
+/** What the French are about in a battle of the campaign till they know he's there (`errand.js`). */
+export const ERRAND = Object.freeze({
+  day: 240,             // units: how far off they sight him by day...
+  night: 130,           // ...and by night
+  front: -75,           // units from the front of their half of the map...
+  off: Object.freeze([60, 200]), // ...they're met between, further in than that
+  abroad: 260,          // ...and so far to either side of its middle
+  start: 420,           // one seen across the map starts about this far to one side of its middle, to leave it by the other
+  apart: 48,            // units an escort keeps from the ship she's with
+  alongside: 22,        // ...and one hove to beside a neutral, from her side
+  pace: 0.6,            // share of her best speed any of them makes till then
+  beat: 260,            // units about where she began that one cruises up and down...
+  near: 70,             // ...going on to the next place within this of the last...
+  turns: 10,            // ...or after so many turns
+  room: 14,             // units of water deeper than she draws that each is found with ahead of her...
+  ahead: 40,            // ...so far ahead of her middle
+  offshore: 60,         // units from the edge of the map
 });
 
 /**

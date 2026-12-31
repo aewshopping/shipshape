@@ -20,7 +20,8 @@ inventing new ones.
    lie straight on the page with a fine line between them. Space and alignment do the grouping. (Panels are only for
    what must lie over the battle, and then there is one, not a nest.) **Above all, no big cards with a picture on.** The choice of game
    (`js/modes.js`) was three of them, each a painted scene over its name, and the owner didn't like it: where a page offers a few ways on,
-   give each a plain button with its name on it and a line of words, no picture.
+   give each a plain button with its name on it and a line of words, no picture. (The one exception, which the owner asked for, is the campaign's cards, `js/deckPage.js`: they're real
+   playing cards, to be dragged about a table, not boxes to hold words. Nowhere else.)
 4. **One page, few places.** At most two tabs, always at the head. What a row leads to is on the other tab, not on
    another screen to come back from. (The one exception is the map page, `js/mapPage.js`, which the owner asked for: a page of its
    own, with its picture and number held still at the head and **Reset** and **Done** at the foot.) Going on and going back are at the foot, always in the same place, always in reach.

@@ -2,8 +2,8 @@
 
 import { SHIP, GUNS, BOW, facingOf, arcOf, nearestOf, MORTAR, CREW, MUSKET, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE, RAM, GROUND } from './config.js';
 import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor, followTurn, pathPose, pivots, windKept } from './movement.js';
-import { Shipboard } from './shipboard.js';
-import { lightened } from './shipyard.js';
+import { NO_SKILLS, Shipboard } from './shipboard.js';
+import { handled, lightened } from './shipyard.js';
 import { toLocal } from './hitbox.js';
 import { nameCrew } from './names.js';
 import { reachOf, tooSteep } from './bluffs.js';
@@ -27,9 +27,12 @@ export class Ship {
     this.team = team; // 'player' | 'enemy' | 'neutral': who commands her now (her captor's, once she sails as his prize)
     this.guise = false; // a neutral whose crew have come over to a side, and who hasn't shown it yet: she still passes for one
     this.shown = false; // set as her people do something hostile: her guise ends that step (`Boarding.unmask`)
+    this.watch = null;     // the lookout she keeps with her consorts, in a battle where they don't know at first that he's there (`errand.js`)...
+    this.errand = null;    // ...and what she's about till they do
     this.wary = new Set(); // as a neutral, the sides that have done her harm: she runs from them
     this.origin = team; // the squadron she sailed with, whoever has her now
     this.stats = stats;
+    this.sailedBy = NO_SKILLS; // what her captain was good at when her stats were last worked out (`Shipboard.skills`)
     this.built = stats; // her stats as she was built, before any of her guns went over the side (`lighten`)
     this.lightenedBy = 0; // guns over the side her stats allow for
     this.x = x;
@@ -40,6 +43,8 @@ export class Ship {
     this.struck = false;   // surrendered: too few crew left to fight her, or taken by boarders
     this.captured = false; // taken by boarders: her people are prisoners
     this.escaped = false;  // got clear away off the edge of the map: out of the battle
+    this.awaited = false;  // not come yet (`await`)
+    this.packed = 1;       // how many times as hard as her own powder would she blows up: more only in a fireship, crammed with it
     this.exploded = false; // blown up: nothing left of her
     this.scuttled = false; // going down, or put on the bottom, by her own captain's order
     this.capturedBy = null;
@@ -55,7 +60,7 @@ export class Ship {
     /** Her guns are all in her bow (a galley or gunboat): both shot buttons choose theirs, as one. */
     this.bowOnly = !!stats.plan && !stats.plan.guns.length && stats.plan.bowGuns.length > 0;
     this.board = new Shipboard(this.ammo, crew, idBase, stats.plan, stats.gunWeight, stats.standardCrew);
-    this.spiked = false; // a battery left empty by those who took it, its guns spiked (`spike`)
+    this.spiked = false; // a battery whose guns those who took it have spiked (`spike`): theirs, but only walls
     this.grounds = null; // the land a battery stands on (`stand`)
     this.posts = null; // ...and every battery of the battle, this one too (`walk`, afoot.js)
     this.moor = null; // where a battery was built (`fort`): nothing shifts it
@@ -69,6 +74,7 @@ export class Ship {
       c.team = team;
       c.home = this;
     }
+    this.board.team = team;
     nameCrew(this.board.crew, team);
 
     this.speed = stats.startSpeed; // actual current speed
@@ -109,7 +115,7 @@ export class Ship {
     // Her admiral's standing order leaving her to her captain's discretion (he sails and fights her himself): the
     // computer plans her each turn, as it does the enemy's, once her admiral has given his own orders.
     this.robot = false;
-    this.ally = false;   // a battery of an ally's, on her side but under its own officers: never her admiral's to command, nor any part of his strength
+    this.ally = false;   // an ally's, a battery or a ship, on her side but under its own officers: never her admiral's to command, nor any part of his strength
     this.wind = null; // where the battle's wind blows from (radians), or null in a calm: it slows her into it
     this.inLine = false; // in a fleet: keeping her station in the line, rather than lining up
     this.pressing = false; // lining up in a fleet: crowding on sail to take her station (FLEET.press)
@@ -142,7 +148,14 @@ export class Ship {
    * passes for a neutral is let alone unless he has marked her himself; and a neutral takes nobody for one.
    */
   knowsFoe(o) {
+    if (o.spiked && !o.board.crewAlive) return false; // an empty battery that can never fire again is nobody's enemy
+    if (this.unaware && !o.ally) return false;
     return o.side !== this.side && !this.neutral && (!o.seemsNeutral || this.activeOrders.target === o);
+  }
+
+  /** Whether she and her consorts are still about their own business, not knowing there's an enemy near (`errand.js`). */
+  get unaware() {
+    return !!this.watch && !this.watch.warned && this.team === this.origin && this.side === this.team;
   }
 
   /** `by` has done her harm: a neutral keeps away from his side from now on. */
@@ -222,7 +235,14 @@ export class Ship {
    */
   #lighten() {
     this.lightenedBy = this.board.overboard;
-    this.stats = lightened(this.built, this.board.guns.filter((g) => g.over), this.board.masts.filter((m) => m.cut));
+    this.sailedBy = this.board.skills;
+    const b = this.board, trim = lightened(this.built, b.guns.filter((g) => g.over), b.masts.filter((m) => m.cut));
+    this.stats = handled(trim, b.boon('sail'), b.boon('oar'), b.boon('turn'));
+  }
+
+  /** She sails as whoever has her can make her (`SKILLS`): asked at the end of every step, so with her captain down what he was good at is gone from her that instant, and before her next move is planned. */
+  underCaptain() {
+    if (this.board.skills !== this.sailedBy) this.#lighten();
   }
 
   /** Begin a battle with the last one's damage still in her (`Shipboard.comeHurt`), and trim her for the guns she hasn't got. */
@@ -705,9 +725,9 @@ export class Ship {
     this.ground = null;
   }
 
-  /** A battery taken and not kept: its guns are spiked and it's left empty, no use to either side. */
+  /** A battery taken has its guns spiked: whoever's in it, it never fires again. */
   spike() {
-    Object.assign(this, { alive: false, struck: true, captured: false, capturedBy: null, spiked: true });
+    this.spiked = true;
     for (const g of this.board.guns) Object.assign(g, { working: false, loaded: null, progress: 0 });
   }
 
@@ -716,6 +736,26 @@ export class Ship {
     this.alive = false;
     this.escaped = true;
     this.lash = this.group = null;
+  }
+
+  /** She's still below the horizon, no more in the battle than if she'd escaped from it, till she comes up (`comeUp`). */
+  await() {
+    this.escape();
+    this.awaited = true;
+  }
+
+  /** ...and here she is, where she's been laid, making so much (`way`) of her best speed. */
+  comeUp(way) {
+    this.escaped = this.awaited = false;
+    this.alive = true;
+    this.speed = this.ownSpeed = way * this.topSpeedAt(this.heading);
+  }
+
+  /** Those who work her throw out those who had charge of her, and she's `team`'s from now on, guns and all. */
+  goOver(team) {
+    for (const c of this.board.crew) c.team = team;
+    this.commission(team);
+    this.pressed = 0;
   }
 
   /** She strikes her colours: too few hands left to fight her, or by her captain's order. */
@@ -747,7 +787,8 @@ export class Ship {
    * his ships from now on, her standing orders and helm her new captain's to set.
    */
   commission(team) {
-    this.team = team;
+    this.team = this.board.team = team;
+    this.board.newHands();
     this.board.belayHeave();
     this.board.fightFire();
     this.scuttled = this.board.opened = false;

@@ -1,0 +1,26 @@
+/* A battle won: each captain who was there, his card at the left, and beside it the two things he might be better at. */
+.raising { --w: 104px; }
+.raising .playing-card { cursor: default; }
+.raising section { display: flex; gap: 12px; align-items: center; padding: 10px 0; border-bottom: 1px solid var(--line); }
+.raise-choice { flex: 1 1 auto; min-width: 0; display: grid; gap: 6px; }
+.muster .raise-choice button {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  min-height: 70px;
+  padding: 4px 6px;
+  border: 1px solid rgba(255, 255, 255, 0.35);
+  border-radius: 8px;
+  background: none;
+  font-size: 15px;
+  line-height: 1.25;
+  text-align: left;
+}
+.raise-choice i { flex: 0 0 auto; }
+.raise-choice svg { display: block; width: 32px; height: 32px; }
+.raise-choice b { font-size: 16px; margin-right: 7px; }
+.muster .raise-choice button[aria-checked="true"] { background: var(--paper); color: #10283a; }
+.raise-choice button:disabled { opacity: 0.5; cursor: default; }
+@media (min-width: 760px) {
+  .raise-choice { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+}

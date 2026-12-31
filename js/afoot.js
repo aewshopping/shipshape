@@ -72,6 +72,22 @@ export function footing(survey, x, y) {
   return h > 0 ? survey.bluffs.reduce((r, b) => Math.max(r, b.made ? 0 : b.rise(x, y)), 0) : null;
 }
 
+/**
+ * The way by the points `path` for a man who goes `off` units to one side of the middle of it, so that a party goes in a huddle and not one behind another: as far to that side as there's ground for him at each turn of it, and no
+ * further. `land` is what it lies on (`Island`, or a sea of them).
+ */
+export function besides(land, path, off) {
+  if (!off) return path.map(({ x, y }) => ({ x, y }));
+  const isle = (p) => land?.isles?.find((i) => i.height(p.x, p.y) > 0) ?? land;
+  return path.map((p, k) => {
+    const a = path[Math.max(0, k - 1)], b = path[Math.min(path.length - 1, k + 1)], l = Math.hypot(b.x - a.x, b.y - a.y) || 1;
+    const on = isle(p);
+    const at = (d) => ({ x: p.x - ((b.y - a.y) / l) * d, y: p.y + ((b.x - a.x) / l) * d });
+    const good = [off, off / 2].map(at).find((q) => !on?.survey || footing(on.survey, q.x - on.dx, q.y - on.dy) != null);
+    return good ?? { x: p.x, y: p.y };
+  });
+}
+
 /** Whether a point is on something built, or up against it: a wall's foot in the sea is no place to wade. */
 const built = (survey, x, y) => survey.works.some((w) => w.under(x, y) > (w.recipe.sheer ? -SHEER : 0)) || (survey.town?.under(x, y) ?? -99) > (survey.town?.plan.sheer ? -SHEER : 0);
 

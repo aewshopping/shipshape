@@ -125,7 +125,9 @@ export class Speaker {
       this.left.unshift({ who: this.now.who, says: words.slice(n).join(' ') });
       this.now = { ...this.now, says: words.slice(0, n).join(' ') };
     }
-    this.name = printed(SPEAKERS[this.now.who], across).dots.flat();
+    // (His name in full, if it goes on one line, or without what he is.)
+    const named = SPEAKERS[this.now.who], full = printed(named, across);
+    this.name = (full.lines > 1 ? printed(named.split(',')[0], across) : full).dots.flat();
     this.text = words.slice(0, n).join(' ');
     this.dots = set.dots;
     this.dot = dot;

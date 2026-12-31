@@ -276,6 +276,20 @@ export function lightened(base, gone, masts = []) {
   };
 }
 
+/** Her stats with a captain who makes her sail, row or turn so many times as well as another would. */
+export function handled(stats, sail, oar, turn) {
+  if (sail === 1 && oar === 1 && turn === 1) return stats;
+  const out = { ...stats, turnAtMinSpeed: stats.turnAtMinSpeed * turn, turnAtMaxSpeed: stats.turnAtMaxSpeed * turn };
+  if (stats.oarSpeed) {
+    Object.assign(out, { sailSpeed: stats.sailSpeed * sail, oarSpeed: stats.oarSpeed * oar });
+    out.maxSpeed = Math.cbrt(out.sailSpeed ** 3 + out.oarSpeed ** 3);
+  } else {
+    out.maxSpeed = stats.maxSpeed * sail;
+    if (stats.sailSpeed) out.sailSpeed = stats.sailSpeed * sail;
+  }
+  return out;
+}
+
 /** A name for her form: ships with the same one share a deck plan and her pictures. */
 function formKey(d) {
   return `${d.hull}${d.extra ? (d.extra > 0 ? '+' : '') + d.extra : ''}${d.guns ? '/' + d.guns : ''}${d.bow ? '/bow' : ''}${d.mortar ? '/' + d.mortar : ''}${HULLS[d.hull].fort ? `/${d.wall}${d.furnace ? '/furnace' : ''}` : ''}`;

@@ -7,8 +7,10 @@ import { CLIMES, CORNERS_OF_MAP, MAPS, SIDES_OF_MAP } from './atlas.js';
 import { LAST, PAUSE, PLACES, ROCK, battleAt, prisonersAt, beyond, called } from './campaign.js';
 import { HEIGHT, WIDTH, drawLive, giveUp, lengthOf, paintSea, paintShips, spotOf } from './campaignArt.js';
 import { HULLS } from './config.js';
+import { CAPTAINS } from './captains.js';
 import { PlanInput } from './input.js';
 import { squadronWords } from './muster.js';
+import { goalWords } from './staged.js';
 import { ART_MAX, ART_UNIT, freshContext, isBlank, retire, settleScale } from './pixels.js';
 
 /** Pictures a second: the water and flags, and while his fleet's under way. */
@@ -57,9 +59,12 @@ const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 export function voyageWords(campaign) {
   if (!campaign) return 'Beaten at the Nile, race the Armament to Gibraltar.';
   if (campaign.over) return 'Won: Nelson is free.';
-  if (campaign.lost) return 'Lost: the Armament has Gibraltar.';
+  if (campaign.lost) return campaign.fleet.length ? 'Lost: the Armament has Gibraltar.' : 'Lost: you have no ships left.';
   return `At ${called(campaign.at)}: ${plural(campaign.fleet.length, 'ship')}, ${plural(campaign.men.length, 'sailor')}.`;
 }
+
+/** What a battle's about, in a line, and what wins it, if it isn't beating them all (but where that would give away what's to come). */
+export const pageWords = ({ word, goal }) => [word, goal && !goal.away ? `To win: ${goalWords(goal).replace(/^./, (c) => c.toLowerCase())}.` : ''].filter(Boolean).join(' ');
 
 /** What's to be replaced in the fleet, in words: "3 guns, 1 mast", or nothing. */
 const hurtWords = ({ guns, masts }) => [guns ? plural(guns, 'gun') : '', masts ? plural(masts, 'mast') : ''].filter(Boolean).join(', ');
@@ -68,18 +73,19 @@ const hurtWords = ({ guns, masts }) => [guns ? plural(guns, 'gun') : '', masts ?
 const ON = 'Now for Toulon, and Nelson.';
 
 /** What came of the last turn, in a line or two; before the first, how the story stands. */
-function newsOf({ news, beaten, left }) {
-  if (!news) return `The Armament is repairing at the Nile. In ${PAUSE} turns it sails for Gibraltar, nobody knows by what road. Be there first.`;
-  const { outcome, met, lost, taken = [], freed } = news;
-  if (outcome === 'again') return 'Beaten off. Your fleet is as it was: muster it, and try again.';
+function newsOf({ news, beaten, left, log }) {
+  if (!news) return 'A French sloop has followed the Kestrel to Cyprus.';
+  const { outcome, met, lost, taken = [], freed, joined = [], joins, down = [] } = news, nameOf = (key) => CAPTAINS[key].name;
+  if (outcome === 'again') return 'Beaten off. Your ship is as she was: try again.';
   if (outcome === 'off' && met) return 'You got clear of the Armament, with all your ships.';
   if (outcome === 'off') return 'You broke off the battle. The turn is lost.';
   if (outcome === 'mended') return 'Every gun and mast is replaced.';
   if (outcome === 'come') return beaten ? ON : left ? 'Wait for the Armament here, beside the batteries. Your fleet will be repaired.' : '';
   if (outcome === 'waited') return '';
-  if (outcome === 'lost') return `Beaten: every ship that sailed is lost.${met ? ' The Armament sails on.' : ''}`;
+  const mourned = down.length ? ` ${down.map(nameOf).join(' and ')} ${down.length > 1 ? 'are' : 'is'} lost.` : '';
+  if (outcome === 'lost') return `Beaten: every ship that sailed is lost.${mourned}${met ? ' The Armament sails on.' : ''}`;
   const said = [taken.length ? `${plural(taken.length, 'ship')} taken` : '', lost ? `${lost} lost` : ''].filter(Boolean).join(', ') || 'No ships taken or lost';
-  return `${met && beaten ? 'The Armament is beaten! ' : outcome === 'away' ? 'Got clear. ' : ''}${said}.${freed ? ` ${freed} of Nelson’s men freed.` : ''}${beaten && met ? ` ${ON}` : ''}`;
+  return `${met && beaten ? 'The Armament is beaten! ' : outcome === 'away' ? 'Got clear. ' : ''}${said}.${freed ? ` ${freed} of Nelson’s men freed.` : ''}${joined.map((name) => ` The ${name} joins you.`).join('')}${joins ? ` ${nameOf(joins)} joins you.` : ''}${mourned}${log.length < 2 ? ` The Armament sails from the Nile in ${PAUSE} turns, for Gibraltar. Be there first.` : ''}${beaten && met ? ` ${ON}` : ''}`;
 }
 
 /**
@@ -89,7 +95,7 @@ function newsOf({ news, beaten, left }) {
 export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepair, onWait, onAnew, onBack }) {
   root.innerHTML = `
     <div class="muster voyage">
-      <header class="muster-head"><h2>Campaign</h2><button class="key anew" type="button">Start again</button></header>
+      <header class="muster-head"><h2>Campaign</h2><button class="key anew" type="button">Restart</button></header>
       <main class="voyage-map" aria-label="The Mediterranean" tabindex="-1"><div class="voyage-sea" style="--w:${WIDTH}; --h:${HEIGHT}">
         ${Object.keys(PLACES).map((k) => `<button class="place" type="button" data-place="${k}" style="--x:${spotOf(k)[0]}; --y:${spotOf(k)[1]}"><span></span></button>`).join('')}
       </div></main>
@@ -189,6 +195,7 @@ export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepai
       lines.push(b);
     };
     if (campaign.over) lines.push('Toulon has fallen, its fleet is yours, and Nelson is free.');
+    else if (campaign.lost && !campaign.fleet.length) lines.push('Your last ship is gone, and there is nobody left to stop the Armament.');
     else if (campaign.lost) lines.push(`${campaign.fallen ? 'Gibraltar has fallen to the Armament.' : 'The Armament is at Gibraltar, and you were not there to hold it.'} Nothing now stands between it and the invasion of England.`);
     else if (!chosen) {
       const news = newsOf(campaign), hurt = hurtWords(campaign.hurt);
@@ -197,16 +204,18 @@ export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepai
       const comes = campaign.forecast(campaign.at);
       if (comes) mark('enemy', comes === 'may' ? 'The Armament may be here next turn.' : campaign.foeAt === campaign.at ? 'The Armament is here. Stay, and it will fight you again.' : 'The Armament will be here next turn.');
     } else {
-      const comes = facing ? 'sure' : campaign.forecast(chosen), met = comes === 'sure';
-      const terms = battleAt(chosen, campaign, met), { weather, wind, maps, terrain, patrol, ships: { player, enemy, neutral } } = terms, held = prisonersAt(chosen, campaign, terms);
+      const comes = campaign.opening ? null : facing ? 'sure' : campaign.forecast(chosen), met = comes === 'sure';
+      const terms = battleAt(chosen, campaign, met), { weather, maps, terrain, patrol, play, goal, ships: { player, enemy, neutral } } = terms, held = prisonersAt(chosen, campaign, terms);
       const forts = player.filter((d) => HULLS[d.hull].fort), theirs = enemy.filter((d) => HULLS[d.hull].fort).length;
       if (enemy.length) mark('enemy', `${met ? `The Armament${facing ? ' is here' : ''}` : patrol && !theirs ? 'French patrol' : 'French'}: ${[theirs ? plural(theirs, 'battery', 'batteries') : '', squadronWords(enemy.filter((d) => !HULLS[d.hull].fort)), held ? plural(held, 'prisoner') : ''].filter(Boolean).join(', ')}`);
       if (neutral.length) mark('neutral', `Neutral: ${squadronWords(neutral)}`);
+      const says = pageWords(terms);
+      if (says) mark('player', says);
       if (forts.length) mark('player', PLACES[chosen].ally ? `On your side: the Sultan’s ${plural(forts.length, 'battery', 'batteries')}` : `Yours: your fleet, and ${plural(forts.length, 'battery', 'batteries')}`);
       if (comes === 'may') mark('enemy', 'The Armament may be here before you.'); // (more to him than the land, and there isn't room for both)
-      else if (!enemy.length) lines.push(campaign.beaten ? 'Safe in your hands.' : 'Its batteries are yours to command. Be there when the Armament comes.');
+      else if (!enemy.length && !play && !goal) lines.push(campaign.beaten ? 'Safe in your hands.' : 'Its batteries are yours to command. Be there when the Armament comes.');
       else if (chosen === LAST) { if (campaign.beaten) lines.push('Nelson is held here.'); }
-      else if (chosen !== ROCK) lines.push([MAPS[terrain].port ? PLACES[chosen].lies : landWords(maps[terrain]), weather === 'night' ? 'by night' : '', wind ? 'windy' : ''].filter(Boolean).join(', '));
+      else if (chosen !== ROCK) lines.push([MAPS[terrain].port ? PLACES[chosen].lies : landWords(maps[terrain]), weather === 'night' ? 'by night' : ''].filter(Boolean).join(', '));
     }
     about.replaceChildren(...lines.flatMap((l, i) => (i ? [document.createElement('br'), l] : [l])));
     sail.textContent = done ? 'Restart' : sailing ? (sailing.way ? 'Sailing' : 'Waiting') : facing ? 'To Battle' : waiting && !chosen ? 'Wait' : 'Set Sail';
@@ -296,15 +305,14 @@ export function showCampaign(root, campaign, { onFleet, onSail, onFight, onRepai
   });
   // A campaign isn't thrown away by a stray tap: the first only asks.
   let sure = null;
-  const calm = () => { clearTimeout(sure); sure = null; anew.textContent = 'Start again'; anew.classList.remove('confirm'); };
+  const calm = () => { clearTimeout(sure); sure = null; anew.textContent = 'Restart'; anew.classList.remove('confirm'); };
   anew.addEventListener('click', () => {
     if (sailing) return;
     if (sure) { calm(); leave(onAnew); return; }
-    anew.textContent = 'Tap to confirm';
+    anew.textContent = 'Tap again';
     anew.classList.add('confirm');
     sure = setTimeout(calm, 3000);
   });
-  anew.disabled = !campaign.news;
   fleet.addEventListener('click', () => { if (!sailing) leave(onFleet); });
   $('.back').addEventListener('click', () => { if (!sailing) leave(onBack); });
 
