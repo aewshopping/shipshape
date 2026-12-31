@@ -28,7 +28,7 @@
 // Coordinates are the ship's local frame: x forward (bow +17.5, stern -16.5),
 // y to starboard (port is negative y). Pure logic: no rendering.
 
-import { GUNS, GUN_WEIGHTS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDES, BOW, BATTERIES, DUTIES, CARPENTRY, GRAPPLE, MELEE, SURGEON, HEAVE, CUT_AWAY, JURY, BAIL, HELM, FIRE, SCUTTLE, MORTAR, FURNACE, FORT, SKILLS, isRound, servesFor } from './config.js';
+import { GUNS, GUN_WEIGHTS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDES, BOW, BATTERIES, DUTIES, CARPENTRY, GRAPPLE, MELEE, SURGEON, HEAVE, CUT_AWAY, JURY, BAIL, HELM, FIRE, SCUTTLE, MORTAR, FURNACE, FORT, SKILLS, SKILL_LEVELS, isRound, servesFor } from './config.js';
 import { FRIGATE_PLAN } from './deckPlan.js';
 import { behind } from './fortPlan.js';
 import { Blaze, STUCK, damped, kindled } from './fire.js';
@@ -56,7 +56,7 @@ const CROSS_DECK = 5;
 /** The post of the hand told off to throw a tow line, at the same work as the grapplers but none of them (`Combat.#heaveLine`). */
 export const TOW_HAND = 'tow';
 /** What a captain with nothing to be known for is good at. */
-export const NO_SKILLS = Object.freeze([]);
+export const NO_SKILLS = Object.freeze({});
 const FIXED = new Set(['gun', 'standby', 'pump', 'carpenter', 'rigger', 'rower', 'helm', 'grapple', 'surgeon', 'swabber', 'bailer', 'firefighter', 'stoker']);
 
 let holeId = 1;
@@ -295,16 +295,16 @@ export class Shipboard {
     return this.captain?.team ?? this.team;
   }
 
-  /** What her captain's good at (`SKILLS`): nothing, with none in command of her, or him down. */
+  /** What her captain's good at (`SKILLS`), each by its key with its level: nothing, with none in command of her, or him down. */
   get skills() {
     const c = this.captain;
-    return c?.skills?.length && c.alive && !c.prisoner && !c.raft ? c.skills : NO_SKILLS;
+    return c?.skills && c.alive && !c.prisoner && !c.raft ? c.skills : NO_SKILLS;
   }
 
   /** How many times over a thing's done aboard her for having the captain she has: 1, but for what he's good at. */
   boon(what) {
     let k = 1;
-    for (const id of this.skills) k *= SKILLS[id]?.boon[what] ?? 1;
+    for (const id in this.skills) k *= SKILLS[id].boon[what]?.(SKILL_LEVELS[this.skills[id] - 1]) ?? 1;
     return k;
   }
 
@@ -1311,7 +1311,7 @@ export class Shipboard {
       case 'musket':
       case 'repel':
         // Standing still at his post with nothing else to do, he reloads his musket.
-        c.musket = Math.max(0, c.musket - dt * pace);
+        c.musket = Math.max(0, c.musket - (dt * pace) / this.boon('musket'));
         break;
       case 'surgeon':
         this.#tend(c, t.target, dt * pace);

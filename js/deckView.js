@@ -22,7 +22,7 @@
 // handed to the game (`orders.set`) to give, and so are her own captain and
 // the fleets (`command`).
 
-import { DUTIES, FIRE, FURNACE, HOLD, SURGEON, SKILLS, servesFor, TURN_TIME, knotsOf } from './config.js';
+import { DUTIES, FIRE, FURNACE, HOLD, SURGEON, SKILLS, skillDoes, servesFor, TURN_TIME, knotsOf } from './config.js';
 import { fitness, legsOf, workLeft, driveOf } from './shipboard.js';
 import { fightStrength, handsAtHome, crewByDuty, muster, outnumbered } from './boarding.js';
 import { portrait } from './crewArt.js';
@@ -229,12 +229,6 @@ export class DeckView {
     const kind = this.kinds?.[this.team] ?? '';
     if (this.titleName.textContent !== name) this.titleName.textContent = name;
     if (this.titleKind.textContent !== kind) this.titleKind.textContent = kind;
-    // What her captain's good at, in the campaign, a picture each.
-    const skills = this.skills?.[this.team] ?? [];
-    if (this.titleSkills.dataset.of !== skills.join()) {
-      this.titleSkills.dataset.of = skills.join();
-      this.titleSkills.innerHTML = skills.map((k) => `<i title="${SKILLS[k].name}: ${SKILLS[k].does}">${SKILL_ICONS[k]}</i>`).join('');
-    }
     if (this.title.dataset.team !== this.team) this.title.dataset.team = this.team;
   }
 
@@ -254,9 +248,16 @@ export class DeckView {
     else this.show(team);
   }
 
+  /** What her captain's good at, in the campaign, a picture each after her name: gone the moment he falls. */
+  #handAt(skills) {
+    const of = Object.entries(skills).join();
+    if (this.titleSkills.dataset.of === of) return;
+    this.titleSkills.dataset.of = of;
+    this.titleSkills.innerHTML = Object.entries(skills).map(([k, level]) => `<i title="${SKILLS[k].name}: ${skillDoes(k, level)}">${SKILL_ICONS[k]}</i>`).join('');
+  }
+
   /** The names of the ships on show on each side's card ({ player, enemy }), and their kinds of ship. */
-  setNames(names, kinds = {}, skills = {}) {
-    this.skills = { ...skills };
+  setNames(names, kinds = {}) {
     this.names = { ...names };
     this.kinds = { ...kinds };
     this.#title();
@@ -267,6 +268,7 @@ export class DeckView {
    * ({ player, enemy }); `marks` the water in each ship's hold when she last set sail.
    */
   update(shown, marks = new Map()) {
+    this.#handAt(shown[this.team]?.board.skills ?? {});
     if (!this.isOpen) return;
     const ship = shown[this.team];
     if (!ship) return;

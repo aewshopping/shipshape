@@ -4,6 +4,7 @@
 
 import { ERRAND, MAP, edgeGap } from './config.js';
 import { afloat, clearOf } from './fleet.js';
+import { berth } from './staged.js';
 import { commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { rand } from './util.js';
 
@@ -40,10 +41,13 @@ const lies = (s, others, land) => edgeGap(s.x, s.y) > ERRAND.offshore && clearOf
 
 /**
  * Send `ships`, the French of a battle whose half of the map is `zone`, about the `errand` they were on, and give the `Watch` they keep, or null if there's no water for it (then they're to be placed as for any battle). `others` are the
- * ships laid already. The errand is `'cruise'`, `'anchor'`, `{ beside }` (hove to about the neutral of that name) or `{ passage }`, the name of the one among them that the rest see across the map.
+ * ships laid already. The errand is `'cruise'`, `'anchor'`, `{ beside }` (hove to about the neutral of that name), `{ passage }`, the name of the one among them that the rest see across the map,
+ * or `{ stations }`, where each of them lies by her name and what she does there (`post`).
  */
 export function sendOut(ships, errand, zone, others = [], land = null, night = false) {
-  const watch = new Watch(night ? ERRAND.night : ERRAND.day), [near, far] = ERRAND.off, out = () => zone.depth / 2 - rand(near, far) + ERRAND.front;
+  const watch = new Watch(night ? ERRAND.night : ERRAND.day);
+  if (errand.stations) return post(ships, errand.stations, watch, others, land);
+  const [near, far] = ERRAND.off, out = () => zone.depth / 2 - rand(near, far) + ERRAND.front;
   const charge = ships.find((s) => s.name === errand.passage), side = Math.random() < 0.5 ? 1 : -1, along = zone.facing + (side * Math.PI) / 2;
   const held = errand.beside && others.find((s) => s.name === errand.beside), order = charge ? [charge, ...ships.filter((s) => s !== charge)] : ships, laid = [...others];
   const lead = order[0], ground = {};
@@ -90,6 +94,32 @@ export function sendOut(ships, errand, zone, others = [], land = null, night = f
   return watch;
 }
 
+/**
+ * Lay each of `ships` at her own of the `stations`: `{ at: [x, y, degrees], route, out }`, in the map's own units and degrees clockwise from east, or as near there as she'll float. She rounds the points of her `route`, `[x, y]` each, over and over, or
+ * if it leads `out`, once, and off the map from the last; with none she lies at anchor. One who's told of no station keeps company with the first of them. It wants the land always the same (`seed`, `comes`).
+ */
+function post(ships, stations, watch, others, land) {
+  const laid = [...others], lead = ships.find((s) => stations[s.name]) ?? ships[0];
+  for (const [k, s] of ships.entries()) {
+    const { at = [lead.x + ERRAND.apart, lead.y, 0], route = null, out = false } = stations[s.name] ?? {};
+    berth(s, at, (at[2] * Math.PI) / 180, laid, land);
+    laid.push(s);
+    s.watch = watch;
+    s.errand = { kind: s.moored || (stations[s.name] && !route) ? 'anchor' : route ? 'route' : 'escort', lead, station: stationOf(k), route, out, leg: 0, mark: null };
+    s.inLine = false;
+    s.speed = s.ownSpeed = s.errand.kind === 'anchor' ? 0 : ERRAND.pace * s.topSpeedAt(s.heading);
+    s.command = commandFromUV(holdSpeedU(s), 0, s);
+  }
+  return watch;
+}
+
+/** Everybody at a port asleep, but for whoever's on watch and sees no further than `sees`: give the `Watch` they keep. */
+export function lullAll(ships, sees) {
+  const watch = new Watch(sees);
+  for (const s of ships) Object.assign(s, { watch, errand: { kind: 'anchor', lead: s } });
+  return watch;
+}
+
 /** Where the `k`th of them keeps about their leader: how far round from right ahead of her, radians, and how far off. */
 const stationOf = (k) => [[0, 0], [0.9, ERRAND.apart], [-0.9, ERRAND.apart], [2.5, ERRAND.apart], [-2.5, ERRAND.apart]][Math.min(k, 4)];
 
@@ -102,6 +132,13 @@ export function boundFor(me, planned) {
     // Her station, where it will be once they've both sailed this turn.
     const { x, y, heading } = planned.has(lead) ? poseAt(lead.pose, lead.command) : { x: lead.x + Math.cos(lead.heading) * lead.speed * 3, y: lead.y + Math.sin(lead.heading) * lead.speed * 3, heading: lead.heading };
     return { x: x + Math.cos(heading + e.station[0]) * e.station[1], y: y + Math.sin(heading + e.station[0]) * e.station[1], v: null };
+  }
+  if (e.route) {
+    const [x, y] = e.route[e.leg];
+    if (Math.hypot(x - me.x, y - me.y) < ERRAND.near && !(e.out && e.leg === e.route.length - 1)) e.leg = (e.leg + 1) % e.route.length;
+    const [tx, ty] = e.route[e.leg];
+    if (!e.out || e.leg < e.route.length - 1) return { x: tx, y: ty, v: pace };
+    e.mark = { x: tx, y: ty }; // (the last of it is where she leaves the map)
   }
   if (e.mark) {
     const near = Math.hypot(e.mark.x - me.x, e.mark.y - me.y) < 120; // (and so over the edge, and away)

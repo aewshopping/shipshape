@@ -2,7 +2,7 @@
 // room for at the place, with a captain's space over each. He drags a card to a space, or back to his hand, or taps it for a closer look, with everything about it and a button that does the same.
 // Which may be laid where, and who's to man them, are the campaign's rules (`Campaign`, campaign.js); this only shows them. (Cards because the owner asked for them, here and nowhere else: GUIDES/interface-design.md.)
 
-import { HULLS, SKILLS } from './config.js';
+import { HULLS, SKILLS, skillDoes } from './config.js';
 import { SPACES, called, fullHands, leastHands, mostAt, mostHands } from './campaign.js';
 import { CAPTAINS } from './captains.js';
 import { shipCard } from './cardArt.js';
@@ -26,14 +26,15 @@ const gunsOf = (ship) => { const all = (ship.guns ?? 0) + deriveStats(fit(design
 /** A captain as crewArt.js would have him, for his picture. */
 const sitter = (m) => ({ team: 'player', captain: true, admiral: !!m.admiral, key: m.key, id: 0, wounds: m.wounds ?? 0 });
 
+/** How good he is at something, as so many of three marks filled, `next` of them outlined if that's what he'd be. */
+export const pips = (level, next = 0) => `<span class="pips" role="img" aria-label="level ${level}">${[1, 2, 3].map((k) => `<u${k <= level ? ' class="full"' : k <= next ? ' class="next"' : ''}></u>`).join('')}</span>`;
+
 /** A card's front: a captain's or a ship's, `name` being what the player calls himself. */
-function faceOf(card, item, name) {
+export function faceOf(card, item, name) {
   if (item.key) {
-    card.innerHTML = `<span class="art"><img alt="" src="${portrait(sitter(item))}"></span><b></b><span class="skills" aria-hidden="true">${item.skills.map((k) => `<i>${SKILL_ICONS[k]}</i>`).join('')}</span><em></em>`;
+    card.innerHTML = `<span class="art"><img alt="" src="${portrait(sitter(item))}"></span><b></b><span class="skills" aria-hidden="true">${Object.entries(item.skills).map(([k, level]) => `<i>${SKILL_ICONS[k]}</i>${pips(level)}`).join('')}</span>`;
     card.querySelector('b').textContent = item.admiral ? name : CAPTAINS[item.key].short ?? item.name;
-    card.querySelector('em').textContent = item.laid ? 'Laid up' : item.skills.length > 1 ? plural(item.skills.length, 'skill') : SKILLS[item.skills[0]].name;
-    card.classList.toggle('laid', !!item.laid);
-    card.setAttribute('aria-label', `Captain ${item.admiral ? name : item.name}: ${item.skills.map((k) => SKILLS[k].name).join(', ')}${item.laid ? '. Laid up' : ''}`);
+    card.setAttribute('aria-label', `Captain ${item.admiral ? name : item.name}: ${Object.entries(item.skills).map(([k, level]) => `${SKILLS[k].name}, level ${level}`).join('; ')}`);
     return;
   }
   const [guns] = gunsOf(item), hands = item.hands || fullHands(item);
@@ -133,7 +134,7 @@ export function showDeck(root, campaign, place, { word = '', onChange, onFight, 
     say = '';
     let done = true;
     if (space === null) campaign.lift(item);
-    else if (item.key) { done = campaign.post(item, space); if (!done) say = `${item.name} is laid up till after this battle.`; }
+    else if (item.key) campaign.post(item, space);
     else {
       const out = campaign.fleet.find((s) => s.name === campaign.deck[space].ship);
       done = campaign.lay(item, space);
@@ -213,8 +214,8 @@ export function showDeck(root, campaign, place, { word = '', onChange, onFight, 
   const holdUp = (item) => {
     const kind = kindOf(item), at = spaceOf(item), free = campaign.deck.findIndex((d, k) => k < most && !d[kind]);
     const lacks = kind === 'ship' && at < 0 ? campaign.short(item) : 0;
-    const act = at >= 0 ? 'Take back' : item.laid ? 'Laid up' : lacks ? `${plural(lacks, 'sailor')} short` : free < 0 ? 'No space free' : kind === 'ship' ? 'Sail' : 'Take command';
-    look.innerHTML = `<div class="look-card" role="dialog" aria-modal="true"><div class="look-face"></div><div class="look-words"></div><div class="look-foot"><button class="key shut" type="button">Close</button><button class="key main act" type="button"${at < 0 && (free < 0 || lacks || item.laid) ? ' disabled' : ''}>${act}</button></div></div>`;
+    const act = at >= 0 ? 'Take back' : lacks ? `${plural(lacks, 'sailor')} short` : free < 0 ? 'No space free' : kind === 'ship' ? 'Sail' : 'Take command';
+    look.innerHTML = `<div class="look-card" role="dialog" aria-modal="true"><div class="look-face"></div><div class="look-words"></div><div class="look-foot"><button class="key shut" type="button">Close</button><button class="key main act" type="button"${at < 0 && (free < 0 || lacks) ? ' disabled' : ''}>${act}</button></div></div>`;
     const face = cardFor(item).cloneNode(true), words = look.querySelector('.look-words');
     face.classList.remove('out');
     face.tabIndex = -1;
@@ -222,8 +223,8 @@ export function showDeck(root, campaign, place, { word = '', onChange, onFight, 
     look.querySelector('.look-face').append(face);
     look.querySelector('.look-card').setAttribute('aria-label', item.admiral ? name : item.name);
     if (kind === 'captain') {
-      words.innerHTML = `${item.skills.map((k) => `<p class="skill"><i>${SKILL_ICONS[k]}</i><span><b>${SKILLS[k].name}</b>${SKILLS[k].does}</span></p>`).join('')}<p class="tale"></p>`;
-      words.querySelector('.tale').textContent = item.laid ? 'Knocked about in the last battle, and laid up for the next.' : item.admiral ? 'A battle won in command teaches a captain something new.' : CAPTAINS[item.key].tale;
+      words.innerHTML = `${Object.entries(item.skills).map(([k, level]) => `<p class="skill"><i>${SKILL_ICONS[k]}</i><span><b>${SKILLS[k].name}</b>${pips(level)}<br>${skillDoes(k, level)}</span></p>`).join('')}<p class="tale"></p>`;
+      words.querySelector('.tale').textContent = item.admiral ? 'Win a battle in command of a ship, and you get better at one of these.' : CAPTAINS[item.key].tale;
     } else {
       const [guns, all] = gunsOf(item), masts = item.hurt?.masts.length ?? 0;
       words.innerHTML = `<p>${guns === all ? (all ? plural(all, 'gun') : 'No guns') : `${guns} of ${plural(all, 'gun')} left`}${masts ? `, ${plural(masts, 'mast')} lost` : ''}</p>

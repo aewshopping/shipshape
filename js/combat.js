@@ -339,6 +339,7 @@ export class Combat {
       const fuse = s.board.blaze?.fuse ?? null;
       if (fuse !== null && !s.sinking && (fuse <= 0 || s.turnTime >= TURN_TIME - SIM_STEP / 2)) this.explode(s, ships);
     }
+    for (const s of ships) s.underCaptain(); // (whoever fell in it)
   }
 
   /** Each ship's enemies still fighting, nearest first (`ship.foes`, and the nearest, `ship.foe`), once any lookout of theirs has seen what there is to see. */
@@ -737,7 +738,7 @@ export class Combat {
         const t = inRange[Math.floor(Math.random() * inRange.length)];
         const dist = Math.hypot(t.x - from.x, t.y - from.y);
         const ang = Math.atan2(t.y - from.y, t.x - from.x) + gauss() * sway;
-        m.musket = MUSKET.reload * rand(0.8, 1.2) * ship.board.boon('musket');
+        m.musket = MUSKET.reload * rand(0.8, 1.2);
         m.firedAge = 0;
         // Into the frame of the deck he's firing across.
         const deck = t.deck;
@@ -816,7 +817,7 @@ export class Combat {
       for (const c of o.board.deckSquares()) {
         const w = toWorld(o, c.x, c.y);
         const near = 1 - Math.hypot(w.x - s.x, w.y - s.y) / reach;
-        if (near > 0 && Math.random() < BLAST.light * near ** BLAST.fade && o.board.ignite(c.x, c.y)) fires++;
+        if (near > 0 && Math.random() < s.packed * BLAST.light * near ** BLAST.fade && o.board.ignite(c.x, c.y)) fires++;
       }
       if (fires) this.events.push({ type: 'debris', ship: o, by: s, fires, x: o.x, y: o.y });
     }
@@ -876,7 +877,7 @@ export class Combat {
     const dx = gap.pb.x - gap.pa.x || o.x - by.x;
     const dy = gap.pb.y - gap.pa.y || o.y - by.y;
     const d = Math.hypot(dx, dy) || 1;
-    const severity = BLAST.blow * force * o.giveTo(by);
+    const severity = by.packed * BLAST.blow * force * o.giveTo(by);
     const shove = BLAST.shove * force * (o.ground ? 1 / GROUND.hold : 1) * o.giveTo(by);
     if (!o.settled) {
       o.push.x += (dx / d) * shove;

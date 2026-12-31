@@ -11,7 +11,7 @@ const ABREAST = 50;
 const ALONG = 600;
 
 /** Lay `ship` at `[x, y]` with her head to `heading`, or as near it as she'll float clear of all the `others`, looking `along` a line of that bearing first, then all about. */
-function berth(ship, [x, y], heading, others, land, along = heading + Math.PI / 2) {
+export function berth(ship, [x, y], heading, others, land, along = heading + Math.PI / 2) {
   for (let r = 0; r <= ALONG; r += ABREAST / 2) for (const turn of r ? [0, Math.PI, Math.PI / 2, -Math.PI / 2] : [0]) {
     Object.assign(ship, { x: x + r * Math.cos(along + turn), y: y + r * Math.sin(along + turn), heading });
     if (edgeGap(ship.x, ship.y) > 1 && clearOf(ship, others) && afloat(ship, land)) return;
@@ -26,6 +26,31 @@ export function layAt(ships, at, land) {
     berth(s, [x, y], (degrees * Math.PI) / 180, laid, land);
     laid.push(s);
   });
+}
+
+/** The ships a goal's about, by what's to be done with them: `[what, ...names]`. */
+const wanted = (goal) => { const what = ['beat', 'take', 'away', 'safe'].find((k) => goal[k]); return [what, ...[goal[what]].flat()]; };
+
+/**
+ * Whether a battle's won by its `goal` (`PLACES`, campaign.js), whatever else of the enemy's is still afloat: `beat`, a French ship, or all of several, taken, struck or sunk; `take`, one his, or struck and there for the
+ * taking; `away`, one of his own got clear off the map; `safe`, his convoy, every one that isn't lost got clear, and one at least. A ship of the enemy's who gets away can't be had any more, and then only beating the rest will do.
+ */
+export function goalMet(goal, ships) {
+  if (!goal) return false;
+  const [what, ...names] = wanted(goal), her = ships.filter((s) => names.includes(s.name) && !s.awaited), down = (s) => s.sinking || s.exploded;
+  if (!her.length) return false;
+  if (what === 'beat') return her.every((s) => !s.escaped && (down(s) || s.struck || s.side !== s.origin));
+  if (what === 'take') return her.every((s) => !s.escaped && !down(s) && (s.struck || s.side === 'player'));
+  const clear = (s) => s.escaped && s.team === 'player';
+  return what === 'away' ? her.every(clear) : her.some(clear) && her.every((s) => clear(s) || down(s) || s.side !== 'player');
+}
+
+/** ...and what it is in words, for the page and the battle. */
+export function goalWords(goal) {
+  if (!goal) return '';
+  if (goal.say) return goal.say;
+  const [what, ...names] = wanted(goal), all = names.map((n) => `the ${n}`).join(' and ');
+  return { beat: `Take or sink ${all}`, take: `Take ${all}`, away: `Get ${all} clear off the map`, safe: 'See the convoy clear off the map' }[what];
 }
 
 /** What's still to happen in a battle, and what brings it about. */

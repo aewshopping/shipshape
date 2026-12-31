@@ -679,26 +679,32 @@ export const SURGEON = Object.freeze({
   dragSpeed: 0.5,       // a surgeon shoving a body to the rail goes at this fraction of his own pace
 });
 
+/** What a captain's skill is worth at each of its three levels (the owner's): the share by which it betters the thing it's of. */
+export const SKILL_LEVELS = Object.freeze([0.2, 0.35, 0.5]);
+/** A thing done so much more, faster or harder; one done so much the quicker, reckoned as time; and one there's so much less of. */
+const more = (by) => 1 + by, quicker = (by) => 1 / (1 + by), less = (by) => 1 - by;
 /**
- * What a captain may be good at (`captain.skills`, a list of these by key): a thing the ship he commands does better for as long as he's in command of her and on his feet (`Shipboard.boon`).
- * `name` is what he's called for it and `does` what it comes to, in the cards' words, which must say what `boon` does: how many times over each thing is done, by the rule that reads it. Every key is kept in
- * the campaigns saved, so add to them and never change one.
+ * What a captain may be good at (`captain.skills`, each with its level, from 1 to 3): a thing the ship he commands does better for as long as he's in command of her and on his feet (`Shipboard.boon`).
+ * `name` is what he's called for it and `does` what it comes to in the cards' words, with the level's percentage for its `#`, which must say what `boon` does: how many times over each thing is done, by the rule that reads it, for what the
+ * level's worth. Every key is kept in the campaigns saved, so add to them and never change one.
  */
 export const SKILLS = Object.freeze({
-  wind: { name: 'Wind Master', does: '20% faster under sail', boon: { sail: 1.2 } },
-  irons: { name: 'The Grappler', does: 'Grapples reach twice as far', boon: { irons: 2 } },
-  guns: { name: 'Gunnery Great', does: 'Guns reload 30% faster', boon: { reload: 0.7 } },
-  cutlass: { name: 'Crazy Cutlass', does: 'Crew fight 30% harder hand to hand', boon: { melee: 1.3 } },
-  muskets: { name: 'Sharp Shooter', does: 'Muskets reload 30% faster', boon: { musket: 0.7 } },
-  holy: { name: 'Holy Warrior', does: 'Holes are mended 50% faster', boon: { plug: 1.5 } },
-  helm: { name: 'Sea Fox', does: 'Turns 25% tighter', boon: { turn: 1.25 } },
-  aim: { name: 'Dead Eye', does: 'Guns fire 30% straighter', boon: { spread: 0.7 } },
-  bones: { name: 'Sawbones', does: 'Surgeons save 3 in 4, not 2 in 4', boon: { revive: 1.5 } },
-  pumps: { name: 'Bilge Rat', does: 'Pumps throw out 50% more', boon: { pump: 1.5 } },
-  oars: { name: 'Stroke Master', does: '25% faster under oars', boon: { oar: 1.25 } },
-  ram: { name: 'Battering Ram', does: 'Rams hit 50% harder and hurt her half as much', boon: { ram: 1.5, stem: 0.5 } },
-  canvas: { name: 'Sail Wizard', does: 'Sails and masts are mended twice as fast', boon: { rig: 2 } },
+  wind: { name: 'Wind Master', does: '# faster under sail', boon: { sail: more } },
+  irons: { name: 'The Grappler', does: 'Grapples reach # further', boon: { irons: more } },
+  guns: { name: 'Gunnery Great', does: 'Guns reload # faster', boon: { reload: quicker } },
+  cutlass: { name: 'Crazy Cutlass', does: 'Crew fight # harder hand to hand', boon: { melee: more } },
+  muskets: { name: 'Sharp Shooter', does: 'Muskets reload # faster', boon: { musket: quicker } },
+  holy: { name: 'Holy Warrior', does: 'Holes are mended # faster', boon: { plug: more } },
+  helm: { name: 'Sea Fox', does: 'Turns # tighter', boon: { turn: more } },
+  aim: { name: 'Dead Eye', does: 'Guns fire # straighter', boon: { spread: less } },
+  bones: { name: 'Sawbones', does: 'Surgeons save # more of the fallen', boon: { revive: more } },
+  pumps: { name: 'Bilge Rat', does: 'Pumps throw out # more', boon: { pump: more } },
+  oars: { name: 'Stroke Master', does: '# faster under oars', boon: { oar: more } },
+  ram: { name: 'Battering Ram', does: 'Rams hit # harder, and hurt # less', boon: { ram: more, stem: less } },
+  canvas: { name: 'Sail Wizard', does: 'Sails and masts are mended # faster', boon: { rig: more } },
 });
+/** What a skill comes to at a level, in words. */
+export const skillDoes = (key, level) => SKILLS[key].does.replaceAll('#', `${Math.round(SKILL_LEVELS[level - 1] * 100)}%`);
 
 /**
  * The helm. She answers her helm only while a man stands at the wheel: with

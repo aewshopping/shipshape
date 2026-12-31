@@ -44,6 +44,7 @@ export class Ship {
     this.captured = false; // taken by boarders: her people are prisoners
     this.escaped = false;  // got clear away off the edge of the map: out of the battle
     this.awaited = false;  // not come yet (`await`)
+    this.packed = 1;       // how many times as hard as her own powder would she blows up: more only in a fireship, crammed with it
     this.exploded = false; // blown up: nothing left of her
     this.scuttled = false; // going down, or put on the bottom, by her own captain's order
     this.capturedBy = null;
@@ -239,9 +240,9 @@ export class Ship {
     this.stats = handled(trim, b.boon('sail'), b.boon('oar'), b.boon('turn'));
   }
 
-  /** Her captain's known, or another has the ship: she sails as he can make her (`SKILLS`). */
+  /** She sails as whoever has her can make her (`SKILLS`): asked at the end of every step, so with her captain down what he was good at is gone from her that instant, and before her next move is planned. */
   underCaptain() {
-    this.#lighten();
+    if (this.board.skills !== this.sailedBy) this.#lighten();
   }
 
   /** Begin a battle with the last one's damage still in her (`Shipboard.comeHurt`), and trim her for the guns she hasn't got. */
@@ -693,7 +694,7 @@ export class Ship {
     else if (this.surrendered) this.board.update(dt, { struck: true });
     this.board.awash = this.settled;
     if (this.board.blaze && !this.sinking) this.board.burn(dt, this.#windAboard());
-    if (this.board.overboard !== this.lightenedBy || this.board.skills !== this.sailedBy) this.#lighten();
+    if (this.board.overboard !== this.lightenedBy) this.#lighten();
     else this.board.updateAway(dt);
   }
 
