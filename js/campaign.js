@@ -373,10 +373,6 @@ export const fullHands = ({ hull }) => HULLS[hull].start.crew;
 /** Nelson's men in the hold of a French ship, set free if she's taken (a rowing boat has no hold). */
 const heldIn = (s) => s.held ?? (s.hull === 'rowboat' ? 0 : Math.round(HELD * fullHands(s)));
 
-/** ...and all there are to be freed at a place, as `battleAt` gives the battle there, those ashore among them. */
-export function prisonersAt(place, campaign, { met, ships: { enemy } }) {
-  return enemy.reduce((n, s) => n + (HULLS[s.hull].fort ? 0 : heldIn(s)), !met && !campaign.won.includes(place) ? PLACES[place].held ?? 0 : 0);
-}
 /** What's to happen in the battle at a place, if he's not been there and it isn't the Armament he finds: null if it's a battle like any other. */
 const playAt = (place, campaign, met = campaign.meets(place)) => ((!met && (place === START ? campaign.opening : !campaign.quiet(place)) && PLACES[place].play) || null);
 /** The most of his ships that ever sail together: the spaces on the page he chooses them on. */
@@ -396,7 +392,7 @@ const worth = (d) => HULLS[d.hull].length * HULLS[d.hull].beam * (HULLS[d.hull].
 const HELD = 0.4;
 
 /** The ship he begins with: as good a sloop as is built. */
-const FIRST = ships(['sloop', 'Kestrel', { extra: 1, guns: 8, crew: 28 }])[0];
+export const FIRST = ships(['sloop', 'Kestrel', { extra: 1, guns: 8, crew: 28 }])[0];
 
 /** His first mate, who's with him from the first: he tells the story (`story.js`), and like the admiral he always lives to fight another day. */
 export const MATE = 'Thomas Softy';
@@ -673,8 +669,9 @@ export class Campaign {
   /** Share the sailors among the ships that sail, each by her size: what she can't do without, then a full crew, then as many as she'll berth. */
   #share(out) {
     for (const s of this.fleet) s.hands = out.includes(s) ? leastHands(s) : 0;
+    const most = this.trial ? (s) => s.crew : mostHands; // (with sailors past counting, a full crew's enough: challenge.js)
     for (let left = this.ashore; left > 0; left--) {
-      const want = out.filter((s) => s.hands < mostHands(s)).sort((a, b) => a.hands / fullHands(a) - b.hands / fullHands(b))[0];
+      const want = out.filter((s) => s.hands < most(s)).sort((a, b) => a.hands / fullHands(a) - b.hands / fullHands(b))[0];
       if (!want) break;
       want.hands++;
     }
@@ -725,7 +722,7 @@ export class Campaign {
       this.sunk = [...this.sunk, ...beat];
       this.beaten = outcome === 'won' || !this.armament.length;
     }
-    this.news = { place, outcome, met, lost: lost.length, taken: taken.filter((s) => !s.gift).map((s) => ({ hull: s.hull })), freed, joined: [...taken.filter((s) => s.gift), ...reward].map((s) => s.name), men: this.men.length - had, joins, down: down.map((m) => m.key) };
+    this.news = { place, outcome, met, lost: lost.length, taken: taken.filter((s) => !s.gift).map((s) => ({ hull: s.hull, name: s.name })), freed, joined: [...taken.filter((s) => s.gift), ...reward].map((s) => s.name), men: this.men.length - had, joins, down: down.map((m) => m.key) };
     this.#regroup();
   }
 

@@ -98,24 +98,35 @@ const MATE = LOOKS + 2; // and the campaign's first mate, who's to be known wher
 const ALL_LOOKS = LOOKS + 3;
 /**
  * The campaign's captains (captains.js), by key. Every one of them wears a captain's cocked hat and long coat with gold on the shoulders (the owner's), so they're all captains at a glance, but each in colours
- * nobody else wears, so they're known on their cards and on deck alike: `j` the coat and `w` the waistcoat under it, `h` the hat and `u` the cockade in it, `a` the hair, `f` the skin and `t` the breeches. They're all on the player's side, so they're painted once each, after the three sides' looks.
+ * nobody else wears, so they're known on their cards and on deck alike: `j` the coat and `w` the waistcoat under it, `h` the hat and `u` the cockade in it, `a` the hair, `f` the skin and `t` the breeches; and `back`, what's behind them on their card, in two shades of it (`backdrop`): a colour from across the wheel from the coat (the owner's),
+ * well clear of the skin, the gold on the shoulders and the breeches, so they stand out from it. They're all on the player's side, so they're painted once each, after the three sides' looks.
  */
 const COATS = {
-  griet: { j: ['fire', 1], w: ['white', 4], h: ['blue', 0], u: ['fire', 2], a: ['gold', 2], f: ['skin', 4], t: ['blue', 1] },
-  pike: { j: ['red', 1], w: ['white', 5], h: ['ink', 0], u: ['white', 5], a: ['hair', 1], f: ['skin', 3], t: ['white', 4] },
-  eleni: { j: ['green', 0], w: ['gold', 3], h: ['jungle', 0], u: ['white', 5], a: ['ink', 0], f: ['skin', 2], t: ['white', 5] },
-  kemal: { j: ['green', 1], w: ['white', 5], h: ['white', 4], u: ['red', 2], a: ['ink', 0], f: ['skin', 1], t: ['red', 2] },
-  ivan: { j: ['white', 4], w: ['blue', 1], h: ['green', 0], u: ['gold', 2], a: ['wood', 4], f: ['skin', 4], t: ['green', 0] },
-  avery: { j: ['turf', 3], w: ['wood', 4], h: ['wood', 1], u: ['turf', 5], a: ['ink', 0], f: ['skin', 0], t: ['wood', 2] },
-  flint: { j: ['ink', 0], w: ['fire', 1], h: ['fire', 0], u: ['fire', 2], a: ['white', 5], f: ['skin', 3], t: ['iron', 3] },
-  zorzi: { j: ['gold', 1], w: ['blood', 1], h: ['blood', 1], u: ['gold', 2], a: ['hair', 0], f: ['skin', 3], t: ['ink', 0] },
-  rahma: { j: ['sea', 3], w: ['gold', 2], h: ['blue', 1], u: ['gold', 2], a: ['ink', 0], f: ['skin', 1], t: ['canvas', 3] },
-  matteo: { j: ['blood', 1], w: ['white', 5], h: ['ink', 0], u: ['red', 2], a: ['white', 3], f: ['skin', 2], t: ['ink', 0] },
-  carmela: { j: ['pink', 0], w: ['white', 5], h: ['blood', 0], u: ['pink', 0], a: ['hair', 0], f: ['skin', 2], t: ['white', 4] },
-  tarrant: { j: ['blue', 3], w: ['blue', 0], h: ['gold', 2], u: ['blue', 0], a: ['ink', 0], f: ['skin', 0], t: ['blue', 0] },
-  jordi: { j: ['wood', 2], w: ['canvas', 3], h: ['red', 2], u: ['gold', 3], a: ['ink', 0], f: ['skin', 2], t: ['wood', 0] },
-  hawke: { j: ['violet', 1], w: ['white', 5], h: ['violet', 0], u: ['white', 5], a: ['fire', 1], f: ['skin', 4], t: ['white', 4] },
+  griet: { j: ['fire', 1], w: ['white', 4], h: ['blue', 0], u: ['fire', 2], a: ['gold', 2], f: ['skin', 4], t: ['blue', 1], back: '#54bcde' },
+  pike: { j: ['red', 1], w: ['white', 5], h: ['ink', 0], u: ['white', 5], a: ['hair', 1], f: ['skin', 3], t: ['white', 4], back: '#279da4' },
+  eleni: { j: ['green', 0], w: ['gold', 3], h: ['jungle', 0], u: ['white', 5], a: ['ink', 0], f: ['skin', 2], t: ['white', 5], back: '#dea2e5' },
+  kemal: { j: ['green', 1], w: ['white', 5], h: ['white', 4], u: ['red', 2], a: ['ink', 0], f: ['skin', 1], t: ['red', 2], back: '#a26cb4' },
+  ivan: { j: ['white', 4], w: ['blue', 1], h: ['green', 0], u: ['gold', 2], a: ['wood', 4], f: ['skin', 4], t: ['green', 0], back: '#8a3020' },
+  avery: { j: ['turf', 3], w: ['wood', 4], h: ['wood', 1], u: ['turf', 5], a: ['ink', 0], f: ['skin', 0], t: ['wood', 2], back: '#a090d6' },
+  flint: { j: ['ink', 0], w: ['fire', 1], h: ['fire', 0], u: ['fire', 2], a: ['white', 5], f: ['skin', 3], t: ['iron', 3], back: '#76ab4c' },
+  zorzi: { j: ['gold', 1], w: ['blood', 1], h: ['blood', 1], u: ['gold', 2], a: ['hair', 0], f: ['skin', 3], t: ['ink', 0], back: '#4777bc' },
+  rahma: { j: ['sea', 3], w: ['gold', 2], h: ['blue', 1], u: ['gold', 2], a: ['ink', 0], f: ['skin', 1], t: ['canvas', 3], back: '#e88792' },
+  matteo: { j: ['blood', 1], w: ['white', 5], h: ['ink', 0], u: ['red', 2], a: ['white', 3], f: ['skin', 2], t: ['ink', 0], back: '#2a9f8a' },
+  carmela: { j: ['pink', 0], w: ['white', 5], h: ['blood', 0], u: ['pink', 0], a: ['hair', 0], f: ['skin', 2], t: ['white', 4], back: '#2c864c' },
+  tarrant: { j: ['blue', 3], w: ['blue', 0], h: ['gold', 2], u: ['blue', 0], a: ['ink', 0], f: ['skin', 0], t: ['blue', 0], back: '#da7e67' },
+  jordi: { j: ['wood', 2], w: ['canvas', 3], h: ['red', 2], u: ['gold', 3], a: ['ink', 0], f: ['skin', 2], t: ['wood', 0], back: '#55cebb' },
+  hawke: { j: ['violet', 1], w: ['white', 5], h: ['violet', 0], u: ['white', 5], a: ['fire', 1], f: ['skin', 4], t: ['white', 4], back: '#718a29' },
 };
+/** The player's own, his coat being blue. */
+const OWN_BACK = '#b35e3b';
+/** A colour made lighter (`by` over 0) or darker, so far toward white or black. */
+const shifted = (hex, by) => `#${[1, 3, 5].map((k) => { const c = parseInt(hex.slice(k, k + 2), 16); return Math.round(by > 0 ? c + (255 - c) * by : c * (1 + by)).toString(16).padStart(2, '0'); }).join('')}`;
+/** What's behind a captain on their card, as a picture for the page's CSS: their colour in two shades, the lighter in the upper right, parted by steps from the upper left to the lower right (the ships' run the other way: the owner's). 20 cells by 10, each as big as one of theirs (the last row like the one above it, as only a sliver of it is seen). */
+export function backdrop({ key }) {
+  const back = COATS[key]?.back ?? OWN_BACK, steps = Array.from({ length: 10 }, (_, j) => `H${2 * Math.min(j, 8) + 1}V${j + 1}`).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10" shape-rendering="crispEdges"><path fill="${shifted(back, 0.12)}" d="M0 0H20V10H0Z"/><path fill="${shifted(back, -0.1)}" d="M0 0${steps}H0Z"/></svg>`;
+  return `url(data:image/svg+xml,${encodeURIComponent(svg)})`;
+}
 const CARDED = Object.keys(COATS);
 const WOUNDS = 3;      // none, a wooden leg, two
 const TEAMS = ['player', 'enemy', 'neutral'];
@@ -231,7 +242,7 @@ function pegRows(view, rows, wounds) {
 function lookColours(team, look) {
   const T = TEAM_RAMP[team], coat = COATS[CARDED[look - ALL_LOOKS]];
   const base = { w: ['white', 4], k: ['ink', 0], g: ['gold', 2], p: ['wood', 3], c: ['white', 5], i: ['iron', 2], m: ['wood', 2], r: ['wood', 4] };
-  if (coat) return { ...base, ...coat };
+  if (coat) { const { back, ...worn } = coat; return { ...base, ...worn }; }
   if (look === MATE) return { ...base, h: ['iron', 1], a: ['hair', 1], f: ['skin', 3], j: [T, 2], w: ['red', 2], t: ['blue', 0] };
   if (look >= CAPTAIN) return { ...base, h: ['ink', 0], a: ['white', 3], f: ['skin', 3], j: [T, 0], t: ['white', 4] };
   const skins = [3, 2, 1, 4];

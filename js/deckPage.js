@@ -6,7 +6,7 @@ import { HULLS, SKILLS, skillDoes } from './config.js';
 import { SPACES, called, fullHands, leastHands, mostAt, mostHands } from './campaign.js';
 import { CAPTAINS } from './captains.js';
 import { shipCard } from './cardArt.js';
-import { portrait } from './crewArt.js';
+import { backdrop, portrait } from './crewArt.js';
 import { SHOT_ICONS, SKILL_ICONS } from './icons.js';
 import { deriveStats, designOf, fit } from './shipyard.js';
 
@@ -32,7 +32,7 @@ export const pips = (level, next = 0) => `<span class="pips" role="img" aria-lab
 /** A card's front: a captain's or a ship's, `name` being what the player calls himself. */
 export function faceOf(card, item, name) {
   if (item.key) {
-    card.innerHTML = `<span class="art"><img alt="" src="${portrait(sitter(item))}"></span><b></b><span class="skills" aria-hidden="true">${Object.entries(item.skills).map(([k, level]) => `<i>${SKILL_ICONS[k]}</i>${pips(level)}`).join('')}</span>`;
+    card.innerHTML = `<span class="art" style="background-image:${backdrop(item)}"><img alt="" src="${portrait(sitter(item))}"></span><b></b><span class="skills" aria-hidden="true">${Object.entries(item.skills).map(([k, level]) => `<i>${SKILL_ICONS[k]}</i>${pips(level)}`).join('')}</span>`;
     card.querySelector('b').textContent = item.admiral ? name : CAPTAINS[item.key].short ?? item.name;
     card.setAttribute('aria-label', `Captain ${item.admiral ? name : item.name}: ${Object.entries(item.skills).map(([k, level]) => `${SKILLS[k].name}, level ${level}`).join('; ')}`);
     return;
@@ -47,10 +47,10 @@ export function faceOf(card, item, name) {
 }
 
 /**
- * Show the page in `root` (the overlay) for `campaign`, before the battle at `place` (`word`, what's said of it), or, with none, only to look over and change.
+ * Show the page in `root` (the overlay) for `campaign`, before the battle at `place` (`title`, what it's called, if it isn't by the place; `word`, what's said of it), or, with none, only to look over and change.
  * `onChange()` whenever he's changed something, `onFight()` as he goes to battle, `onBack()` for the chart (but not once he's sailed: he's seen what the Armament did meanwhile), and `sound(what)`, 'lift', 'lay' or 'no', as a card is moved.
  */
-export function showDeck(root, campaign, place, { word = '', onChange, onFight, onBack, sound = () => {} }) {
+export function showDeck(root, campaign, place, { title = '', word = '', onChange, onFight, onBack, sound = () => {} }) {
   const most = place ? mostAt(place, campaign) : SPACES, name = campaign.name ?? 'The Admiral';
   if (campaign.deck.some((d, k) => k >= most && (d.ship || d.captain))) { campaign.fitTo(most); onChange(); }
   root.innerHTML = `
@@ -62,13 +62,13 @@ export function showDeck(root, campaign, place, { word = '', onChange, onFight, 
         <div class="choice hand-tabs" role="tablist"><button type="button" role="tab" data-hand="ship"></button><button type="button" role="tab" data-hand="captain"></button></div>
         <div class="hand" data-kind="ship"><p></p></div><div class="hand" data-kind="captain"><p></p></div>
       </section>
-      <footer class="muster-foot">${place ? `${place === campaign.at ? '<button class="key back" type="button">Back</button>' : '<button class="key best" type="button">Best hand</button>'}<button class="key main go" type="button">To Battle</button>` : '<button class="key best" type="button">Best hand</button><button class="key main back" type="button">Done</button>'}</footer>
+      <footer class="muster-foot">${place ? `${campaign.trial || place === campaign.at ? '<button class="key back" type="button">Back</button>' : '<button class="key best" type="button">Best hand</button>'}<button class="key main go" type="button">To Battle</button>` : '<button class="key best" type="button">Best hand</button><button class="key main back" type="button">Done</button>'}</footer>
       <div class="deck-look" hidden></div>
     </div>`;
   root.classList.remove('hidden', 'curtain', 'start');
   root.classList.add('page');
   const $ = (sel) => root.querySelector(sel), page = $('.deck-page'), look = $('.deck-look');
-  $('h2').textContent = place ? (campaign.meets(place) ? 'The Armament is here!' : `${called(place)[0].toUpperCase()}${called(place).slice(1)}`) : 'Your cards';
+  $('h2').textContent = title || (place ? (campaign.meets(place) ? 'The Armament is here!' : `${called(place)[0].toUpperCase()}${called(place).slice(1)}`) : 'Your cards');
 
   /** The cards by what they're of, and what each is of. */
   const cards = new Map(), idOf = (item) => (item.key ? `c:${item.key}` : `s:${item.name}`);
