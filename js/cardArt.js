@@ -84,15 +84,14 @@ const pennant = (g, x, y, col = ['red', 2], long = 3) => g.box(x + 1, y, x + lon
 /** One of her people, seen over her rail. */
 const hand = (g, x, y, skin, hat = ['blue', 1], shirt = ['white', 5]) => { g.dot(x, y, hat); g.dot(x, y + 1, ['skin', skin]); g.dot(x, y + 2, shirt); };
 
-/** A gunboat's one great gun from the side, her muzzle to the left with a heavy ring about it, lit along the top, on its carriage. */
+/** A gunboat's one gun from the side (no bigger: the owner found a great one comical), her muzzle to the left with a heavy ring about it, lit along the top, on its carriage. */
 const CANNON = [
-  'lL........',
-  'lLllllllL.',
-  'LmLLLLLLmL',
-  'mdmmmmmmdm',
-  'mdddddddd.',
-  'dd.WWWWWW.',
-  '..wwwwwwww',
+  'l......',
+  'Llllll.',
+  'mmmmmmm',
+  'dddddd.',
+  'd.WWWW.',
+  '.wwwwww',
 ];
 
 /**
@@ -121,11 +120,11 @@ const SHIPS = {
     hull(g, { x: 4, x2: 19, y: 14, foot: 17, side: ['wood', 3], dark: ['wood', 1], rail: ['wood', 5], bands: [[16, ['wood', 2]]] });
     for (const [x, y] of [[4, 15], [3, 16], [2, 17], [1, 18], [12, 15], [11, 16], [10, 17], [9, 18], [20, 15], [21, 16], [22, 17]]) g.dot(x, y, ['wood', 0]);
   },
-  /** All gun: one great piece over the bow, and oars. */
+  /** One gun over the bow, and oars. */
   gunboat(g) {
     hand(g, 14, 10, 2, ['red', 1]); hand(g, 17, 9, 0, ['red', 1]); hand(g, 20, 9, 3, ['red', 1]);
     hull(g, { x: 4, x2: 22, y: 13, foot: 16, side: ['turf', 3], dark: ['turf', 0], rail: ['turf', 5] });
-    g.draw(1, 6, CANNON, METAL);
+    g.draw(2, 7, CANNON, METAL);
     oars(g, [10, 13, 16, 19], 16);
   },
   /** One tall mast, and every sail on it a triangle. */

@@ -98,7 +98,7 @@ const MATE = LOOKS + 2; // and the campaign's first mate, who's to be known wher
 const ALL_LOOKS = LOOKS + 3;
 /**
  * The campaign's captains (captains.js), by key. Every one of them wears a captain's cocked hat and long coat with gold on the shoulders (the owner's), so they're all captains at a glance, but each in colours
- * nobody else wears, so they're known on their cards and on deck alike: `j` the coat and `w` the waistcoat under it, `h` the hat and `u` the cockade in it, `a` the hair, `f` the skin and `t` the breeches; and `back`, what's behind them on their card: one flat colour from across the wheel from the coat (the owner's),
+ * nobody else wears, so they're known on their cards and on deck alike: `j` the coat and `w` the waistcoat under it, `h` the hat and `u` the cockade in it, `a` the hair, `f` the skin and `t` the breeches; and `back`, what's behind them on their card, in two shades of it (`backdrop`): a colour from across the wheel from the coat (the owner's),
  * well clear of the skin, the gold on the shoulders and the breeches, so they stand out from it. They're all on the player's side, so they're painted once each, after the three sides' looks.
  */
 const COATS = {
@@ -119,8 +119,14 @@ const COATS = {
 };
 /** The player's own, his coat being blue. */
 const OWN_BACK = '#b35e3b';
-/** The colour behind a captain on their card. */
-export const backdrop = ({ key }) => COATS[key]?.back ?? OWN_BACK;
+/** A colour made lighter (`by` over 0) or darker, so far toward white or black. */
+const shifted = (hex, by) => `#${[1, 3, 5].map((k) => { const c = parseInt(hex.slice(k, k + 2), 16); return Math.round(by > 0 ? c + (255 - c) * by : c * (1 + by)).toString(16).padStart(2, '0'); }).join('')}`;
+/** What's behind a captain on their card, as a picture for the page's CSS: their colour in two shades, the lighter in the upper right, parted by steps from the upper left to the lower right (the ships' run the other way: the owner's). 20 cells by 10, each as big as one of theirs (the last row like the one above it, as only a sliver of it is seen). */
+export function backdrop({ key }) {
+  const back = COATS[key]?.back ?? OWN_BACK, steps = Array.from({ length: 10 }, (_, j) => `H${2 * Math.min(j, 8) + 1}V${j + 1}`).join('');
+  const svg = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 20 10" shape-rendering="crispEdges"><path fill="${shifted(back, 0.12)}" d="M0 0H20V10H0Z"/><path fill="${shifted(back, -0.1)}" d="M0 0${steps}H0Z"/></svg>`;
+  return `url(data:image/svg+xml,${encodeURIComponent(svg)})`;
+}
 const CARDED = Object.keys(COATS);
 const WOUNDS = 3;      // none, a wooden leg, two
 const TEAMS = ['player', 'enemy', 'neutral'];

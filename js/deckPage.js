@@ -32,7 +32,7 @@ export const pips = (level, next = 0) => `<span class="pips" role="img" aria-lab
 /** A card's front: a captain's or a ship's, `name` being what the player calls himself. */
 export function faceOf(card, item, name) {
   if (item.key) {
-    card.innerHTML = `<span class="art" style="background:${backdrop(item)}"><img alt="" src="${portrait(sitter(item))}"></span><b></b><span class="skills" aria-hidden="true">${Object.entries(item.skills).map(([k, level]) => `<i>${SKILL_ICONS[k]}</i>${pips(level)}`).join('')}</span>`;
+    card.innerHTML = `<span class="art" style="background-image:${backdrop(item)}"><img alt="" src="${portrait(sitter(item))}"></span><b></b><span class="skills" aria-hidden="true">${Object.entries(item.skills).map(([k, level]) => `<i>${SKILL_ICONS[k]}</i>${pips(level)}`).join('')}</span>`;
     card.querySelector('b').textContent = item.admiral ? name : CAPTAINS[item.key].short ?? item.name;
     card.setAttribute('aria-label', `Captain ${item.admiral ? name : item.name}: ${Object.entries(item.skills).map(([k, level]) => `${SKILLS[k].name}, level ${level}`).join('; ')}`);
     return;
