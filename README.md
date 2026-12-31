@@ -117,28 +117,27 @@ Every ship has exactly the same speed, turning, guns, crew and range.
 
 ### The campaign
 
-**Start** offers a **Campaign**, a **Custom battle** and a **Challenge battle** (still to be built).
+**Start** offers a **Campaign**, a **Custom battle** and a **Challenge battle**.
 
 First make your own card: what you're to be called, and the two things you're good at (see **Captains**). The Armament has beaten Nelson at the Nile, taken him prisoner, and is to sail for Gibraltar. You get the news on a beach in
 Cyprus from Thomas Softy, your old first mate, who has a good sloop waiting, the Kestrel, and a French one close behind her: that's your first battle, to be fought till you win it. He tells you how things stand all through the campaign. Tap what's being said to have it
 all at once, and again to go on. The Armament isn't hunting you, but if it's at Gibraltar before you the war is lost: build a fleet
 on the way, be there first and hold it, and then sail for Toulon to free Nelson.
 
-Drag the map to look about, and pinch or turn the wheel to zoom; tap one of the gold places you can sail to, and what waits there is told under the map: the French and
-any prisoners they hold, the neutrals, the land about, and whether it's by night. There's always a wind, as an arrow under the enemy's card shows. **Set Sail** takes you there to fight.
+Drag the map to look about, and pinch or turn the wheel to zoom; tap a place, and Softy tells you what he's heard of it. He never quite says what's there: sail in and see. There's always a wind, as an arrow under the enemy's card shows. **Set Sail** takes you there to fight.
 
-* **What wins a battle** is told with it, and under the dial as you give your orders: often one ship to be taken or sunk, or friends to be seen clear, and not every Frenchman there. It's won at the end of the turn it's done. Beating them all wins it too.
+* **What wins a battle** is told as you lay your cards for it, and under the dial as you give your orders: often one ship to be taken or sunk, or friends to be seen clear, and not every Frenchman there. It's won at the end of the turn it's done. Beating them all wins it too.
 * **Turns.** To sail to the next place and fight there takes a turn, win or lose. The Armament lies at the Nile for four turns, repairing, and then goes a place
   a turn, as you do. You can see where the Armament lies, but not which way it will go: that differs from one campaign to the next. The page warns you of any
   place it may be at next turn.
-* **Repair.** Guns and masts lost in a battle stay lost (a mast is replaced by a shorter one) in your ships and in those you take. **Repair** replaces them all, throughout
+* **Repair.** Hulls, decks and sails are made good after every battle. Guns and masts stay lost (a mast is replaced by a shorter one) in your ships and in those you take. **Repair** replaces them all, throughout
   the fleet, and takes a turn. Or sail on as you are.
 * **Ships** come to you in more ways than one. Some places have a story to them: a convoy to be seen clear, whose owners pay with a brig; a crew who'll take their ship back from the French if you give them time; a present from the Sultan, if you
-  can get her away. Things change as those battles go on, so listen to Softy. Then every ship you hold when a battle is won is yours to keep, and is made good before the next, and the
+  can get her away. Things change as those battles go on, so listen to Softy. Then every ship you hold when a battle is won is yours to keep, and so is every Frenchman that has struck her colours. The
   first of your men on a neutral's deck wins her over, crew and all. A ship you lose is gone for good.
 * **Sailors.** All your ships are manned from one company. It grows by the crews of the neutrals you win over and by Nelson's men, held
   prisoner in the French ships you beat, more in some than in others, and in one or two of the ports. Win, and they're freed whether you took the ship or sank her, so there's no need to hold your fire. The dead stay dead, and
-  the wounded keep their wooden legs. Only you, the admiral, and Thomas Softy always live to fight the next battle.
+  the wounded keep their wooden legs. Win, and any of yours on a raft are picked up. Only you, the admiral, and Thomas Softy always live to fight the next battle.
 * **Your cards.** Every ship you have is a card, and so is every captain. Before each battle there's a table with room for one, two or three ships, by the place, and a space for a captain over each. Drag a
   ship to a space and a captain over her, or back to your hand; or tap a card to see all about it, set how many hands go in a ship, and lay it with a button. A ship needs no captain with a card:
   one of her own people will do. **Best hand** lays them for you. Whoever stays behind is safe, whatever comes of the battle. **Fleet**, on the map's page, shows them all at any time.
@@ -181,6 +180,11 @@ any prisoners they hold, the neutrals, the land about, and whether it's by night
 * The land about a battle is what the map shows there, on the same sides, but no two battles have quite the same coast, except at the ports. You come in by the side you sailed from. At Tripoli it's the harbour itself, with six batteries of six heavy guns: two on the mole, one under the
   castle, one on the beach and two on the English Fort's height. At Malta too, with two batteries on each point of its mouth and two on the anchorage, but these are wooden: round shot breaks them down, and they burn. You needn't beat them to win there, only the ship you've come for. A deep ship can't come in without passing under their guns; men in boats can storm any of them.
 * The game remembers how far you've come. **Restart**, on the campaign's page or where you choose your battle, begins a new one (tap it twice).
+
+### Challenge battles
+
+Every battle of the campaign, to be fought by itself as often as you like: each place, and the Armament met at sea. What wins it is the same, and so is all that happens in it. You're dealt a ship of every kind and nearly every captain, with
+a hand laid to begin with about like what you'd have by then: change it for any other. Afterwards **Fight Again** has you back at your cards. Nothing in it touches your campaign.
 
 ### Battle settings
 
@@ -808,6 +812,8 @@ All code is plain ES modules in `js/`:
 | `raisePage.js` | After a campaign's battle is won: what each captain gets better at |
 | `namePage.js`, `beach.js` | How a campaign begins: the player's name and skills, and Thomas Softy rowing in to the beach |
 | `modes.js` | The page that offers the campaign, a custom battle or a challenge |
+| `challenge.js` | The challenge battles: the campaign's own, each by itself |
+| `challengePage.js` | The list of them |
 | `sea.js` | The sea: its darker patches, the swell and the pixel wave crests |
 | `land.js` | Paints the island from its chart: ground, trees, rocks, granite and surf, in tiles a zoom |
 | `desert.js` | The desert's look, mainland and islands: dunes, gullies, red sandstone, date palms, oases |

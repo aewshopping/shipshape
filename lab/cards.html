@@ -1,17 +1,17 @@
 <!doctype html>
 <meta charset="utf-8">
 <title>The campaign's cards</title>
-<style>body{background:#22304a;color:#fff;font:15px sans-serif;margin:8px;display:flex;flex-wrap:wrap;gap:8px}figure{margin:0}img{width:192px;height:184px;image-rendering:pixelated;display:block}img.man{width:96px;height:96px;background:#62cdf6}</style>
+<style>body{background:#22304a;color:#fff;font:15px sans-serif;margin:8px;display:flex;flex-wrap:wrap;gap:8px}figure{margin:0}img{width:192px;height:184px;image-rendering:pixelated;display:block}img.man{width:96px;height:96px}</style>
 <script type="module">
-// Every kind of ship as she's pictured on her card in the campaign (`js/cardArt.js`), with a hurt frigate and brig, and every captain (`js/crewArt.js`).
+// Every kind of ship as she's pictured on her card in the campaign (`js/cardArt.js`), with a hurt frigate and brig, and every captain (`js/crewArt.js`), each against their own colours.
 import { shipCard } from '../js/cardArt.js';
 import { HULLS } from '../js/config.js';
 import { CAPTAINS } from '../js/captains.js';
-import { portrait } from '../js/crewArt.js';
-const show = (src, words, cls = '') => { const f = document.createElement('figure'), i = new Image(); i.src = src; i.className = cls; f.append(i, words); document.body.append(f); };
+import { backdrop, portrait } from '../js/crewArt.js';
+const show = (src, words, cls = '', back = '') => { const f = document.createElement('figure'), i = new Image(); i.src = src; i.className = cls; i.style.background = back; f.append(i, words); document.body.append(f); };
 for (const hull of Object.keys(HULLS).filter((h) => !HULLS[h].fort)) show(shipCard({ hull }), HULLS[hull].name);
 show(shipCard({ hull: 'frigate', hurt: { guns: [0, 1], masts: [0] } }), 'Hurt frigate');
 show(shipCard({ hull: 'brig', hurt: { guns: [2], masts: [1] } }), 'Hurt brig');
-show(portrait({ team: 'player', captain: true, admiral: true, key: 'you', id: 0 }), 'You', 'man');
-for (const [key, { name }] of Object.entries(CAPTAINS)) show(portrait({ team: 'player', captain: true, key, id: 0 }), name, 'man');
+show(portrait({ team: 'player', captain: true, admiral: true, key: 'you', id: 0 }), 'You', 'man', backdrop({ key: 'you' }));
+for (const [key, { name }] of Object.entries(CAPTAINS)) show(portrait({ team: 'player', captain: true, key, id: 0 }), name, 'man', backdrop({ key }));
 </script>

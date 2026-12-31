@@ -1,0 +1,5 @@
+/* The challenge battles: a button each down the page, two abreast where there's room. */
+.challenge-list { display: grid; grid-template-columns: minmax(0, 440px); justify-content: center; align-content: start; gap: 10px; padding-top: 14px; padding-bottom: 14px; }
+.challenges .challenge-list .mode { min-height: 84px; margin: 0; }
+
+@media (min-width: 960px) { .challenge-list { grid-template-columns: repeat(2, 440px); } }

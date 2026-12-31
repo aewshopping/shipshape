@@ -41,7 +41,7 @@ import { DeckView } from './deckView.js';
 import { showNaming } from './namePage.js';
 import { Speaker } from './speaker.js';
 import { Staged, goalMet, goalWords, layAt } from './staged.js';
-import { SEEN, UNSEEN, BEACH, briefing, cueTold, newsTold } from './story.js';
+import { SEEN, UNSEEN, BEACH, addressed, briefing, cueTold, newsTold } from './story.js';
 import { TitleScene } from './titleArt.js';
 import { BeachScene } from './beach.js';
 import { FOE, FOE_SKILLS, Campaign, PLACES, ROCK, START, battleAt } from './campaign.js';
@@ -51,6 +51,8 @@ import { showRaise } from './raisePage.js';
 import { lullAll, sendOut } from './errand.js';
 import { furlSea, pageWords, showCampaign, voyageWords } from './campaignPage.js';
 import { showModes } from './modes.js';
+import { challengeName, trialOf } from './challenge.js';
+import { showChallenges } from './challengePage.js';
 import { nameCrew, shortName, promoted } from './names.js';
 import { clamp01 } from './util.js';
 
@@ -296,6 +298,9 @@ export class Game {
     this.score = { player: 0, enemy: 0 }; // two players: battles won this session
     this.settings = loadSettings();
     this.campaign = loadCampaign(); // the campaign under way, if there is one
+    this.trial = null;              // ...or the one made up for the challenge he's at (challenge.js), and those of every challenge he's looked at, by its key
+    this.trials = new Map();
+    this.challenge = null;          // which it is, or was last
     this.bout = null;               // the battle of it being fought, `{ place, terms }`, or null in a custom battle
     this.speed = loadSpeed();
     this.runOn = false;      // the speed button turned to >>: the big button offers Continuous Sailing (one player only)
@@ -541,7 +546,30 @@ export class Game {
   /** The choice between the campaign and a battle of the player's own making. */
   #modes() {
     this.scene.show(false);
-    showModes(this.ui.overlay, voyageWords(this.campaign), (key) => (key === 'campaign' ? this.#voyage() : this.#muster()), () => this.#title(), this.campaign && (() => this.#naming(() => this.#modes())));
+    showModes(this.ui.overlay, voyageWords(this.campaign), (key) => (key === 'campaign' ? this.#voyage() : key === 'challenge' ? this.#challenges() : this.#muster()), () => this.#title(), this.campaign && (() => this.#naming(() => this.#modes())));
+  }
+
+  /** The challenge battles, to choose one of. */
+  #challenges() {
+    this.scene.show(false);
+    showChallenges(this.ui.overlay, this.challenge?.key, { onChoose: (challenge) => this.#lay(challenge), onBack: () => this.#modes() });
+  }
+
+  /** Lay the cards for a challenge: as he laid them last, if he's been at it since the page was opened. */
+  #lay(challenge) {
+    const { name, men } = this.campaign ?? {}, him = { name: name ?? this.settings.names.player.replace(/^Admiral /, ''), skills: Object.keys(men?.find((m) => m.admiral)?.skills ?? {}) };
+    this.challenge = challenge;
+    if (!this.trials.has(challenge.key)) this.trials.set(challenge.key, trialOf(challenge, him));
+    this.trial = this.trials.get(challenge.key);
+    this.#deckPage(challenge.place);
+  }
+
+  /** The campaign being fought: his own, or the one made up for a challenge. */
+  get #cause() { return this.trial ?? this.campaign; }
+
+  /** Have somebody say something, calling the player by the name he gave. */
+  #say(lines, then) {
+    this.speaker.say(lines && addressed(lines, this.#cause?.name), then);
   }
 
   /** The campaign's page: where the fleet lies, and where it may sail to fight. */
@@ -601,7 +629,7 @@ export class Game {
     furlSea();
     this.audio.unlock();
     document.body.classList.add('ashore');
-    this.beach = new BeachScene(() => this.speaker.say(BEACH, () => this.beach.leave(() => {
+    this.beach = new BeachScene(() => this.#say(BEACH, () => this.beach.leave(() => {
       this.beach = null;
       document.body.classList.remove('ashore');
       keepOnly(null);
@@ -616,29 +644,32 @@ export class Game {
     if (!tale) return;
     this.campaign.told.push(tale.key, ...(tale.also ?? []));
     this.#keepCampaign();
-    this.speaker.say(tale.lines);
+    this.#say(tale.lines);
   }
 
   /** The campaign's cards: which ships sail to the battle at `place`, and who commands them, or, with none, only how they stand. */
   #deckPage(place) {
     this.speaker.hush(); // (he's heard it, or he's no patience for it: it mustn't lie over his cards)
-    showDeck(this.ui.overlay, this.campaign, place, {
-      word: place ? pageWords(battleAt(place, this.campaign)) : '',
+    showDeck(this.ui.overlay, this.#cause, place, {
+      title: this.trial && challengeName(this.challenge),
+      word: place ? pageWords(battleAt(place, this.#cause)) : '',
       sound: (what) => { if (what === 'lay') this.audio.thud(0.25); else if (what === 'no') this.audio.clash(0.2); },
       onChange: () => this.#keepCampaign(),
       onFight: () => this.#engage(place),
-      onBack: () => this.#voyage(),
+      onBack: () => { if (this.trial) { this.trial = null; this.#challenges(); } else this.#voyage(); },
     });
   }
 
-  /** Begin the campaign's battle at `place`. */
+  /** Begin the campaign's battle at `place`, or the challenge's (told from the start each time). */
   #engage(place) {
-    const terms = battleAt(place, this.campaign), tale = briefing(this.campaign, place, terms);
-    if (tale && !this.campaign.told.includes(tale.key)) this.campaign.told.push(tale.key); // (before the campaign's put by as it stands, or it would be told again)
+    const campaign = this.#cause;
+    if (this.trial) { campaign.told = ['beach', 'chart']; this.#fillScreen(); }
+    const terms = battleAt(place, campaign), tale = briefing(campaign, place, terms);
+    if (tale && !campaign.told.includes(tale.key)) campaign.told.push(tale.key); // (before the campaign's put by as it stands, or it would be told again)
     this.speaker.hush();
-    this.bout = { place, terms, before: JSON.stringify(this.campaign), ended: null };
+    this.bout = { place, terms, before: JSON.stringify(campaign), ended: null };
     this.start('one');
-    this.speaker.say(tale?.lines);
+    this.#say(tale?.lines);
     if (this.speaker.speaking) this.#refit();
   }
 
@@ -661,6 +692,7 @@ export class Game {
     })).map(({ name, captain, admiral, mate, key, skills, battles, wounds }) => ({ name, captain: !!captain, admiral: !!admiral, mate: !!mate, ...(key ? { key, skills } : {}), battles, wounds }));
     const own = (s) => s.origin === 'player' && !s.design?.gift && !s.ally;
     this.bout.ended = won ? 'won' : kept.length ? 'away' : 'lost';
+    if (this.trial) return; // (nothing's won or lost by a challenge)
     const escort = this.ships.filter((s) => s.ally && !s.fort), thanked = !escort.length || escort.some((s) => afloat(s) && (s.escaped || s.side === 'player'));
     this.campaign = Campaign.from(JSON.parse(this.bout.before));
     this.campaign.settle(this.bout.place, {
@@ -709,7 +741,7 @@ export class Game {
     if (team === 'neutral') return 'A neutral';
     if (this.bout) {
       if (team === 'enemy') return this.bout.terms.met ? FOE : 'The French';
-      if (this.campaign.name) return `Admiral ${this.campaign.name}`;
+      if (this.#cause.name) return `Admiral ${this.#cause.name}`;
     }
     return this.settings.names[this.mode === 'one' && team === 'enemy' ? 'computer' : team];
   }
@@ -1174,15 +1206,15 @@ export class Game {
     this.picking = null;
     this.#closeSheet();
     this.deck.close();
-    this.#menu();
+    this.#menu(true);
   }
 
-  /** Back to the start screen, to muster for another, or to the campaign's page from a battle of it. */
-  #menu() {
+  /** Back to the start screen, to muster for another, or to the campaign's page from a battle of it; from a challenge to the list of them, or (`again`) to his cards for it. */
+  #menu(again = false) {
     const voyage = !!this.bout;
     this.speaker.hush();
     // Broken off before it was decided, once the ships had sailed, a battle of the campaign costs him time; and before that too, if he came there to fight it, or he'd have found out for nothing where the Armament went meanwhile (but not at the Rock, where it would cost him the war).
-    if (voyage && !this.bout.ended && (this.phase !== 'deploy' || ![ROCK, this.campaign.at].includes(this.bout.place))) {
+    if (voyage && !this.trial && !this.bout.ended && (this.phase !== 'deploy' || ![ROCK, this.campaign.at].includes(this.bout.place))) {
       this.campaign.breakOff(this.bout.place);
       this.#keepCampaign();
     }
@@ -1198,7 +1230,9 @@ export class Game {
     this.ui.setStage(null);
     document.body.classList.remove('watching');
     document.body.classList.add('title');
-    if (voyage) this.#voyage();
+    if (this.trial && again) this.#deckPage(this.challenge.place);
+    else if (this.trial) { this.trial = null; this.#challenges(); }
+    else if (voyage) this.#voyage();
     else this.#title();
   }
 
@@ -1660,12 +1694,12 @@ export class Game {
 
   /** Have Softy say `lines` in a battle of the campaign, if he never has before (`key`, among what it's `told`). */
   #tellOnce(key, lines) {
-    if (!this.bout || this.campaign.told.includes(key)) return;
-    this.campaign.told.push(key);
+    if (!this.bout || this.#cause.told.includes(key)) return;
+    this.#cause.told.push(key);
     // (And in the campaign as it stood before the battle, which is what's gone back to when it's decided.)
     const was = JSON.parse(this.bout.before);
     this.bout.before = JSON.stringify({ ...was, told: [...was.told, key] });
-    this.speaker.say(lines);
+    this.#say(lines);
   }
 
   /** Whatever's due in the story of the battle this turn comes about (`staged.js`), and whoever has something to say of it says it. */
@@ -1681,7 +1715,7 @@ export class Game {
     this.#showNames();
     this.#stopRunning();
     const lines = cues.flatMap(({ key }) => cueTold(key) ?? []);
-    if (lines.length) this.speaker.say(lines);
+    if (lines.length) this.#say(lines);
   }
 
   /**
@@ -2378,7 +2412,7 @@ export class Game {
     this.#keepPrizes(victor);
     for (const s of this.ships) if (!s.sinking && !s.exploded) s.board.tendFallen(s.side ?? victor);
     this.#reckonUp(); // (again, for those brought round)
-    this.ui.showResult(this.#report(victor), () => this.start(), () => this.#menu());
+    this.ui.showResult(this.#report(victor), () => (this.trial ? this.#menu(true) : this.start()), () => this.#menu());
   }
 
   /**
@@ -2430,9 +2464,10 @@ export class Game {
     };
   }
 
-  /** What the report's buttons say, if they're not the usual (`report.js`): in a campaign, a place won is left for the next, and one lost may be tried again. */
+  /** What the report's buttons say, if they're not the usual (`report.js`): in a campaign, a place won is left for the next, and one lost may be tried again; and a challenge may be fought again as often as he likes, from his cards. */
   #afterwards(victor) {
     if (!this.bout) return {};
+    if (this.trial) return { again: 'Fight Again', menu: 'Challenges' };
     return { again: null, menu: this.bout.ended === 'won' ? 'Sail On' : 'Campaign Map' };
   }
 

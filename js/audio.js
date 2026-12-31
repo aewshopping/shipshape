@@ -13,6 +13,8 @@ export class Audio {
     this.noise = null;
     this.lastShot = 0;
     onSleep(() => this.#heed());
+    // (Some phones will only start it again at a touch.)
+    if (typeof document !== 'undefined') document.addEventListener('pointerdown', () => { if (this.enabled && this.ctx && this.ctx.state !== 'running') this.#heed(); }, true);
   }
 
   /**
@@ -23,7 +25,7 @@ export class Audio {
     if (!this.ctx) return;
     clearTimeout(this.hushing);
     if (asleep()) this.ctx.suspend();
-    else if (this.enabled) this.ctx.resume();
+    else if (this.enabled) this.ctx.resume().catch(() => {});
     else this.hushing = setTimeout(() => this.ctx.suspend(), HUSH * 1000);
   }
 

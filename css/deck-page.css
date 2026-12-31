@@ -73,11 +73,8 @@
 .playing-card .art { display: block; overflow: hidden; pointer-events: none; }
 .playing-card.ship .art { position: relative; height: calc((var(--w) - 6px) * 25 / 24); }
 .playing-card.ship .art > img { display: block; width: 100%; image-rendering: pixelated; }
-/* A captain stands on his own deck, the sea behind him. */
-.playing-card.captain .art {
-  height: 54px;
-  background: linear-gradient(#62cdf6 0 24px, #1d84d6 24px 38px, #8a5a30 38px 41px, #c77b38 41px 46px, #b46b2c 46px 47px, #c77b38 47px);
-}
+/* A captain stands against one flat colour, his own (`backdrop`, crewArt.js). */
+.playing-card.captain .art { height: 54px; }
 .playing-card.captain .art img { display: block; width: 48px; height: 48px; margin: 5px auto 0; translate: 3px 0; image-rendering: pixelated; }
 
 .playing-card b, .playing-card em { display: block; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
@@ -135,7 +132,7 @@
 .look-face .playing-card { cursor: default; pointer-events: none; }
 .look-face .playing-card.ship { --tall: 288px; }
 .look-face .playing-card.captain { height: 172px; }
-.look-face .playing-card.captain .art { height: 104px; background-size: 100% 104px; background-image: linear-gradient(#62cdf6 0 46px, #1d84d6 46px 74px, #8a5a30 74px 79px, #c77b38 79px 88px, #b46b2c 88px 90px, #c77b38 90px); }
+.look-face .playing-card.captain .art { height: 104px; }
 .look-face .playing-card.captain .art img { width: 96px; height: 96px; margin-top: 8px; translate: 6px 0; }
 .look-face .playing-card b { font-size: 19px; }
 .look-face .playing-card em { font-size: 16px; }

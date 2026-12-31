@@ -18,6 +18,7 @@ import { CLIMES, CORNERS_OF_MAP, SIDES_OF_MAP, spell, writeChart } from '../js/a
 import { planEnemyMove, planTransfers } from '../js/ai.js';
 import { ACROSS, ARMAMENT, COMES, Campaign, DOWN, LAST, PLACES, ROCK, START, TILES, WAYS, battleAt, beyond, curveOf, isLand, leastHands, mostAt, mostHands, roadOf, turnsTo } from '../js/campaign.js';
 import { CAPTAINS, LEVEL_MOST, SKILLS_EACH, YOU, joining, raisable } from '../js/captains.js';
+import { AT_SEA, CHALLENGES, TRIAL_SHIPS, challengeName, trialOf } from '../js/challenge.js';
 import { layLand } from '../js/chart.js';
 import { Combat } from '../js/combat.js';
 import { DEPLOY, HULLS, SIDES, SIM_STEP, SKILLS, TURN_TIME } from '../js/config.js';
@@ -27,9 +28,11 @@ import { Ship } from '../js/ship.js';
 import { shipOptions } from '../js/shipyard.js';
 import { lullAll, sendOut } from '../js/errand.js';
 import { Staged, goalMet, layAt } from '../js/staged.js';
-import { ALL_TOLD, briefing, cueTold } from '../js/story.js';
+import { ALL_HINTS, ALL_TOLD, HINT_MOST, addressed, briefing, cueTold, hintOf } from '../js/story.js';
 
 const TURNS = 60;
+/** Letters in the longest name the player may take (`ADMIRAL_MAX`, game.js). */
+const LONGEST = 16;
 /** Campaigns whose battles are laid, to see that all their ships begin afloat. */
 const SEEDS = 4;
 
@@ -230,7 +233,24 @@ if (flag('errand')) {
     const c = Object.assign(new Campaign({ seed: 1, beaten: true, won: [START] }), { log: [beyond(WAYS.find((w) => beyond(w, k)), k)] });
     if (!briefing(c, k, battleAt(k, c, false))) amiss.push(`nothing's told of ${k}`);
   }
-  for (const [key, lines] of Object.entries(ALL_TOLD)) for (const { says } of lines) if (!printable(says) || says.length > 135) amiss.push(`it can't be said (${key}, ${says.length}): ${says}`);
+  for (const [key, lines] of Object.entries(ALL_TOLD)) for (const { says } of addressed(lines, 'Ashby')) if (!printable(says) || says.length > 135) amiss.push(`it can't be said (${key}, ${says.length}): ${says}`);
+  // Softy calls the player by his name, whatever he's telling, and has a hint to give of everywhere.
+  for (const [key, lines] of Object.entries(ALL_TOLD)) if (lines.some((l) => l.who === 'softy') && !lines.some((l) => l.who === 'softy' && l.says.includes('{you}'))) amiss.push(`Softy never says his name (${key})`);
+  for (const [key, says] of Object.entries(ALL_HINTS)) {
+    const [said] = addressed([{ who: 'softy', says }], 'W'.repeat(LONGEST));
+    if (!says?.includes('{you}') || said.says.length > HINT_MOST) amiss.push(`no hint, or too long a one, or one without his name (${key}, ${said.says.length})`);
+  }
+  for (const key of Object.keys(PLACES)) { const c = Object.assign(new Campaign({ seed: 5, won: key === START ? [] : [START] }), key === START ? {} : { log: [beyond(WAYS.find((w) => beyond(w, key)), key)] }); if (!hintOf(c, key, battleAt(key, c, false), false)) amiss.push(`Softy has no hint of ${key}`); }
+  // Every battle there is can be fought by itself, as the campaign has it.
+  for (const key of [...Object.keys(PLACES), AT_SEA]) if (CHALLENGES.filter((c) => c.key === key).length !== 1) amiss.push(`${key} isn't among the challenges`);
+  const theirs = new Set([...ARMAMENT, ...Object.values(PLACES).flatMap(({ enemy = [], neutral = [], play }) => [...enemy, ...neutral, ...(play?.gift ?? []), ...(play?.escort ?? []), ...(play?.reward ?? []), ...(play?.cues ?? []).flatMap((c) => c.come ?? [])])].map((s) => s.name));
+  for (const [hull, name] of Object.entries(TRIAL_SHIPS)) if (theirs.has(name)) amiss.push(`two ships are called ${name} (${hull})`);
+  for (const hull of Object.keys(HULLS)) if (!HULLS[hull].fort && !TRIAL_SHIPS[hull]) amiss.push(`there's no ${hull} for a challenge`);
+  for (const challenge of CHALLENGES) for (const seed of [3, 88, 5021]) {
+    const c = trialOf(challenge, { name: 'Ashby', skills: ['ram', 'guns'] }, seed), t = battleAt(challenge.place, c), met = [AT_SEA, ROCK].includes(challenge.key), own = PLACES[challenge.place];
+    if (t.patrol || t.met !== met || c.lost || (!met && (!isDeepStrictEqual(t.goal, own.goal ?? null) || !isDeepStrictEqual(t.play, own.play ?? null) || t.ships.enemy.filter((s) => !HULLS[s.hull].fort).length !== own.enemy?.length && !own.ally))) amiss.push(`the challenge isn't the campaign's own battle: ${challengeName(challenge)}`);
+    if (c.sailing.length !== mostAt(challenge.place, c) || c.sailing.some((s) => !c.captainOf(s) || s.hands !== s.crew)) amiss.push(`the hand laid for a challenge won't do: ${challengeName(challenge)}`);
+  }
   // Whatever's to happen in a battle has words to go with it, and is of a ship that's there.
   for (const { enemy = [], play } of Object.values(PLACES)) for (const { key, of, rise = of } of play?.cues ?? []) {
     if (!cueTold(key)) amiss.push(`nothing's said of the ${key}`);

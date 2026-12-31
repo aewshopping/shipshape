@@ -76,7 +76,7 @@ A place is an entry in `PLACES` (`js/campaign.js`; the comment above it says wha
 | Prisoners ashore, freed by winning | `held` on the place itself |
 | A captain | `joins: { who, from }`. `from` is the ship they were in: then they join only if she's beaten or taken (or, if she's his `gift`, comes through) |
 | By night | `night: true`. They see about half as far |
-| A line on the campaign's page | `word`. Only if the goal and the ships don't say enough, and never what's to come as a surprise |
+| A line on the card table | `word`. Only if the goal and the ships don't say enough, and never what's to come as a surprise |
 | Straight into it, nothing to place | `play.ready`, and `play.at`, where his ships lie |
 
 **`goal`** is one of these, and is asked at the end of each turn. Beating everybody always wins too.
@@ -88,7 +88,7 @@ A place is an entry in `PLACES` (`js/campaign.js`; the comment above it says wha
 | `{ away: 'Name' }` | She's got clear off the map |
 | `{ safe: ['Name', …] }` | None of them is left on the map, and one at least got clear |
 
-`goalWords` makes a line of it for the page and for the head of the battle. `say` on the goal gives other words. If the goal's ship gets away from him, only beating all the rest will win it.
+`goalWords` makes a line of it for the card table, the challenges' page and the head of the battle. `say` on the goal gives other words. If the goal's ship gets away from him, only beating all the rest will win it.
 
 **`errand`** is what they do till they find out: `'cruise'`, `'anchor'`, `{ beside: 'neutral' }` (hove to by her), `{ passage: 'Name' }` (the rest see her across the map, and she's gone if she makes it) or `{ stations }` (section 5). They're warned the moment one of
 them has him in sight (`ERRAND.day`, `ERRAND.night`: the dashed line round them on the map), or he does anything hostile. Without one they know from the first turn.
@@ -109,6 +109,8 @@ The battle's land is read off the campaign's tiles, different every campaign. If
 
 In `js/story.js`. **Softy tells nearly all of it.** He's dry, fond, and never quite sure it's a good idea. Humour in every speech, and something of use in every speech.
 
+* Softy calls the player by name: write `{you}` for it, once in each telling.
+* `HINTS`: what he says of the place as it's tapped on the map, which never says what's there. One or two short sentences (`HINT_MOST` letters), with `{you}` in them: a rumour, a noise, a smell.
 * `PLACES_TOLD`: what's said as the battle's laid out. Two to four lines: who's there and why, what we're here to do, and a hint of how. Say the hint sideways (*"Her port guns are gone, so she's turned that side to the shore"*), and leave him to see it.
 * `CUES_TOLD`: said as each cue comes.
 * `WON_TOLD`: over the chart afterwards: what came of it, and any tip about another place. Give one if you can. News is a reward too.
@@ -124,8 +126,9 @@ In `js/story.js`. **Softy tells nearly all of it.** He's dry, fond, and never qu
 3. If it needs a fixed map, choose the seed and stations.
 4. Write the words.
 5. If a trick must work (a fire, a stealthy road, a ship changing sides), prove it headless.
-6. Run the trials, look at it on a phone, and fight it once through the page.
-7. Add it to the table in section 9. If players would care about something new, add a line to `README.md`; tell nothing there that gives a surprise away.
+6. Give it a line in `CHALLENGES` (`js/challenge.js`), with the ships he'd be likely to have by then, so that the owner can fight it by itself from **Challenge battle**.
+7. Run the trials, look at it on a phone, and fight it once through the page.
+8. Add it to the table in section 9, and to the owner's list, `PLANS/campaign-location-battles.md`, unticked (a mission changed is unticked again). If players would care about something new, add a line to `README.md`; tell nothing there that gives a surprise away.
 
 Only add code if the mission needs something no field can say. Then make it a field any mission could use, by the same rules for both sides, never a special case with a place's name in it.
 
@@ -139,6 +142,8 @@ Only add code if the mission needs something no field can say. Then make it a fi
 * **As the player**: through the page's own buttons to the results. A trick that works in a script may not work as he'd do it.
 
 ## 9. The missions there are
+
+**`PLANS/campaign-location-battles.md` has the owner's notes on each as he's played it.** Read them before you change one, and never tick one yourself.
 
 | Place | Kind | What's particular | Won by | Reward |
 | --- | --- | --- | --- | --- |
