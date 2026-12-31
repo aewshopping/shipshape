@@ -54,7 +54,10 @@
   background: var(--paper);
   box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35), 0 4px 9px rgba(0, 0, 0, 0.3);
   overflow: hidden;
-  display: block;
+  display: flex; /* (a button centres what's in it otherwise, leaving bare card above the picture) */
+  flex-direction: column;
+  align-items: stretch;
+  justify-content: flex-start;
   text-align: center;
   line-height: 1.15;
   cursor: grab;
@@ -70,14 +73,14 @@
 .playing-card[data-rim="gold"] { --rim: #f0b62c; }
 .playing-card[data-rim="royal"] { --rim: #a642d8; }
 
-.playing-card .art { display: block; overflow: hidden; pointer-events: none; }
+.playing-card .art { display: block; flex: 0 0 auto; overflow: hidden; pointer-events: none; }
 .playing-card.ship .art { position: relative; height: calc((var(--w) - 6px) * 25 / 24); }
 .playing-card.ship .art > img { display: block; width: 100%; image-rendering: pixelated; }
 /* A captain stands against one flat colour, his own (`backdrop`, crewArt.js). */
 .playing-card.captain .art { height: 54px; }
 .playing-card.captain .art img { display: block; width: 48px; height: 48px; margin: 5px auto 0; translate: 3px 0; image-rendering: pixelated; }
 
-.playing-card b, .playing-card em { display: block; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.playing-card b, .playing-card em { display: block; flex: 0 0 auto; padding: 0 2px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .playing-card b { margin-top: 3px; font-weight: 800; letter-spacing: -0.02em; }
 .playing-card em { font-style: normal; color: #4c5f6c; letter-spacing: -0.07em; margin: 0 -2px; padding: 0; }
 .playing-card svg { display: block; width: 16px; height: 16px; }

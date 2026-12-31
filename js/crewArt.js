@@ -102,23 +102,23 @@ const ALL_LOOKS = LOOKS + 3;
  * well clear of the skin, the gold on the shoulders and the breeches, so they stand out from it. They're all on the player's side, so they're painted once each, after the three sides' looks.
  */
 const COATS = {
-  griet: { j: ['fire', 1], w: ['white', 4], h: ['blue', 0], u: ['fire', 2], a: ['gold', 2], f: ['skin', 4], t: ['blue', 1], back: '#68b4cd' },
-  pike: { j: ['red', 1], w: ['white', 5], h: ['ink', 0], u: ['white', 5], a: ['hair', 1], f: ['skin', 3], t: ['white', 4], back: '#3d9499' },
-  eleni: { j: ['green', 0], w: ['gold', 3], h: ['jungle', 0], u: ['white', 5], a: ['ink', 0], f: ['skin', 2], t: ['white', 5], back: '#d5a9da' },
-  kemal: { j: ['green', 1], w: ['white', 5], h: ['white', 4], u: ['red', 2], a: ['ink', 0], f: ['skin', 1], t: ['red', 2], back: '#9a73a8' },
-  ivan: { j: ['white', 4], w: ['blue', 1], h: ['green', 0], u: ['gold', 2], a: ['wood', 4], f: ['skin', 4], t: ['green', 0], back: '#79372b' },
-  avery: { j: ['turf', 3], w: ['wood', 4], h: ['wood', 1], u: ['turf', 5], a: ['ink', 0], f: ['skin', 0], t: ['wood', 2], back: '#9f93c7' },
-  flint: { j: ['ink', 0], w: ['fire', 1], h: ['fire', 0], u: ['fire', 2], a: ['white', 5], f: ['skin', 3], t: ['iron', 3], back: '#7da45e' },
-  zorzi: { j: ['gold', 1], w: ['blood', 1], h: ['blood', 1], u: ['gold', 2], a: ['hair', 0], f: ['skin', 3], t: ['ink', 0], back: '#5275a8' },
-  rahma: { j: ['sea', 3], w: ['gold', 2], h: ['blue', 1], u: ['gold', 2], a: ['ink', 0], f: ['skin', 1], t: ['canvas', 3], back: '#d68f97' },
-  matteo: { j: ['blood', 1], w: ['white', 5], h: ['ink', 0], u: ['red', 2], a: ['white', 3], f: ['skin', 2], t: ['ink', 0], back: '#3f9586' },
-  carmela: { j: ['pink', 0], w: ['white', 5], h: ['blood', 0], u: ['pink', 0], a: ['hair', 0], f: ['skin', 2], t: ['white', 4], back: '#3b7d52' },
-  tarrant: { j: ['blue', 3], w: ['blue', 0], h: ['gold', 2], u: ['blue', 0], a: ['ink', 0], f: ['skin', 0], t: ['blue', 0], back: '#c98574' },
-  jordi: { j: ['wood', 2], w: ['canvas', 3], h: ['red', 2], u: ['gold', 3], a: ['ink', 0], f: ['skin', 2], t: ['wood', 0], back: '#6bc4b6' },
-  hawke: { j: ['violet', 1], w: ['white', 5], h: ['violet', 0], u: ['white', 5], a: ['fire', 1], f: ['skin', 4], t: ['white', 4], back: '#73853e' },
+  griet: { j: ['fire', 1], w: ['white', 4], h: ['blue', 0], u: ['fire', 2], a: ['gold', 2], f: ['skin', 4], t: ['blue', 1], back: '#54bcde' },
+  pike: { j: ['red', 1], w: ['white', 5], h: ['ink', 0], u: ['white', 5], a: ['hair', 1], f: ['skin', 3], t: ['white', 4], back: '#279da4' },
+  eleni: { j: ['green', 0], w: ['gold', 3], h: ['jungle', 0], u: ['white', 5], a: ['ink', 0], f: ['skin', 2], t: ['white', 5], back: '#dea2e5' },
+  kemal: { j: ['green', 1], w: ['white', 5], h: ['white', 4], u: ['red', 2], a: ['ink', 0], f: ['skin', 1], t: ['red', 2], back: '#a26cb4' },
+  ivan: { j: ['white', 4], w: ['blue', 1], h: ['green', 0], u: ['gold', 2], a: ['wood', 4], f: ['skin', 4], t: ['green', 0], back: '#8a3020' },
+  avery: { j: ['turf', 3], w: ['wood', 4], h: ['wood', 1], u: ['turf', 5], a: ['ink', 0], f: ['skin', 0], t: ['wood', 2], back: '#a090d6' },
+  flint: { j: ['ink', 0], w: ['fire', 1], h: ['fire', 0], u: ['fire', 2], a: ['white', 5], f: ['skin', 3], t: ['iron', 3], back: '#76ab4c' },
+  zorzi: { j: ['gold', 1], w: ['blood', 1], h: ['blood', 1], u: ['gold', 2], a: ['hair', 0], f: ['skin', 3], t: ['ink', 0], back: '#4777bc' },
+  rahma: { j: ['sea', 3], w: ['gold', 2], h: ['blue', 1], u: ['gold', 2], a: ['ink', 0], f: ['skin', 1], t: ['canvas', 3], back: '#e88792' },
+  matteo: { j: ['blood', 1], w: ['white', 5], h: ['ink', 0], u: ['red', 2], a: ['white', 3], f: ['skin', 2], t: ['ink', 0], back: '#2a9f8a' },
+  carmela: { j: ['pink', 0], w: ['white', 5], h: ['blood', 0], u: ['pink', 0], a: ['hair', 0], f: ['skin', 2], t: ['white', 4], back: '#2c864c' },
+  tarrant: { j: ['blue', 3], w: ['blue', 0], h: ['gold', 2], u: ['blue', 0], a: ['ink', 0], f: ['skin', 0], t: ['blue', 0], back: '#da7e67' },
+  jordi: { j: ['wood', 2], w: ['canvas', 3], h: ['red', 2], u: ['gold', 3], a: ['ink', 0], f: ['skin', 2], t: ['wood', 0], back: '#55cebb' },
+  hawke: { j: ['violet', 1], w: ['white', 5], h: ['violet', 0], u: ['white', 5], a: ['fire', 1], f: ['skin', 4], t: ['white', 4], back: '#718a29' },
 };
 /** The player's own, his coat being blue. */
-const OWN_BACK = '#a2644a';
+const OWN_BACK = '#b35e3b';
 /** The colour behind a captain on their card. */
 export const backdrop = ({ key }) => COATS[key]?.back ?? OWN_BACK;
 const CARDED = Object.keys(COATS);
