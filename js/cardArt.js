@@ -1,5 +1,5 @@
 // The picture on a ship's card: each kind of ship coming on under sail, seen from off her bow, in the same big flat pixels as the captains on theirs. A card's to be known at a glance, so she's drawn as what's most her own: her size, how many masts and
-// what's set on them, and colours no other kind has, with the one thing that makes her what she is made much of (a mortar, a row of oars, a whale), and behind her a sky and a shore no other kind has either (`SCENES`). What she's lost (`hurt`) shows: empty ports, and a mast cut short.
+// what's set on them, and colours no other kind has, with the one thing that makes her what she is made much of (a mortar, a row of oars, a whale), and behind her a quiet sky of a colour no other kind has (`SCENES`). What she's lost (`hurt`) shows: empty ports, and a mast cut short.
 //
 // Each is put together by hand on a grid of `CARD_W` by `CARD_H` cells, every cell one colour of the palette (always the day's), nothing shaded finer than that.
 
@@ -81,6 +81,23 @@ const pennant = (g, x, y, col = ['red', 2]) => g.box(x + 1, y, x + 3, y, col);
 /** One of her people, seen over her rail. */
 const hand = (g, x, y, skin, hat = ['blue', 1], shirt = ['white', 5]) => { g.dot(x, y, hat); g.dot(x, y + 1, ['skin', skin]); g.dot(x, y + 2, shirt); };
 
+/**
+ * A mortar cocked up at half a right angle to throw to the left: short, fat and quite straight, a heavy ring about its black mouth, lit along the top, its breech round and sunk between the cheeks of its bed.
+ * (Every row's as wide as the last and one cell on, so its sides are true: keep them so.)
+ */
+const MORTAR = [
+  '...kk......',
+  '..kkll.....',
+  '.kkllL.....',
+  'kkllLkm....',
+  'kllLkmmm...',
+  '.LLkdmmmm..',
+  '..kdddmmmm.',
+  '...ddddmmm.',
+  '.WWWddddWW.',
+  'wwwwwwwwwww',
+];
+
 /** Each kind of ship: `(grid, gone, short)`, the ports with no gun in them and the masts, from her bow, cut down to jury rigs. */
 const SHIPS = {
   /** Two men and their oars. */
@@ -147,14 +164,14 @@ const SHIPS = {
   },
   /** A great mortar in the middle of her, a shell on its way, and her masts set aft out of its road. */
   bomb(g, gone, short) {
-    for (const [k, x] of [[1, 20], [0, 15]]) {
+    for (const [k, x] of [[1, 21], [0, 16]]) {
       const cut = short.has(k), top = cut ? 7 : k ? 4 : 1;
       mast(g, x, top, 15); pennant(g, x, top, ['fire', 1]);
-      square(g, x, cut ? [[8, 12, 1]] : k ? [[5, 8, 1], [9, 13, 2]] : [[2, 6, 2], [7, 13, 3]], { lit: ['white', 4], shade: ['white', 3] });
+      square(g, x, cut ? [[8, 12, 1]] : k ? [[5, 8, 1], [9, 13, 2]] : [[2, 6, 1], [7, 13, 2]], { lit: ['white', 4], shade: ['white', 3] });
     }
     hull(g, { x: 1, x2: 22, y: 15, side: ['violet', 1], dark: ['violet', 0], rail: ['fire', 1], bands: [[17, ['violet', 0]]], ports: [[13, 16], [17, 16]] });
-    g.draw(4, 9, ['.kkkk...', 'kibbbk..', '.kbbbbk.', '..kbbbbk', '..kkbbbk', '.wwwwwww'], { k: INK, b: ['iron', 2], i: ['iron', 4], w: ['wood', 3] });
-    g.draw(1, 1, ['...ff', '..kf.', '.kkk.', 'kikkk', 'kkkkk', '.kkk.'], { k: INK, f: ['fire', 2], i: ['iron', 4] });
+    g.draw(2, 5, MORTAR, { k: INK, l: ['iron', 4], L: ['iron', 3], m: ['iron', 2], d: ['iron', 1], W: ['wood', 4], w: ['wood', 2] });
+    g.draw(0, 0, ['...f', '.kk.', 'kikk', 'kkkk', '.kk.'], { k: INK, f: ['fire', 1], i: ['iron', 4] });
   },
   /** Tan sails, a blue-green side, and her nets hung out. */
   trawler(g, gone, short) {
@@ -193,119 +210,48 @@ const SHIPS = {
   },
 };
 
-/** A round thing (the sun, a dome) with its middle at (cx, cy), `r` cells from there to its edge, down to row `foot`. */
-const disc = (g, cx, cy, r, col, foot = SKY) => { for (let y = Math.floor(cy - r); y <= foot; y++) for (let x = Math.floor(cx - r); x <= cx + r; x++) if (Math.hypot(x - cx, y - cy) <= r) g.dot(x, y, col); };
-/** Bands of sky: each `[the last row of it, its colour]`, from the top down. */
-const sky = (g, ...bands) => { let y = 0; for (const [foot, col] of bands) { g.box(0, y, CARD_W - 1, foot, col); y = foot + 1; } };
+/** What may stand in a sky, one to a card and no more, each `(grid, colour, column)`, flat and large: a sun, high or half set, a hill, a peak, a bank of cloud. */
+const SKIES = {
+  sun(g, col, x = 12) { for (let j = 0; j <= SKY; j++) for (let i = 0; i < CARD_W; i++) if (Math.hypot(i - x, j - 6) <= 5.4) g.dot(i, j, col); },
+  setting(g, col, x = 12) { for (let j = 0; j <= SKY; j++) for (let i = 0; i < CARD_W; i++) if (Math.hypot(i - x, j - SKY - 1) <= 9.4) g.dot(i, j, col); },
+  hill(g, col, x = 18) { for (let i = 0; i < CARD_W; i++) g.box(i, 7 + Math.round(((i - x) / 6.5) ** 2), i, SKY, col); },
+  peak(g, col, x = 17) { for (let i = 0; i < CARD_W; i++) g.box(i, 2 + Math.abs(i - x), i, SKY, col); },
+  cloud(g, col) { g.box(0, 9, CARD_W - 1, SKY, col); g.box(0, 6, 9, 8, col); g.box(18, 7, CARD_W - 1, 8, col); },
+  haze(g, col) { g.box(0, 8, CARD_W - 1, SKY, col); },
+};
 
 /**
- * What each kind of ship is seen against: flat colours still, kept well away from those of her own sails and side, and what there is of a shore at the edges, clear of her. Each gives the sea that goes with it:
- * `sea`, the crests far off (`crest`) and the foam about her (`foam`).
+ * What each kind of ship is seen against (the owner's: very simple and quiet, so nothing takes the eye from her): one flat `sky` of a dull colour well away from her own sails and side, one large thing in it (`what` of `SKIES`, at `x`) only a shade
+ * from it, and a flat `sea` with a little `foam` about her. No two are alike in colour.
  */
 const SCENES = {
-  /** First light over a beach, and a palm to row home to. */
-  rowboat(g) {
-    sky(g, [4, ['pink', 0]], [8, ['red', 4]], [SKY, ['wood', 6]]);
-    disc(g, 6, 12, 4, ['gold', 3]);
-    g.box(17, 13, 23, 13, ['beach', 3]); g.box(15, 14, 23, 14, ['beach', 2]);
-    g.box(20, 6, 20, 12, WOOD); g.dot(21, 5, WOOD);
-    g.draw(16, 2, ['.ggg.gg.', 'gg.ggggg', 'g..gg..g', '..gg...g', '..g.....'], { g: ['turf', 2] });
-    return { sea: ['sea', 3], crest: ['sea', 4], foam: ['sea', 5] };
-  },
-  /** Noon under an old fort on its rock. */
-  gunboat(g) {
-    sky(g, [6, ['gold', 2]], [SKY, ['gold', 3]]);
-    g.box(21, 4, 23, 14, ['desert', 3]); g.box(22, 4, 22, 14, ['desert', 4]); g.box(23, 5, 23, 14, ['desert', 1]);
-    for (const x of [21, 23]) g.dot(x, 3, ['desert', x === 21 ? 3 : 1]);
-    g.box(22, 6, 22, 7, INK); g.box(0, 13, 1, 14, ['desert', 2]); g.box(0, 12, 0, 12, ['desert', 3]);
-    g.box(22, 0, 22, 3, WOOD); g.box(19, 0, 21, 1, ['red', 2]);
-    return { sea: ['sea', 3], crest: ['sea', 4], foam: ['sea', 5] };
-  },
-  /** A fine day and a fair wind. */
-  sloop(g) {
-    sky(g, [7, ['sea', 3]], [SKY, ['sea', 4]]);
-    g.draw(0, 1, ['..ccc.', '.ccccc', 'cccccc'], { c: WHITE }); g.draw(18, 3, ['..cc..', '.ccccc', 'cccccc'], { c: WHITE });
-    g.box(0, 13, 4, 14, ['turf', 3]); g.box(0, 12, 2, 12, ['turf', 4]); g.box(21, 14, 23, 14, ['turf', 3]);
-    return { sea: ['sea', 2], crest: ['sea', 3], foam: ['sea', 5] };
-  },
-  /** The sun going down between her masts. */
-  brig(g) {
-    sky(g, [3, ['violet', 1]], [7, ['judas', 2]], [11, ['pink', 0]], [SKY, ['fire', 1]]);
-    disc(g, 12, 14, 5, ['gold', 2]);
-    return { sea: ['violet', 0], crest: ['judas', 1], foam: ['fire', 2] };
-  },
-  /** Dirty weather, and lightning ahead. */
-  frigate(g) {
-    sky(g, [4, ['slate', 0]], [9, ['slate', 1]], [SKY, ['slate', 2]]);
-    g.draw(0, 0, ['ccccccc', 'cccccc.', '.cccc..'], { c: ['iron', 0] }); g.draw(17, 0, ['ccccccc', '..ccccc', '....ccc'], { c: ['iron', 0] });
-    g.draw(0, 3, ['..y.', '..y.', '.yy.', '.y..', 'yyy.', '..y.', '.y..', '.y..', 'y...'], { y: ['gold', 3] });
-    return { sea: ['fern', 2], crest: ['fern', 4], foam: ['green', 2] };
-  },
-  /** Glory, and a good deal of it. */
-  line(g) {
-    for (let y = 0; y <= SKY; y++) for (let x = 0; x < CARD_W; x++) g.dot(x, y, Math.floor((Math.atan2(16 - y, x - 11.5) / Math.PI) * 15) % 2 ? ['red', 2] : ['red', 1]);
-    return { sea: ['blue', 0], crest: ['blue', 1], foam: ['blue', 4] };
-  },
-  /** The Golden Horn: domes and minarets. */
-  galley(g) {
-    sky(g, [6, ['teal', 0]], [SKY, ['shoal', 2]]);
-    const far = ['shoal', 4], near = ['foam', 1];
-    disc(g, 2, 13, 3, far); g.box(0, 12, 6, 14, far); g.box(2, 9, 2, 9, far);
-    for (const [x, top] of [[1, 3], [6, 6], [21, 3]]) { g.box(x, top, x, 14, near); g.dot(x, top - 1, ['gold', 2]); g.box(x - 1, top + 3, x + 1, top + 3, near); }
-    disc(g, 23, 12, 3, far); g.box(19, 13, 23, 14, far);
-    return { sea: ['pond', 1], crest: ['pond', 3], foam: ['shoal', 4] };
-  },
-  /** A town on fire, and more to come. */
-  bomb(g) {
-    sky(g, [4, ['flame', 1]], [8, ['flame', 2]], [11, ['flame', 3]], [SKY, ['flame', 4]]);
-    const town = ['flame', 0];
-    g.box(0, 13, 23, 14, town); g.box(10, 11, 12, 14, town); g.box(21, 9, 23, 14, town); g.box(22, 7, 22, 8, town);
-    for (const [x, y] of [[11, 12], [22, 11], [2, 13], [6, 14]]) g.dot(x, y, ['gold', 2]);
-    return { sea: ['flame', 0], crest: ['flame', 2], foam: ['flame', 4] };
-  },
-  /** A grey morning, and gulls after the gutting. */
-  trawler(g) {
-    sky(g, [5, ['white', 3]], [SKY, ['white', 4]]);
-    disc(g, 20, 4, 2.3, WHITE);
-    for (const [x, y] of [[1, 2], [17, 8], [0, 8]]) { g.dot(x, y, ['white', 0]); g.dot(x + 1, y + 1, ['white', 0]); g.dot(x + 2, y, ['white', 0]); }
-    return { sea: ['lead', 2], crest: ['lead', 3], foam: WHITE };
-  },
-  /** The far north: ice, and the lights in the sky. */
-  whaler(g) {
-    sky(g, [SKY, ['blue', 0]]);
-    for (let x = 0; x < CARD_W; x++) {
-      const y = 2 + Math.round(1.6 * Math.sin(x / 2.6)), z = 7 + Math.round(1.4 * Math.sin(x / 2 + 2));
-      g.box(x, y, x, y + 1, ['green', 1]); g.dot(x, y + 2, ['green', 0]); g.dot(x, z, ['green', 0]);
-    }
-    for (const [x, y] of [[4, 5], [22, 9], [14, 0]]) g.dot(x, y, WHITE);
-    g.draw(0, 5, ['...w.....', '..www....', '..wwwp...', '.wwwwpp..', '.wwwwpp.w', 'wwwwwppww', 'wwwwwppww', 'wwwwwpppp', 'wwwwwpppp', 'wwwwpppp.'], { w: WHITE, p: ['blue', 4] });
-    g.box(21, 12, 23, 14, WHITE); g.box(22, 11, 23, 11, WHITE); g.dot(23, 13, ['blue', 4]); g.dot(22, 14, ['blue', 4]);
-    return { sea: ['pond', 0], crest: ['pond', 2], foam: ['foam', 1] };
-  },
-  /** Home: a windmill, a dyke, and tulips. */
-  fluyt(g) {
-    sky(g, [9, ['blue', 3]], [SKY, ['blue', 4]]);
-    g.box(0, 12, 23, 13, ['turf', 4]); g.box(0, 14, 23, 14, ['turf', 2]);
-    for (let x = 0; x < CARD_W; x += 2) g.dot(x, 13, [['red', 2], ['gold', 2], ['judas', 3]][(x / 2) % 3]);
-    g.box(0, 7, 2, 13, ['red', 0]); g.box(0, 10, 2, 10, WHITE); g.dot(1, 6, ['red', 0]);
-    g.draw(-1, 3, ['w...w', '.w.w.', '..k..', '.w.w.', 'w...w'], { w: WHITE, k: INK });
-    return { sea: ['blue', 2], crest: ['blue', 3], foam: ['blue', 4] };
-  },
+  rowboat: { sky: ['felds', 2], what: 'setting', x: 12, tone: ['felds', 1], sea: ['lead', 2], foam: ['lead', 4] },
+  gunboat: { sky: ['ochre', 3], what: 'hill', x: 20, tone: ['ochre', 2], sea: ['pond', 2], foam: ['pond', 4] },
+  sloop: { sky: ['pond', 3], what: 'sun', x: 18, tone: ['pond', 4], sea: ['pond', 1], foam: ['pond', 4] },
+  brig: { sky: ['dusk', 3], what: 'haze', tone: ['felds', 1], sea: ['dusk', 2], foam: ['slate', 4] },
+  frigate: { sky: ['slate', 2], what: 'cloud', tone: ['slate', 3], sea: ['slate', 1], foam: ['slate', 4] },
+  line: { sky: ['oxblood', 1], what: 'setting', x: 12, tone: ['madder', 1], sea: ['slate', 1], foam: ['slate', 3] },
+  galley: { sky: ['pond', 1], what: 'hill', x: 3, tone: ['pond', 2], sea: ['pond', 0], foam: ['pond', 3] },
+  bomb: { sky: ['straw', 2], what: 'haze', tone: ['straw', 3], sea: ['lead', 1], foam: ['lead', 3] },
+  trawler: { sky: ['schist', 4], what: 'sun', x: 19, tone: ['schist', 5], sea: ['lead', 2], foam: ['lead', 5] },
+  whaler: { sky: ['lead', 3], what: 'peak', x: 15, tone: ['lead', 4], sea: ['lead', 2], foam: ['lead', 5] },
+  fluyt: { sky: ['olive', 3], what: 'hill', x: 12, tone: ['olive', 2], sea: ['olive', 1], foam: ['olive', 4] },
 };
 
 /** The picture of a ship of this design (hurt or whole) as an array of colours, `CARD_W` by `CARD_H`. */
 export function paintCard({ hull: kind, hurt }) {
   const g = new Grid(), { guns = [], masts = [] } = hurt ?? {};
-  const { sea, crest, foam } = SCENES[kind](g);
+  const { sky, what, x: at, tone, sea, foam } = SCENES[kind];
+  g.box(0, 0, CARD_W - 1, SKY, sky);
+  SKIES[what](g, tone, at);
   g.box(0, SKY + 1, CARD_W - 1, CARD_H - 1, sea);
   // Her guns are numbered from one end of a side and then the other side: the ones shown are the first side's, or whichever side's lost most.
   const each = kind === 'line' ? 7 : kind === 'frigate' ? 5 : 4, half = (n) => guns.filter((k) => Math.floor(k / each) === n).map((k) => k % each), gone = new Set([half(0), half(1)].sort((a, b) => b.length - a.length)[0]);
   SHIPS[kind](g, gone, new Set(masts));
-  // The sea about her: what she throws aside, and a few crests.
+  // The sea about her, and what she throws aside.
   g.box(0, WATER + 1, CARD_W - 1, CARD_H - 1, sea);
   if (['galley', 'gunboat', 'rowboat'].includes(kind)) for (const x of kind === 'galley' ? [6, 8, 10, 12, 14, 16, 18, 20] : kind === 'gunboat' ? [9, 12, 15, 18] : [1, 9, 21]) g.dot(x, WATER + 1, ['wood', 6]);
   for (const [x, x2, y] of [[3, 7, WATER], [9, 10, WATER], [13, 15, WATER], [19, 20, WATER], [2, 5, WATER + 1]]) if (y > WATER || !['rowboat'].includes(kind)) g.box(x, y, x2, y, foam);
-  for (const [x, x2, y] of [[9, 12, 21], [17, 21, 22], [0, 2, 22]]) g.box(x, y, x2, y, crest);
   return g.words;
 }
 
