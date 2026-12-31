@@ -1,5 +1,10 @@
 // Tiny synthesised sound effects (no audio files needed).
 
+import { asleep, onSleep } from './awake.js';
+
+/** Seconds the sound takes to die away, before the whole of it's stopped. */
+const HUSH = 0.3;
+
 export class Audio {
   constructor() {
     this.ctx = null;
@@ -7,14 +12,24 @@ export class Audio {
     this.enabled = true;
     this.noise = null;
     this.lastShot = 0;
+    onSleep(() => this.#heed());
+  }
+
+  /**
+   * Have the sound going only while it's on and there's somebody there to hear it. The surf never ends of itself, and sounding it costs a phone's battery
+   * as much when it can't be heard as when it can: turned down to nothing isn't enough, it must be stopped.
+   */
+  #heed() {
+    if (!this.ctx) return;
+    clearTimeout(this.hushing);
+    if (asleep()) this.ctx.suspend();
+    else if (this.enabled) this.ctx.resume();
+    else this.hushing = setTimeout(() => this.ctx.suspend(), HUSH * 1000);
   }
 
   /** Must be called from a user gesture. */
   unlock() {
-    if (this.ctx) {
-      if (this.ctx.state === 'suspended') this.ctx.resume();
-      return;
-    }
+    if (this.ctx) { this.#heed(); return; }
     const AC = window.AudioContext || window.webkitAudioContext;
     if (!AC) return;
     this.ctx = new AC();
@@ -27,11 +42,13 @@ export class Audio {
     const d = this.noise.getChannelData(0);
     for (let i = 0; i < len; i++) d[i] = Math.random() * 2 - 1;
     this.#ambience();
+    this.#heed();
   }
 
   setEnabled(on) {
     this.enabled = on;
     if (this.master) this.master.gain.setTargetAtTime(on ? 0.7 : 0, this.ctx.currentTime, 0.05);
+    this.#heed();
   }
 
   #noiseSource() {

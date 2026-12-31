@@ -13,6 +13,7 @@ import { townOf as ottoman } from './ottoman.js';
 import { Packed, scratch } from './packed.js';
 import { ART_UNIT as U, hash } from './pixels.js';
 import { RAMPS, SHADE, paletteEpoch } from './palette.js';
+import { asleep, onSleep } from './awake.js';
 import { inBox } from './util.js';
 
 /** What stands in a town, by the `style` of its plan: the Barbary Coast's, unless it says. */
@@ -455,6 +456,7 @@ export class TownPicture {
   /** Have it painted, a strip at a time: by a few hands below, each a share of it, or here, `pace` letting a frame in now and then. Resolves once it's all done, or given up. */
   async paint(pace) {
     if (this.stopped) return;
+    this.awake = onSleep((away) => { for (const { hand } of this.#hands) hand.postMessage({ hush: away }); });
     const { plan, clear, rows } = this, many = Math.max(1, Math.min(quiet(plan) ? HANDS / 2 : HANDS, (navigator.hardwareConcurrency || 2) - 1));
     try {
       await Promise.all(Array.from({ length: many }, (_, n) => new Promise((go, no) => {
@@ -464,6 +466,7 @@ export class TownPicture {
         hand.onerror = no;
         this.#hands.push({ hand, go });
         hand.postMessage({ plan, clear: clear.map((p) => p.recipe), strips });
+        if (asleep()) hand.postMessage({ hush: true });
       })));
     } catch {
       this.#dismiss();
@@ -474,7 +477,7 @@ export class TownPicture {
     this.#dismiss();
   }
 
-  #dismiss() { for (const { hand, go } of this.#hands.splice(0)) { hand.terminate(); go(); } }
+  #dismiss() { this.awake?.(); for (const { hand, go } of this.#hands.splice(0)) { hand.terminate(); go(); } }
 
   /** Give it up, half painted or not. */
   stop() { this.stopped = true; this.#dismiss(); }

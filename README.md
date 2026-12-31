@@ -847,6 +847,7 @@ All code is plain ES modules in `js/`:
 | `mapPage.js`, `sketch.js`, `sketchWorker.js` | The page to change a map, and its little picture |
 | `picker.js` | The shipyard, that page's other half: choosing each ship's design |
 | `audio.js` | Synthesised sound effects (Web Audio, no files) |
+| `awake.js` | Stops everything while the page is out of sight |
 
 Game logic (`shipyard`, `deckPlan`, `movement`, `ship`, `shipboard`, `fire`, `combat`, `boarding`, `fleet`, `ai`, `campaign`, `captains`, `errand`) has no rendering dependencies, so it can run headless in Node.
 

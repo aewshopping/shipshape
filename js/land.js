@@ -6,6 +6,7 @@
 // The island is made in its own frame (its survey's `bounds`, `chart.js`) and laid beside the deployment zones by an
 // offset (`placeIsland`). Each chart code makes its own island; the trees and rocks are painted once a light for all.
 
+import { asleep, woken } from './awake.js';
 import { hash, ART_UNIT as U, canvasOf, freshContext, onShortage, retire } from './pixels.js';
 import { OPEN, fbm, Chart, AWASH, RIM, SKERRIES, groundSquares, openSea } from './chart.js';
 import { inBox } from './util.js';
@@ -471,11 +472,13 @@ const DRAFT = 8;    // texels to one of the first draft of the ground
 const WORK = { draft: 60, plants: 110, depths: 80, bluffs: 900, forts: 280, surf: 0.17 };
 let turns = null; // the way in and out for `tick`'s messages, and who's waiting on one
 /** Let whatever's waiting have its turn, a frame if it's time for one. (By a message to itself: a timer set again and again is held back 4 ms each time, which came to a second or more over a port.) */
-const tick = () => new Promise((go) => {
+const turn = () => new Promise((go) => {
   if (!turns) { const { port1, port2 } = new MessageChannel(); turns = { out: port2, waiting: [] }; port1.onmessage = () => turns.waiting.shift()(); }
   turns.waiting.push(go);
   turns.out.postMessage(0);
 });
+/** ...but no land's made with nobody there to see it: put away, it waits till it's brought out again. */
+const tick = async () => { await turn(); if (asleep()) await woken(); };
 const SLICE = 12, SLICE_MOST = 40; // milliseconds of making land before a frame is let in, and the most of them where the frames themselves take long
 /** A pause for a frame, taken only when the work has run `SLICE` since the last, or as long as that last frame took: where they're slow, the land would be all day about it. */
 function pacer() {
@@ -589,7 +592,7 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   /** The canvas of a square of it, made at first need, set to be painted in texels of the whole map. */
   const paperOn = async (sq) => {
     let paper = sq.cv?.getContext('2d');
-    while (!paper && !map.dropped) if (!(paper = freshContext(Math.ceil((sq.i1 - sq.i0 + 2 * sq.rim) / sq.coarse), Math.ceil((sq.j1 - sq.j0 + 2 * sq.rim) / sq.coarse)))) await new Promise((r) => setTimeout(r, GROUND_WAIT)); // (no canvas memory: it's made when there's some)
+    while (!paper && !map.dropped) if (!(paper = freshContext(Math.ceil((sq.i1 - sq.i0 + 2 * sq.rim) / sq.coarse), Math.ceil((sq.j1 - sq.j0 + 2 * sq.rim) / sq.coarse)))) { await new Promise((r) => setTimeout(r, GROUND_WAIT)); await woken(); } // (no canvas memory: it's made when there's some)
     if (map.dropped) { if (paper && !sq.cv) retire(paper.canvas); return null; }
     sq.cv = paper.canvas;
     paper.setTransform(1 / sq.coarse, 0, 0, 1 / sq.coarse, (sq.rim - sq.i0) / sq.coarse, (sq.rim - sq.j0) / sq.coarse);
