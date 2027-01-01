@@ -35,15 +35,17 @@
 .deck-spaces { flex: 0 0 auto; display: flex; gap: 12px; }
 .deck-column { --side: var(--w); display: flex; flex-direction: column; align-items: center; gap: 8px; width: var(--side); }
 .deck-page[data-spaces="2"] .deck-column { --side: 160px; }
-.deck-page[data-spaces="3"] .deck-spaces { gap: 8px; }
-.deck-page[data-spaces="3"] .deck-column { --side: min(126px, calc((100vw - 40px) / 3)); } /* (the breadth for the longest of them in two lines) */
-.deck-skills { width: 100%; min-height: 74px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; line-height: 17px; }
-.deck-skills p { display: flex; align-items: flex-start; gap: 5px; margin: 0; min-height: 34px; }
-.deck-skills i { flex: 0 0 auto; padding: 1px; border-radius: 3px; background: #12384f; }
-.deck-skills svg { display: block; width: 16px; height: 16px; }
-.deck-skills span { letter-spacing: -0.02em; }
-.deck-page[data-spaces="2"] .deck-skills { min-height: 55px; gap: 2px; }
-.deck-page[data-spaces="2"] .deck-skills p { min-height: 18px; }
+@media (max-width: 759px) {
+  .deck-page[data-spaces="3"] .deck-spaces { gap: 8px; }
+  .deck-page[data-spaces="3"] .deck-column { --side: min(126px, calc((100vw - 40px) / 3)); } /* (the breadth for the longest of them in two lines) */
+}
+.good-at { width: 100%; min-height: 74px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; line-height: 17px; }
+.good-at p { display: flex; align-items: flex-start; gap: 5px; margin: 0; min-height: 34px; }
+.good-at i { flex: 0 0 auto; padding: 1px; border-radius: 3px; background: #12384f; }
+.good-at svg { display: block; width: 16px; height: 16px; }
+.good-at span { letter-spacing: -0.02em; }
+.deck-page[data-spaces="2"] .good-at { min-height: 55px; gap: 2px; }
+.deck-page[data-spaces="2"] .good-at p { min-height: 18px; }
 .deck-page[data-spaces="1"] .deck-column {
   display: grid;
   width: auto;
@@ -52,8 +54,8 @@
   grid-template-rows: auto 1fr auto auto;
   justify-items: center;
 }
-.deck-page[data-spaces="1"] .deck-skills { grid-area: skills; min-height: 0; width: auto; gap: 2px; }
-.deck-page[data-spaces="1"] .deck-skills p { min-height: 18px; }
+.deck-page[data-spaces="1"] .good-at { grid-area: skills; min-height: 0; width: auto; gap: 2px; }
+.deck-page[data-spaces="1"] .good-at p { min-height: 18px; }
 .deck-page[data-spaces="1"] .space[data-kind="captain"] { grid-area: captain; }
 .deck-page[data-spaces="1"] .space[data-kind="ship"] { grid-area: ship; }
 .deck-page[data-spaces="1"] .crew-card { grid-area: crew; height: 92px; }
@@ -101,7 +103,7 @@
 
 /* (Clear of the chart's border, under the page's name.) */
 .deck-page .muster-head { margin-bottom: 5px; }
-.space[data-kind="captain"] { height: 108px; }
+.space[data-kind="captain"] { height: 86px; }
 .space[data-kind="ship"] { height: var(--tall); }
 .space > span, .space > .playing-card { grid-area: 1 / 1; }
 
@@ -132,7 +134,7 @@
 }
 
 .muster .playing-card { color: #14283a; font: inherit; font-size: 15px; line-height: 1.15; }
-.playing-card.captain { height: 108px; --rim: #2f6dff; }
+.playing-card.captain { height: 86px; --rim: #2f6dff; }
 .playing-card.ship { height: var(--tall); }
 .playing-card[data-rim="wood"] { --rim: #8a5a30; }
 .playing-card[data-rim="bronze"] { --rim: #c98338; }
@@ -156,16 +158,11 @@
 .playing-card b { margin-top: 3px; font-weight: 800; letter-spacing: -0.02em; }
 .playing-card em { font-style: normal; color: #4c5f6c; letter-spacing: -0.07em; margin: 0 -2px; padding: 0; }
 .playing-card svg { display: block; width: 16px; height: 16px; }
-/* The two things a captain's good at, and how good at each: under his name, side by side. */
-.playing-card .skills { display: flex; justify-content: center; align-items: center; gap: 3px; margin-top: 3px; }
-.playing-card .skills i { padding: 1px; border-radius: 3px; background: #12384f; }
-.playing-card .skills .pips + i { margin-left: 4px; }
+/* The two things a captain's good at, and how good at each: on the card held up close, and as one's to be made better. */
 .pips { display: inline-flex; gap: 2px; vertical-align: 1px; }
 .pips u { width: 9px; height: 9px; border-radius: 50%; border: 2px solid currentColor; opacity: 0.45; }
 .pips u.full { background: #e0941a; border-color: #b8690a; opacity: 1; }
 .pips u.next { border-color: #e0941a; opacity: 1; }
-.playing-card .pips { gap: 1px; }
-.playing-card .pips u { width: 6px; height: 6px; border-width: 1px; }
 /* Her guns and her hands, on a strip of the sea at the foot of her picture. */
 .playing-card .carries { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 10px; height: 20px; background: rgba(8, 24, 38, 0.66); color: #fff; font-weight: 700; }
 .playing-card .carries > span { display: flex; align-items: center; gap: 3px; }
@@ -208,12 +205,11 @@
 .look-face:has(.sailor) { --w: 180px; }
 .look-face .playing-card { cursor: default; pointer-events: none; }
 .look-face .playing-card.ship { --tall: 288px; }
-.look-face .playing-card.captain { height: 172px; }
+.look-face .playing-card.captain { height: 140px; }
 .look-face .playing-card.captain .art { height: 104px; background-size: 240px 120px; background-position: calc(50% + 6px) -4px; }
 .look-face .playing-card.captain .art img { width: 96px; height: 96px; margin-top: 8px; translate: 6px 0; }
 .look-face .playing-card b { font-size: 19px; }
 .look-face .playing-card em { font-size: 16px; }
-.look-face .skills { display: none; }
 .look-words { margin: 12px 0; font-size: 16px; line-height: 1.35; }
 .look-words p { margin: 4px 0; }
 .look-words .skill { display: flex; gap: 10px; align-items: center; margin: 8px 0; }
@@ -256,7 +252,7 @@
 @media (min-height: 1000px), (min-width: 760px) {
   .hand-tabs { display: none; }
   .deck-page[data-hand] .hand[data-kind] { display: flex; }
-  .hand[data-kind="captain"] { height: 126px; }
+  .hand[data-kind="captain"] { height: 104px; }
 }
 @media (min-width: 760px) {
   .deck-page { --w: 126px; }
@@ -277,10 +273,10 @@
     grid-template-rows: auto 1fr auto auto;
     justify-items: center;
   }
-  .deck-page[data-spaces] .deck-skills { grid-area: skills; min-height: 0; width: auto; gap: 2px; }
-  .deck-page[data-spaces] .deck-skills p { min-height: 18px; }
+  .deck-page[data-spaces] .good-at { grid-area: skills; min-height: 0; width: auto; gap: 2px; }
+  .deck-page[data-spaces] .good-at p { min-height: 18px; }
   .deck-page[data-spaces] .space[data-kind="captain"] { grid-area: captain; }
   .deck-page[data-spaces] .space[data-kind="ship"] { grid-area: ship; }
-  .deck-page[data-spaces] .crew-card { grid-area: crew; height: 92px; }
+  .deck-page[data-spaces] .crew-card { grid-area: crew; height: 74px; }
   .deck-page[data-spaces] .crew-step { grid-area: step; }
 }

@@ -42,7 +42,7 @@ export const pips = (level, next = 0) => `<span class="pips" role="img" aria-lab
 /** A card's front: a captain's or a ship's, `name` being what the player calls himself. */
 export function faceOf(card, item, name) {
   if (item.key) {
-    card.innerHTML = `<span class="art" style="background-image:${backdrop(item)}"><img alt="" src="${portrait(sitter(item))}"></span><b></b><span class="skills" aria-hidden="true">${Object.entries(item.skills).map(([k, level]) => `<i>${SKILL_ICONS[k]}</i>${pips(level)}`).join('')}</span>`;
+    card.innerHTML = `<span class="art" style="background-image:${backdrop(item)}"><img alt="" src="${portrait(sitter(item))}"></span><b></b>`;
     card.querySelector('b').textContent = item.admiral ? name : CAPTAINS[item.key].short ?? item.name;
     card.setAttribute('aria-label', `Captain ${item.admiral ? name : item.name}: ${Object.entries(item.skills).map(([k, level]) => `${SKILLS[k].name}, level ${level}`).join('; ')}`);
     return;
@@ -68,7 +68,7 @@ export function showDeck(root, campaign, place, { title = '', word = '', onChang
       <header class="muster-head"><h2></h2></header>
       <p class="hint deck-word"></p>
       <main class="deck-table"><div class="deck-said"><p class="deck-words" aria-hidden="true"><b></b><u></u></p><p class="deck-all"></p></div><div class="deck-spaces">${Array.from({ length: most }, (_, k) => `
-        <div class="deck-column"><div class="space" data-kind="captain" data-k="${k}"><span>Captain</span></div><div class="deck-skills" data-k="${k}"></div><div class="space" data-kind="ship" data-k="${k}"><span>Ship</span></div>
+        <div class="deck-column"><div class="space" data-kind="captain" data-k="${k}"><span>Captain</span></div><div class="good-at" data-k="${k}"></div><div class="space" data-kind="ship" data-k="${k}"><span>Ship</span></div>
           <button class="crew-card" type="button" data-k="${k}"><canvas></canvas><b></b></button>
           <div class="crew-step" data-k="${k}"><button class="step" type="button" data-by="-1" aria-label="A sailor ashore">−</button><button class="step" type="button" data-by="1" aria-label="A sailor aboard">+</button></div></div>`).join('')}</div></main>
       <section class="deck-hand">
@@ -137,7 +137,7 @@ export function showDeck(root, campaign, place, { title = '', word = '', onChang
     const { aboard } = campaign.companies, { sailing } = campaign;
     campaign.deck.slice(0, most).forEach((d, k) => {
       const ship = campaign.fleet.find((s) => s.name === d.ship), captain = campaign.captains.find((m) => m.key === d.captain), [card] = page.querySelectorAll(`.crew-card[data-k="${k}"]`);
-      page.querySelector(`.deck-skills[data-k="${k}"]`).innerHTML = captain ? Object.entries(captain.skills).map(([key, level]) => `<p><i>${SKILL_ICONS[key]}</i><span>${skillBrief(key, level)}</span></p>`).join('') : '';
+      page.querySelector(`.good-at[data-k="${k}"]`).innerHTML = captain ? Object.entries(captain.skills).map(([key, level]) => `<p><i>${SKILL_ICONS[key]}</i><span>${skillBrief(key, level)}</span></p>`).join('') : '';
       crowds[k].show(ship ? aboard[sailing.indexOf(ship)].map((m, i) => (i ? m : { ...m, captain: true, of: m })) : []);
       card.disabled = !ship;
       card.querySelector('b').textContent = ship ? `${ship.hands} of ${mostHands(ship)}` : 'Crew';
