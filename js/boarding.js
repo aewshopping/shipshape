@@ -975,7 +975,7 @@ export class Boarding {
    * stands by where he is until one is free. With none left there, he crosses to
    * the nearest deck in the group with enemies on it, by way of any ship lying between (`#next`), and so on till none
    * are left: leaping where the ships are nearest, if that's near enough, else along the grappling ropes. Boarders
-   * recalled (their captain has ordered Defend) make for their own ship the same way, cross
+   * recalled (their captain has turned Board off) make for their own ship the same way, cross
    * back and are given places repelling boarders; cut off from her, with the
    * ships apart, they have no choice but to fight on (or, on a consort's deck, to join her crew). One who has come to
    * command his ship while he was over there, her captain fallen, is wanted home whatever the orders.

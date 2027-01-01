@@ -1,11 +1,23 @@
 /* The crew orders' buttons, and the speaking trumpet that opens them. */
 
-/* Three to a row, low and wide: a duel's fit on one row, a fleet's, or a grapple's, on two. */
-#order-set { flex: 1 1 auto; display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+/* A row to each kind of order, under its name: those for the fight, and those for the ship and her people. All keep their places, dimmed while there's no use for them. */
+#order-set { flex: 1 1 auto; display: grid; gap: 6px; }
+.order-group { display: grid; grid-template-columns: repeat(3, 1fr); gap: 2px 6px; }
+
+.order-kind {
+  grid-column: 1 / -1;
+  padding-left: 4px;
+  font-size: 15px;
+  font-weight: 700;
+  line-height: 18px;
+  color: var(--ink);
+  text-shadow: 0 0 3px #061424, 0 1px 3px #061424, 0 0 6px #061424;
+  pointer-events: none;
+}
 
 #order-set.hidden { display: none; }
 
-/* Grapple, tow, board or defend, strike, transfer and target: a picture beside a word, lit up gold when given. */
+/* Target, grapple, board, tow, transfer and strike: a picture beside a word, lit up gold when given. */
 .order-btn {
   min-width: 0;
   min-height: 46px;
@@ -40,20 +52,13 @@
 .order-dot.hidden { display: none; }
 .order-btn.on { background: var(--gold); color: #3a2300; border-color: #fff3c4; }
 
-/* Tow only with a consort, board or defend only while she's in a grapple, a target only with enemies to choose from. */
-.order-btn.hidden { display: none; }
-
 /* Striking, scuttling or burning her: red once given. */
 #btn-surrender.on { background: #c0392b; color: #fff; border-color: #fff3c4; }
 
 /* On the narrowest phones each gives a little, so three still fit beside the trumpet. */
 @media (max-width: 374px) {
-  #order-set { gap: 4px; }
+  .order-group { column-gap: 4px; }
   #order-set .order-btn { gap: 3px; }
   #order-set .order-ico { width: 18px; height: 18px; flex-basis: 18px; }
   .order-word { letter-spacing: -0.02em; }
 }
-
-#btn-board .defend { display: none; }
-#btn-board:not(.on) .attack { display: none; }
-#btn-board:not(.on) .defend { display: block; }

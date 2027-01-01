@@ -274,9 +274,9 @@ code is expected to match it.
   `scuttle` and `burn` (`ENDINGS` in `game.js`: one of the three at most, chosen in the strike button's sheet, `askEnding`),
   and `transfers` (parties of hands to send, `{to, n}`) last one turn: `beginTurn` clears them once copied, and
   `beginPlanning` clears them too; `board` is cleared there unless she's in a grapple (`game.#grappled`), which is
-  also when the UI shows its button; the same goes for the AI. A boat is sent to another ship by `boat.orders.to`,
+  also when the UI lights its button; the same goes for the AI. A boat is sent to another ship by `boat.orders.to`,
   copied to `boat.retarget` when the ships sail. All of these sit behind the crew-orders trumpet (`#btn-orders`,
-  `ui.toggleOrderSet`).
+  `ui.toggleOrderSet`; put away as each captain ends his orders and as the turn ends, the owner's), in two rows by their kind, `.order-group`: for the fight, and for the ship and her people. Each keeps its place, dimmed when it's no use.
   `ship.orders.target` (an enemy, or null) stands too: `#firstOf` puts her at the head of the ships her guns try, and
   `mortarMark` lays on her if it can. The player gives it by the Target button (`toggleTarget`, `picking.mark`, the map cleared
   as for a tow, `#choosing`, then `#mark`), for the ship in hand alone, never her fleet (the owner's choice), shown only with two or more enemies (`#mayMark`); a plain
@@ -555,7 +555,7 @@ code is expected to match it.
   `#tooFew` counts; event `shared`. So parting alone never makes a ship strike (but men left behind on an enemy's deck count for neither).
 * **A ship lost among friends** (`#shelter` in `boarding.js`, called by `abandon`, for either side alike). Boarders on her deck go home; her own people sign on (`#signOn`, at once, so the berths they take are counted)
   with the nearest friend in her group, nearest the rail first, up to `berthsFree`, then the next; hers already on a friend's deck join her there; hers on an enemy's deck get what berths are left with the friend
-  nearest that deck and fight on (`c.pressOn`: not recalled by her standing Defend till nobody's left to fight or she orders Board). The rest on deck go to the raft. `#quit` sends each by a `run` crossing if the way's open and the rail
+  nearest that deck and fight on (`c.pressOn`: not recalled for want of an order to board till nobody's left to fight or she orders Board). The rest on deck go to the raft. `#quit` sends each by a `run` crossing if the way's open and the rail
   within `TRANSFER.leaveBy`, else a `swim` one: `#swim` carries him through the water (`at`, in the world), round the hulls in his way (`wayRound`), to her side wherever she's got to, however long it takes, and `overboard.js` only draws him there.
   He swims on between turns too: `game.frame` calls `boarding.swimOn` whenever the ships lie still (the one part of the rules that runs while the captains plan; a headless run needn't call it). If she goes down first, he turns for the next friend or the raft. Event `sheltered` (`to`, `swam`). `Combat.#tooFew` waits a step while a
   ship of the group has sunk and isn't yet left (`rafted`), so her friend is judged with her people in. A ship blown up has no group left: her survivors are all on the raft.

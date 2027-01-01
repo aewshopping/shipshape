@@ -438,20 +438,18 @@ export class UI {
   }
 
   /**
-   * The crew orders: grapple (`hooked`: the one ship her irons are for, if any), tow (only with a consort, `towable`; choosing one, ordered or on a line, `tow`; `towing` and `towedBy`: the names of the ships at the other ends), board or defend (only while she's in a grapple,
-   * `grappled`), strike (`ending`: which way she's to be given up this turn, `surrender`, `scuttle` or `burn`, if any), and transfer (`transfers`: parties ordered across this
-   * turn; `picking`: choosing the ship to send them to, `'fort'` from a battery), and target (only where there's a choice of enemies, `markable`; `marked`:
+   * The crew orders: grapple (`hooked`: the one ship her irons are for, if any), tow (dimmed but with a consort, `towable`; choosing one, ordered or on a line, `tow`; `towing` and `towedBy`: the names of the ships at the other ends), board (dimmed but while she's in a grapple,
+   * `grappled`; off, her hands stay home and repel boarders), strike (`ending`: which way she's to be given up this turn, `surrender`, `scuttle` or `burn`, if any), and transfer (`transfers`: parties ordered across this
+   * turn; `picking`: choosing the ship to send them to, `'fort'` from a battery), and target (dimmed but where there's a choice of enemies, `markable`; `marked`:
    * the name of the one to be fired on first, if any; `marking`: choosing her). A gold dot on the
    * trumpet tells of any order given while they're hidden.
    */
   setBoarding({ grapple, hooked = null, towable = false, tow = false, towing = null, towedBy = null, board, ending = null, enabled, sends = enabled, grappled = true, transfers = 0, picking = false, markable = false, marking = false, marked = null }) {
     this.grappleBtn.disabled = !enabled;
-    this.boardBtn.disabled = !enabled;
+    this.boardBtn.disabled = !enabled || !grappled;
     this.surrenderBtn.disabled = !enabled;
     this.transferBtn.disabled = !sends;
-    this.boardBtn.classList.toggle('hidden', !grappled);
-    this.targetBtn.disabled = !enabled;
-    this.targetBtn.classList.toggle('hidden', !markable);
+    this.targetBtn.disabled = !enabled || !markable;
     this.targetBtn.classList.toggle('on', marking || !!marked);
     this.targetBtn.setAttribute('aria-pressed', String(marking || !!marked));
     const mark = marked ? `Firing on ${marked} first: tap to fire at will (M)` : TARGET_TITLE;
@@ -472,8 +470,7 @@ export class UI {
     this.grappleBtn.setAttribute('aria-pressed', String(grapple));
     const gt = grapple ? `Grappling ${hooked ?? 'any enemy or neutral in reach'}: tap to cast off (G)` : GRAPPLE_TITLE;
     if (this.grappleBtn.title !== gt) this.grappleBtn.title = gt;
-    this.towBtn.disabled = !enabled;
-    this.towBtn.classList.toggle('hidden', !towable && !tow);
+    this.towBtn.disabled = !enabled || !(towable || tow);
     this.towBtn.classList.toggle('on', tow);
     this.towBtn.setAttribute('aria-pressed', String(tow));
     const ww = this.towBtn.querySelector('.order-word');
@@ -481,11 +478,8 @@ export class UI {
     if (ww.textContent !== wd) ww.textContent = wd;
     const wt = towing ? `Towing the ${towing}: tap to release her (W)` : towedBy ? `${TOW_TITLE}. The ${towedBy} has her in tow` : TOW_TITLE;
     if (this.towBtn.title !== wt) this.towBtn.title = wt;
-    this.boardBtn.classList.toggle('on', board);
-    this.boardBtn.setAttribute('aria-pressed', String(board));
-    const word = this.boardBtn.querySelector('.order-word');
-    const text = board ? 'Board' : 'Defend';
-    if (word.textContent !== text) word.textContent = text;
+    this.boardBtn.classList.toggle('on', grappled && board);
+    this.boardBtn.setAttribute('aria-pressed', String(grappled && board));
   }
 
   onView(cb) { this.viewBtn.addEventListener('click', cb); }

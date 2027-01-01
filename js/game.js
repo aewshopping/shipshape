@@ -2217,6 +2217,7 @@ export class Game {
     this.#closeSheet();
     if (this.mode === 'two') this.looks[this.planTeam] = { zoom: this.rig.zoom, follow: !!this.rig.follow };
     this.rig.release();
+    this.ui.toggleOrderSet(false);
     if (!this.running || !this.simTime) this.deck.close(); // the ships sail, or the next captain takes the helm, with a clear sea
     // His fleets follow their flagships, and the captains of ships left to them give theirs, knowing his.
     if (this.planTeam && this.fleetOf(this.planTeam).some((s) => s.alive)) {
@@ -2335,6 +2336,7 @@ export class Game {
 
   #endTurn() {
     this.#tellTurn();
+    this.ui.toggleOrderSet(false); // (he may have had them out to look at as they sailed)
     // Ships come up close to their stations in a fleet are laid in them.
     for (const team of ['player', 'enemy']) for (const line of this.lines[team]) line.snap(this.ships);
     if (this.#decided) {
@@ -2644,7 +2646,7 @@ export class Game {
     });
   }
 
-  /** Turn a standing order on or off: grapple, or board rather than defend, which is only for a ship in a grapple. */
+  /** Turn a standing order on or off: grapple, or board (off, her hands stay home and repel), which is only for a ship in a grapple. */
   toggleOrder(key) {
     if (this.phase !== 'planning' || this.curtain || !this.planner.alive || this.planner.robot) return;
     if (key === 'board' && !this.#grappled(this.planner)) return;
@@ -3199,7 +3201,6 @@ export class Game {
         ready: ready > 0,
       });
     }
-    // Board or defend, and strike, are only shown while she's in a grapple.
     this.ui.setBoarding({
       grapple: !!orders.grapple || this.#heldBy(p).length > 0, hooked: orders.grapple ? orders.grappleTo?.name ?? null : null,
       towable: this.#consorts(p).length > 0, tow: !!this.picking?.tow || !!orders.tow, towing: orders.tow?.name ?? null, towedBy: planning ? this.#towerOf(p)?.name ?? null : null, board: !!orders.board, ending: planning ? endingOf(p) : null, enabled: can, sends: planning && this.#maySend(p), grappled: this.#grappled(p),

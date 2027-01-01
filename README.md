@@ -31,9 +31,9 @@ Controls work with touch, mouse or pen.
   change it. Against the computer there's one more place after 2×, **>>**: **Set Sail** becomes **Continuous Sailing**,
   and your ships sail on turn after turn, holding their courses and orders as if you'd touched nothing, at the speed
   shown before. Tap **Turn-based Sailing** to stop for orders again at the end of the turn.
-* **Crew orders:** the speaking trumpet beside the guns shows or hides them: **Grapple**, **Tow** (only with
-  another ship on your side), **Strike**, **Transfer**, **Target** (only with more than one enemy, or a neutral, to choose from) and
-  **Board**/**Defend** (only while grappled to an enemy). A gold dot on the trumpet means an order is given.
+* **Crew orders:** the speaking trumpet beside the guns shows or hides them, and they're put away as the ships sail. For the **fight**:
+  **Target** (with more than one enemy, or a neutral, to choose from), **Grapple** and **Board** (while grappled to an enemy). For the **ship** and her people:
+  **Tow** (with another ship on your side), **Transfer** and **Strike**. One that's no use just now is dimmed. A gold dot on the trumpet means an order is given.
 * **Heave a gun over the side:** tap the gun on your ship's condition panel while you plan, then **Yes**.
 * **Deploy:** before the first turn, drag your ships about your zone, and turn the one in hand by the gold knob
   ahead of her bow (a tap on the sea moves her there). Draw the knob in toward her to start her slower, out along its
@@ -286,8 +286,8 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   water her bailers can bail with buckets, which keeps down a small leak but not a shot hole. The oars come first
   in her crew orders, so put the bailers above them if she's filling. Her crew never strike: they fight on until the last
   of them falls. One of them is enough to grapple a ship, leaving his oar to throw as she comes in reach, and the iron
-  then holds with nobody at it until you cast off. A man alone in her sits amidships and pulls two oars, and **Defend**
-  or **Board** goes for him too, her captain included.
+  then holds with nobody at it until you cast off. A man alone in her sits amidships and pulls two oars, and **Board**,
+  on or off, goes for him too, her captain included.
 * **Batteries.** A port has its own, fixed at their posts. Anywhere else, for now, a gun battery is chosen and placed like a ship, anywhere in your zone, and turned to face the
   enemy; there it stays. Its heavy guns fire ahead only (45° either way). It has no sails, helm, pumps or hold, and nothing fills or
   shifts it. It has no captain either, so its people fight without the heart one gives (see **Boarding**). It has walls to the front and sides, and its back is open. In a port it stands on the shore. A shot gets in only if its path takes it through one of the
@@ -638,8 +638,7 @@ afloat, wherever she lies.
   ship about, they're all outlined, in green if the irons will reach her this turn: tap the one you want, enemy or one of
   your own, or tap the sea to grapple the first enemy or neutral who comes in reach. A dashed line shows whom the irons are for until they hold; if that's any
   ship, it runs to the likeliest one, once she's near. A ship throws her irons at one ship at a time. Once grappled to an enemy (or locked by a
-  ram), **Defend** / **Board** (**B**) appears: your hands stay home and repel boarders, or the boarding party goes
-  over. Grapple and Board stand from turn to turn.
+  ram), you may order **Board** (**B**): on, the boarding party goes over; off, your hands stay home and repel boarders. Grapple and Board stand from turn to turn.
 * **Grappling.** Four hands take the irons and wait at the rail where the ships will meet. When the gap is down to 20
   units and the ships aren't passing faster than 20 units a second, they throw. The lines haul in at 4 units a second
   and pull only when taut, so a grappled ship can still ram. Once the hulls meet, the two ships make one way between
@@ -668,7 +667,7 @@ afloat, wherever she lies.
 * **Crossing.** Within 2½ units, the boarding party leaps across where the hulls are nearest. Further off, up to 10 units,
   they go to the grappling ropes and climb across, hanging beneath by hands and heels, one behind another. How
   many go is set by where **Marines** stand in the crew orders: every hand not needed above it. Each boarder
-  takes on the nearest enemy not already fighting. Switch back to **Defend** to call them home. A ship with enemies
+  takes on the nearest enemy not already fighting. Turn **Board** off to call them home. A ship with enemies
   on her deck sends her boarding party at them, lashed or not.
 * **Repelling boarders.** The repellers stand fast where they are, shoot their muskets, and fight only a boarder who
   comes right up to them.
