@@ -195,6 +195,10 @@ their muskets play on them (`musketAfoot`). A party going back to its ship goes 
 lit, and its people run (`board.fleeing`, job `flee`, unless the enemy's inside) out by the open side to `FORT.safe` off (`boarding.#runClear`, each at `c.afoot`), or down the way made for them where it's part of a port's fort (`#wayOut`), where they stand in the open: a raft in all but name (`ashore`, `drawStanders`). `blastAfoot` takes any not far
 enough, and nobody inside lives.
 
+**A shell on the steps.** Every battery's weakness (the owner's): a mortar's shell any part of which lands on its `plan.steps` goes bounding down them and blows it up, stone or wood. So every plan must have `steps`: their box is what the rules go by, their head
+at −x and their foot, under the wall, at +x, as `Tumble` (`fireArt.js`) has the shell go down them. Their size and how far they lie from the walls say how likely a hit is: about 1 shell in 20 from a bomb ship lying still at 200 units with the range found, which
+makes a stone battery last her about 27 turns (80 or more without it), and a wooden one about 10, as it did before, as it burns.
+
 **Explosion and ruin.** `FortBlast` runs bursts out from the magazine over whatever ground the plan covers, and `Ruin` stands there for the rest of the battle, painted from the same map of heights broken down. Both ask only `partAt` and `fortCovers` for
 the shape: **keep it so**. `ship.ruin` still parts hulls, with no blow to it (`ship.under` is what no longer does), and the computer steers round it (`inWay`).
 

@@ -312,6 +312,25 @@ export class Audio {
     this.boom(0.6, 0);
   }
 
+  /** An iron shell knocking down a flight of steps: a dull ring and a thump, the fainter the deeper it is. */
+  clank(volume = 1) {
+    if (!this.ctx || !this.enabled) return;
+    const now = this.ctx.currentTime;
+    for (const [hz, loud, long] of [[310, 0.16, 0.22], [517, 0.1, 0.14], [846, 0.05, 0.09]]) {
+      const osc = this.ctx.createOscillator();
+      osc.type = 'triangle';
+      osc.frequency.setValueAtTime(hz * (0.94 + 0.12 * volume), now);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.exponentialRampToValueAtTime(loud * volume, now + 0.004);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + long);
+      osc.connect(g).connect(this.master);
+      osc.start(now);
+      osc.stop(now + long + 0.02);
+    }
+    this.thud(0.6 * volume);
+  }
+
   /** Steel on steel: cutlasses meeting hand to hand. */
   clash(volume = 0.5) {
     if (!this.ctx || !this.enabled) return;

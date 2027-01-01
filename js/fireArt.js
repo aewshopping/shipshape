@@ -9,7 +9,7 @@
 // is decided in fire.js, shipboard.js and combat.js; the wreckage falling here
 // lands where it will, and means nothing.
 
-import { FIRE } from './config.js';
+import { FIRE, MORTAR } from './config.js';
 import { RAMPS as R, DAY, word, lightNow, onRelight, SHADE } from './palette.js';
 import { ART_UNIT as U, SUN, canvasOf, paperOf, pixelsOf, retire, hash, sunBin, thinned, thickened } from './pixels.js';
 import { ART, bake, lookOf, sunFor, GUN_CELL, SAIL_RAMP } from './sprites.js';
@@ -208,13 +208,27 @@ function ballOf(k) {
   if (!PIC.balls.has(k)) PIC.balls.set(k, paintBall(BALL_SIZES[k]));
   return PIC.balls.get(k);
 }
+/**
+ * A mortar's shell, as it's seen close to on the steps of a magazine: as big as it is in the air, then smaller the deeper it is (`SHELL_WIDE`), and each
+ * in the light, in the shade of the steps, and nearly lost in the dark.
+ */
+const SHELL_WIDE = [7, 7, 6, 5];
+function paintShells() {
+  return SHELL_WIDE.map((n) => sheet(3, 1, n, n, (shade, _, i, j) => {
+    const u = (i + 0.5) / (n / 2) - 1, v = (j + 0.5) / (n / 2) - 1, r = Math.hypot(u, v);
+    if (r > 1.06) return null;
+    const lit = -(u + v) * 0.6 - r * 0.35; // from the upper left, as everything is
+    const tone = (lit > 0.34 ? 4 : lit > 0.06 ? 3 : lit > -0.5 ? 2 : r > 0.9 ? 0 : 1) - shade;
+    return R.iron[Math.max(0, tone)];
+  }));
+}
 /** The fireballs take a moment to paint: a size a frame, beforehand, once a fire is burning anywhere. */
 function readyBall() {
   const k = BALL_SIZES.findIndex((s, i) => !PIC.balls.has(i));
   if (k >= 0) ballOf(k);
 }
 onRelight(() => {
-  PIC.smoke = PIC.blocks = PIC.gunShade = PIC.timbers = PIC.spars = null;
+  PIC.shells = PIC.smoke = PIC.blocks = PIC.gunShade = PIC.timbers = PIC.spars = null;
   PIC.rags.clear();
   PIC.balls.clear();
 });
@@ -474,6 +488,7 @@ export class Fireworks {
 
   clear() {
     for (const b of [...(this.blasts ?? []), ...(this.ruins ?? [])]) b.retire();
+    this.tumbles = []; // shells on their way down to a magazine
     this.ruins = []; // of batteries blown up, standing till the battle's over
     this.smoke = [];
     this.blasts = [];
@@ -483,7 +498,7 @@ export class Fireworks {
 
   /** Whether anything here is moving. */
   get busy() {
-    return this.smoke.length > 0 || this.blasts.some((b) => !b.over) || this.ruins.some((r) => r.alight);
+    return this.smoke.length > 0 || this.tumbles.length > 0 || this.blasts.some((b) => !b.over) || this.ruins.some((r) => r.alight);
   }
 
   /** Whether a ship blown up has yet to go down, or the worst of a battery's explosion is yet to be seen. */
@@ -501,9 +516,14 @@ export class Fireworks {
     this.smoke.push({ z: 2, vx: 0, vy: 0, vz: 3, age: 0, life: 3, from: 1.5, to: 4, wind: 2.5, kind: Math.floor(Math.random() * SMOKE_KINDS), lot: Math.random(), ship: null, ...p });
   }
 
-  /** The fire has reached her magazine: flames spout from her till she goes. */
-  fuse(ship, scorch) {
-    if (!this.blasts.some((b) => b.ship === ship)) this.blasts.push(new (ship.fort ? FortBlast : Blast)(ship, scorch, this));
+  /** The fire has reached her magazine (or, `shelled`, a shell has burst in it): flames spout from her till she goes. */
+  fuse(ship, scorch, shelled = false) {
+    if (!this.blasts.some((b) => b.ship === ship)) this.blasts.push(Object.assign(new (ship.fort ? FortBlast : Blast)(ship, scorch, this), { shelled }));
+  }
+
+  /** A shell has come down on the steps to a battery's magazine, as told by `e` (`downSteps`): off it goes down them. `knock(force)` at each step it strikes. */
+  downSteps(e, knock) {
+    this.tumbles.push(new Tumble(e, this, knock));
   }
 
   /** And up she goes. `shake(amount)` shakes the view. */
@@ -556,10 +576,12 @@ export class Fireworks {
       this.smoke[n++] = p;
     }
     this.smoke.length = n;
+    for (const t of this.tumbles) t.step(dt);
+    this.tumbles = this.tumbles.filter((t) => !t.over);
     for (const b of this.blasts) b.step(dt);
     for (const r of this.ruins) r.step(dt);
     this.blasts = this.blasts.filter((b) => {
-      const done = b.over || (!b.blown && !b.ship.exploded && (b.ship.sinking || b.ship.board.blaze.fuse === null)); // the sea reached her magazine first
+      const done = b.over || (!b.blown && !b.ship.exploded && (b.ship.sinking || (!b.shelled && b.ship.board.blaze.fuse === null))); // the sea reached her magazine first
       if (done) b.retire();
       return !done;
     });
@@ -586,8 +608,9 @@ export class Fireworks {
 
   /** The smoke and everything in the air, over every ship. */
   drawHigh(G) {
-    if (!this.smoke.length && !this.blasts.length) return;
+    if (!this.smoke.length && !this.blasts.length && !this.tumbles.length) return;
     this.#stamped(G, () => {
+      for (const t of this.tumbles) t.draw(G);
       for (const b of this.blasts) b.drawFlash(G);
       this.#drawSmoke(G);
       for (const b of this.blasts) b.drawHigh(G);
@@ -620,6 +643,128 @@ export class Fireworks {
       ctx.drawImage(cv, st * w, p.kind * w, w, w, Math.round(x - (w * d) / 2), Math.round(y - (w * d) / 2), w * d, w * d);
     }
     ctx.imageSmoothingEnabled = false;
+  }
+}
+
+// ---------------------------------------------------------------- a shell on the steps
+
+const KERB = 0.36;          // units: the kerb about the steps of a magazine (`STEPS`, fortArt.js)
+const TREADS = 5;           // how many of the steps it strikes on its way down
+const FUSE_SPARKS = [DAY.gold[3], DAY.fire[2], DAY.fire[1], DAY.fire[0]];
+
+/**
+ * A mortar's shell that has come down on the steps to a battery's magazine: it strikes, bounds up off them, comes down
+ * again at the head of the flight, and goes knocking on from step to step, turning over and over with its fuse spitting,
+ * in at the door at the foot of them. It's all over by the time the rules say it has burst down there (`MORTAR.stairs`).
+ * Where the battery lies is asked for afresh each time it's drawn, though it never goes anywhere.
+ */
+class Tumble {
+  constructor(e, works, knock) {
+    this.ship = e.ship;
+    this.works = works;
+    this.knock = knock;
+    this.t = 0;
+    this.spin = rand(0, TAU);
+    this.spark = 0;
+    const S = e.ship.plan.steps;
+    const head = S.x - S.l / 2 + KERB, foot = S.x + S.l / 2 - KERB;
+    const tread = (foot - head) / TREADS;
+    const side = S.w / 2 - KERB - 0.75; // what room it has to either side on the steps
+    const aim = clamp(e.ly - S.y, -side, side);
+    // Where it strikes, and where after each bound; `up`, how high it goes between them, and `s`, what share of the time each takes.
+    this.hops = [{ x: e.lx, y: e.ly, s: 0, up: 0, deep: 0 }];
+    for (let k = 0; k < TREADS; k++) {
+      this.hops.push({
+        x: head + (k + 0.6) * tread, y: S.y + (k % 2 ? -1 : 1) * Math.min(side, 0.3) * (1 - k / TREADS) + aim * 0.5 ** (k + 1),
+        s: k ? 1 - k * 0.07 : 2.1, up: k ? 3.1 - k * 0.45 : 7, deep: k + 1,
+      });
+    }
+    this.hops.push({ x: foot + 1.6, y: S.y, s: 0.7, up: 0.2, deep: TREADS + 2 }); // and in at the door, under the wall
+    const all = this.hops.reduce((n, h) => n + h.s, 0);
+    let at = 0;
+    for (const h of this.hops) { at += (h.s / all) * MORTAR.stairs; h.at = at; }
+    this.foot = foot;
+    this.struck = 0;
+  }
+
+  /** Whether it has gone in. */
+  get over() { return this.t >= MORTAR.stairs || this.ship.exploded; }
+
+  step(dt) {
+    this.t += dt;
+    while (this.struck < this.hops.length - 1 && this.t >= this.hops[this.struck].at) {
+      const h = this.hops[this.struck];
+      const o = toSea(this.ship, h.x, h.y);
+      this.knock?.(h.deep ? 0.75 - h.deep * 0.08 : 1);
+      // Chips of the steps, and a puff of dust off them; the most where it came down.
+      const many = h.deep ? 3 : 12;
+      for (let i = 0; i < many; i++) {
+        const a = rand(0, TAU), v = rand(2, h.deep ? 5 : 9);
+        this.works.fx.emit({ kind: 'chip', x: o.x, y: o.y, z: 0.5, vx: Math.cos(a) * v, vy: Math.sin(a) * v, vz: rand(6, h.deep ? 11 : 20), life: rand(0.35, 0.8), size: rand(0.4, 0.9), cols: this.ship.plan.wall === 'wood' ? [R.wood[4], R.wood[3]] : [4, 2].map((tone) => (R[this.ship.stone] ?? R.schist)[tone]), gravity: 42 });
+      }
+      this.struck++;
+    }
+    const s = this.at();
+    this.spin += dt * 15;
+    // Its fuse spits sparks as it goes, till it's lost in the dark.
+    this.spark += dt * 45;
+    for (; this.spark >= 1; this.spark--) {
+      const o = toSea(this.ship, s.x, s.y);
+      if (s.deep < TREADS) this.works.fx.emit({ kind: 'spark', x: o.x, y: o.y, z: s.z + 1, vx: rand(-3, 3), vy: rand(-3, 3), vz: rand(2, 8), life: rand(0.15, 0.4), size: 0.36, cols: FUSE_SPARKS, gravity: 14 });
+    }
+  }
+
+  /** Where it is now, in the battery's own frame: `z` over the steps, and how many of them `deep`. */
+  at() {
+    const k = Math.max(1, this.hops.findIndex((h) => h.at > this.t));
+    const a = this.hops[k - 1], b = this.hops[k];
+    const f = clamp01((this.t - a.at) / (b.at - a.at));
+    return { x: lerp(a.x, b.x, f), y: lerp(a.y, b.y, f), z: 4 * b.up * f * (1 - f), deep: lerp(a.deep, b.deep, f) };
+  }
+
+  /** The dark at the foot of the steps lit up by its fuse, its shadow on them, and the shell. */
+  draw(G) {
+    const { ctx, d } = G;
+    const s = this.at();
+    const o = toSea(this.ship, s.x, s.y);
+    const sink = s.deep * 0.3; // how far below the yard the step is that it's over
+    PIC.shells ??= paintShells();
+    const cells = PIC.shells[Math.min(PIC.shells.length - 1, Math.floor((s.deep / (TREADS + 1)) * PIC.shells.length))];
+    const shade = s.deep < 3.6 ? 0 : s.deep < 5 ? 1 : 2;
+    const n = Math.max(1, Math.round(cells.w * d)), p = Math.max(1, d);
+    ctx.save();
+    // What's gone in under the wall at the foot of the steps isn't seen: nothing past the last of them.
+    if (s.deep > 1) {
+      const S = this.ship.plan.steps, w = S.w / 2, back = S.l / 2 + 30;
+      const on = (x, y) => dev(G, ...Object.values(toSea(this.ship, x, y)));
+      ctx.beginPath();
+      for (const [x, y] of [[this.foot - back, -w - 4], [this.foot, -w - 4], [this.foot, w + 4], [this.foot - back, w + 4]]) ctx.lineTo(...on(x, S.y + y));
+      ctx.closePath();
+      ctx.clip();
+    }
+    const [gx, gy] = dev(G, o.x, o.y);
+    const [x, y] = dev(G, o.x, o.y, s.z - sink * 0.5);
+    ctx.globalCompositeOperation = 'multiply';
+    ctx.fillStyle = SHADE;
+    const wide = Math.max(1, Math.round(n * (1 - Math.min(0.4, s.z * 0.04)))), fall = s.z * 0.5 * d;
+    const px = (k) => Math.max(1, Math.round(k / p)) * p, sx = Math.round(gx + fall), sy = Math.round(gy + fall + n * 0.3);
+    const [w1, h1, w2, h2] = [px(wide), px(wide * 0.45), px(wide * 0.6), px(wide * 0.2)];
+    ctx.fillRect(Math.round(sx - w1 / 2), Math.round(sy - h1 / 2), w1, h1);
+    for (const end of [-1, 1]) ctx.fillRect(Math.round(sx - w2 / 2), Math.round(sy + (end * h1) / 2 - (end < 0 ? h2 : 0)), w2, h2);
+    ctx.globalCompositeOperation = 'source-over';
+    const X = Math.round(x - n / 2), Y = Math.round(y - n / 2);
+    ctx.drawImage(cells.cv, shade * cells.w, 0, cells.w, cells.h, X, Y, n, n);
+    // Its fuse, seen as it comes round: on this side of it the plug and the flame, on the far side only the glare past its edge.
+    const way = this.ship.heading, up = Math.sin(this.spin), along = Math.cos(this.spin);
+    const fx = x + Math.cos(way) * along * n * 0.5, fy = y + Math.sin(way) * along * n * 0.5 - Math.max(0, up) * n * 0.22;
+    if (up > -0.35) {
+      const sq = (u, v, k, col) => { ctx.fillStyle = col; ctx.fillRect(Math.round(u - (k * p) / 2), Math.round(v - (k * p) / 2), Math.round(k * p), Math.round(k * p)); };
+      const beat = Math.floor(this.t * 24);
+      sq(fx, fy, 3, DAY.fire[beat % 2]);
+      sq(fx, fy, 2, DAY.gold[2]);
+      sq(fx + ((beat % 3) - 1) * p, fy - 2 * p, 1, DAY.gold[3]);
+    }
+    ctx.restore();
   }
 }
 

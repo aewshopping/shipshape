@@ -599,7 +599,11 @@ export class Effects {
           ctx.fillRect(dev(e.x - (w * p) / 2), dev(e.y - (w * p) / 2), dev(w * p), dev(w * p));
         }
       }
-      sq(q.x, q.y, hot ? FIRE_HOT[0] : R.iron[0]);
+      if (shell && n >= 5) {
+        // Close to, it's seen to be round.
+        ctx.fillStyle = R.iron[0];
+        for (const [w, h] of [[n, n - 2], [n - 2, n]]) ctx.fillRect(dev(q.x - (n * p) / 2 + ((n - w) / 2) * p), dev(q.y - (n * p) / 2 + ((n - h) / 2) * p), dev(w * p), dev(h * p));
+      } else sq(q.x, q.y, hot ? FIRE_HOT[0] : R.iron[0]);
       if (shell) {
         // Its fuse burning, spitting a spark or two behind it.
         const f = Math.floor(b.t * 24);

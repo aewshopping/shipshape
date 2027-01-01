@@ -2233,6 +2233,11 @@ export class Boarding {
     return { ...way, others: way.path ? fort.approach.to.landings.filter((w) => Math.hypot(w.x - way.x, w.y - way.y) > 1) : [] };
   }
 
+  /** Whether the way in to a battery has been worked out already: the first time it takes a moment, and after that nothing. */
+  knowsWay(fort) {
+    return !fort.fort || fort.approach?.land === this.land || !(this.land?.height(fort.x, fort.y) > 0);
+  }
+
   /**
    * Men of `op`'s party set out on foot from about `at`, in a huddle, `TRANSFER.abreast` of them in a rank, by the points of `path`: `then` says what for, `storm` (into the battery they've come for, friend or foe, each as he comes up to it) or
    * `embark` (into a boat, from a battery of their own, once they've all gathered along the end of it). `out`: they set out from inside the battery they're leaving. Where each has got to is his `c.afoot`, as with the people of one that's to be blown up (`#runClear`), and they're a raft in all but name, too.

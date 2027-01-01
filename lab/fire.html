@@ -206,7 +206,8 @@ function sail() {
 /** Her part in it, as game.js tells it. */
 function told(e) {
   const art = views[ships.indexOf(e.ship)]?.art;
-  if (e.type === 'magazine') works.fuse(e.ship, art?.scorch);
+  if (e.type === 'magazine') works.fuse(e.ship, art?.scorch, e.shelled);
+  else if (e.type === 'downSteps') works.downSteps(e, (n) => cam.shake(n));
   else if (e.type === 'exploded') {
     works.explode(e.ship, art?.scorch, (n) => cam.shake(n));
     if (e.ship === ships[0]) lost += e.killed;

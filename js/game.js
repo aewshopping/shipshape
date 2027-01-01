@@ -2762,10 +2762,10 @@ export class Game {
     this.#stopPicking();
   }
 
-  /** Whether the ship in hand may be given a mark: she has guns, and more than one enemy to choose from, or a neutral, whom they never fire on unmarked, or a battery, whose mark shows the way up to it. */
+  /** Whether the ship in hand may be given a mark: she has guns, and more than one enemy to choose from, or a neutral, whom they never fire on unmarked. */
   #mayMark(ship) {
     const marks = this.#marksFor(ship);
-    return ship.board.guns.length > 0 && (marks.length > 1 || marks.some((s) => s.seemsNeutral || s.fort));
+    return ship.board.guns.length > 0 && (marks.length > 1 || marks.some((s) => s.seemsNeutral));
   }
 
   /**
@@ -3488,7 +3488,7 @@ export class Game {
     if (!(p.orders.port || p.orders.starboard)) return;
     const mark = this.combat.mortarMark(p, [], this.#foesOf(p), p.orders.target);
     if (!mark) return;
-    const at = cam.toScreen(mark.target.x, mark.target.y);
+    const at = cam.toScreen(mark.at.x, mark.at.y);
     drawFallRing(ctx, at.x, at.y, HALF_FALL * mark.spread * cam.scale);
   }
 
@@ -3519,6 +3519,13 @@ export class Game {
           this.rig.shake(e.ship?.team === 'player' ? 4 : 2.5);
           view?.hit();
           if (e.ship) this.#note(e).shell = true;
+          break;
+        case 'downSteps':
+          // One on the steps to a battery's magazine: it doesn't burst, but goes bounding down them.
+          this.fireworks.downSteps(e, (force) => {
+            this.audio.clank(force);
+            this.rig.shake(force);
+          });
           break;
         case 'plume':
           // One falling in the sea: a splash, then the water it throws up as it goes off beneath.
@@ -3589,7 +3596,7 @@ export class Game {
           this.audio.splash(0.6);
           break;
         case 'magazine':
-          this.fireworks.fuse(e.ship, view?.art.scorch);
+          this.fireworks.fuse(e.ship, view?.art.scorch, e.shelled);
           break;
         case 'exploded':
           // Her magazine goes up. What it does to the ships about her is told by `blasted` and `debris`.
@@ -3984,8 +3991,13 @@ export class Game {
       this.#simulate(sdt);
       this.#showSailing();
       this.#frameCamera(false);
-      // A ship that has blown up is seen to go down before the turn is done.
-      if (this.simTime >= TURN_TIME - 1e-6 && !this.fireworks.blowing) this.#endTurn();
+      // A ship that has blown up is seen to go down before the turn is done, and a shell on the steps to a magazine goes on down to it.
+      if (this.simTime >= TURN_TIME - 1e-6) {
+        if (this.combat.tumbles) {
+          this.combat.tumbleOn(sdt, this.ships);
+          this.#handleEvents(this.combat.takeEvents());
+        } else if (!this.fireworks.blowing) this.#endTurn();
+      }
     } else if (this.phase === 'ending' || this.phase === 'over') {
       // The battle is decided and the ships lie still, as at the end of any turn. Only what
       // the result screen does (a prize scuttled) still has news to tell.
@@ -4332,30 +4344,37 @@ export class Game {
     };
     // ...or to a battery, in a boat: along the way she'd pull, to where she lands them, and from there as they'd go on foot, up to the back of it.
     const boarding = this.combat.boarding;
+    // It's the way from where she'll be when the boat's put over, by the course she has plotted.
     const landing = (from, fort, text, others = false) => {
-      const way = boarding.wayTo(fort, from), on = ({ x, y }) => cam.toScreen(x, y);
+      const way = boarding.wayTo(fort, from.isBoat || !from.command ? from : poseAt(from.pose, from.command, TRANSFER.muster)), on = ({ x, y }) => cam.toScreen(x, y);
       if (others) for (const w of way.others) drawWayAshore(ctx, { path: w.path.map(on), faint: true });
       const first = way.course[0] ?? way, off = from.isBoat ? from : nearestOnHull(from, first.x, first.y);
       drawWayAshore(ctx, { course: [off, ...way.course, way].map(on), path: way.path?.map(on) ?? [on(way), on(nearestOnHull(fort, way.x, way.y))] });
       const at = on(way);
-      beside(text, at.x, at.y + 26);
+      if (text) beside(text, at.x, at.y + 26);
     };
+    const byBoat = (from, to, n = 1) => to.fort && (from.isBoat || (!from.fort && boarding.transferTerms(from, to, 0, 0, 0, this.ships).by(n) === 'boat'));
     if (this.phase === 'planning') {
-      const shown = new Set(); // the ways ashore drawn already, for the ship in hand
+      // Choosing whom to send hands to: the way a boat would take to each battery he may choose (a battery's a frame, as working it out the first time takes a
+      // moment); and, with one chosen, to that, and, faint, by wherever else there's a way up to it.
+      const { send, boat: pulled, from: sender, targets: mayGo = [] } = this.picking ?? {};
+      const giver = pulled ?? (send ? sender : null), [one, other] = this.sheetOf && !this.sheetOf.tow ? this.sheetOf.ships : [];
+      if (giver) {
+        let fresh = 0;
+        for (const s of mayGo) if (byBoat(giver, s) && (boarding.knowsWay(s) || !fresh++)) landing(giver, s, null);
+      } else if (other && byBoat(one, other)) landing(one, other, 'Landing', true);
+      const shown = (from, to) => (giver === from && mayGo.includes(to)) || (one === from && other === to);
       for (const ship of this.fleetOf(this.planTeam ?? 'player')) {
         for (const t of ship.orders.transfers ?? []) {
-          const ashore = t.to.fort && !ship.fort && boarding.transferTerms(ship, t.to, 0, 0, 0, this.ships).by(t.n) === 'boat';
-          if (ashore && ship === this.planner) shown.add(t.to);
+          const ashore = byBoat(ship, t.to, t.n);
+          if (ashore && shown(ship, t.to)) continue;
           (ashore ? landing : ship.fort && t.to.fort ? trail : line)(ship, t.to, `👤 ${t.n}`);
         }
       }
       for (const boat of boarding.boats) {
-        if (boat.team !== this.planTeam || !boat.orders.to) continue;
+        if (boat.team !== this.planTeam || !boat.orders.to || shown(boat, boat.orders.to)) continue;
         (boat.orders.to.fort ? landing : line)(boat, boat.orders.to, `👤 ${boat.men.filter((c) => c.alive).length}`);
       }
-      // A battery marked for her guns: the way a party of hers would go to storm it from where she lies, and, faint, every other way up to it.
-      const mark = this.planner?.alive && !this.planner.fort && !this.#choosing ? this.planner.orders.target : null;
-      if (mark?.fort && !shown.has(mark)) landing(this.planner, mark, 'Landing', true);
       // Tow lines ordered: a line to the ship it's for till it's made fast, and, for the ship in hand alone (with a
       // fleet's the map is too crowded to read), what will come of it this turn. They stay while he chooses a ship for another
       // order, but wordless, not to be taken for that one's prospects.

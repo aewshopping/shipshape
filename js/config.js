@@ -240,6 +240,10 @@ export const MORTAR = Object.freeze({
   fire: 5.5,            // units within which her deck may be set alight...
   light: 0.95,          // ...surely, near enough, at the burst itself, and less and less out to there
   deck: 0.6,            // how high her deck lies, as a share of her side: where a shell coming down on her bursts
+  // A battery's weakness: a shell that comes down on the steps to its magazine doesn't burst, but goes bounding down them, and up it all goes:
+  girth: 0.65,          // units from the middle of a shell to its skin: any part of it on the steps will do
+  stairs: 1.9,          // seconds from its striking the steps to its going in at the magazine's door...
+  spout: 0.65,          // ...and from then, the flames coming back up the steps, till the explosion
 });
 
 /**

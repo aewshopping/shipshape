@@ -32,7 +32,7 @@ Controls work with touch, mouse or pen.
   and your ships sail on turn after turn, holding their courses and orders as if you'd touched nothing, at the speed
   shown before. Tap **Turn-based Sailing** to stop for orders again at the end of the turn.
 * **Crew orders:** the speaking trumpet beside the guns shows or hides them, and they're put away as the ships sail. For the **fight**:
-  **Target** (with more than one enemy, a neutral or a battery to choose from), **Grapple** and **Board** (while grappled to an enemy). For the **ship** and her people:
+  **Target** (with more than one enemy, or a neutral, to choose from), **Grapple** and **Board** (while grappled to an enemy). For the **ship** and her people:
   **Tow** (with another ship on your side), **Transfer** and **Strike**. One that's no use just now is dimmed. A gold dot on the trumpet means an order is given.
 * **Heave a gun over the side:** tap the gun on your ship's condition panel while you plan, then **Yes**.
 * **Deploy:** before the first turn, drag your ships about your zone, and turn the one in hand by the gold knob
@@ -276,7 +276,8 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   altogether, soon lost once she gets under way), whatever her target is doing; and shell by shell at one enemy who
   lies still or goes slowly, until he alters his way or her gunners turn to another. The dashed ring round an enemy shows where half her shells would
   fall now. A shell on deck kills the men about it, may smash a gun, a pump or the wheel, and **sets her alight**. In
-  the sea it only throws up water. It hurts whoever it lands on, so her crew hold their fire with a friend close by the mark.
+  the sea it only throws up water. Against a battery there's one place to hit: **the steps down to its magazine**, which her crew aim for.
+  If any part of a shell lands on them it doesn't burst, but bounces down the steps, and the whole battery blows up. It hurts whoever it lands on, so her crew hold their fire with a friend close by the mark.
 * **Crew.** Up to her berths. Too few for her guns, sails, pumps and helm and some guns go unmanned; on a galley or
   gunboat the oars get whoever is left.
 * **Oars.** A galley, gunboat or rowing boat is rowed by her hands at the oars: the fewer rowers, the slower she goes. With a
@@ -295,7 +296,7 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   **wood** lets some smash through. The gaps are splayed as wide as the guns bear, so wherever they can fire on you, you can fire back in at them. Its own shot can't pass its walls
   either: with the guns trained right round, about half of a load of grape strikes the edge of the gap. The walls are in sections, one before each gun
   and two down each side, and every ball they stop wears one down, the sides sooner than the front: a wooden one falls in a few good broadsides, a stone one only to a long pounding by
-  the heaviest ships. With its section down a gun has no shelter. It's
+  the heaviest ships. With its section down a gun has no shelter. Its weak spot is the steps down to its magazine: a bomb ship's shell on them blows the whole battery up (see **Mortar**). It's
   grappled, boarded and carried as a ship is. Ships can send hands to it. Nobody climbs a wall that's standing, nor a cliff: a boat goes round to its open back, or to a section that's down, and if it's ashore her men land where there's a
   way up to it (a beach, or the steps of a quay) and go on foot, however far round that is, by paths, ramps and gates. They go in a huddle, and each man attacks as he gets there. Its people turn and fire their muskets at any coming to storm it.
   Its own people can go only to another battery they can walk to, never to a ship; but men you sent there from a ship can always go back to her (see **Sending hands across**).
@@ -333,10 +334,9 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
 * **Choose your moment.** The gun crews fire at the first chance, even a long shot at the edge of the arc. A faint arc in
   the side's colour, drawn from a point on your course, shows where the guns would bear if the enemy held his course:
   only a guess.
-* **Marking a target.** With more than one enemy in the fight, or a neutral or a battery about, tap **Target** (**M**) among the crew orders and then
+* **Marking a target.** With more than one enemy in the fight, or a neutral about, tap **Target** (**M**) among the crew orders and then
   a ship: the guns of the ship in hand take her before any other they bear on, and fire at the rest as usual when
-  they don't. A gold cross marks her until she's out of the fight, or you tap **Target** again to fire at will. Mark a battery ashore and you also see the way a landing party from that ship would take to it: dashes
-  for the boat, a ring where it lands them, and dots on from there on foot. Any other ways up to it are drawn fainter. Each
+  they don't. A gold cross marks her until she's out of the fight, or you tap **Target** again to fire at will. Each
   ship has a target of her own, in a fleet too. It's never needed, but for a neutral: your guns
   only ever fire on one you've marked.
 * **Mind your friends.** A gun fires at the nearest enemy it bears on, or the one you've marked, but never with a ship of its own side (or one
@@ -758,6 +758,9 @@ zone of their own to one side of the battle and are always sailed by the compute
   for her at 10 knots. Tap your boat, then **New target** and any ship, to send her there instead (your own ship to
   bring them back); everyone in her goes. If the ship she's bound for sinks, is taken by someone else, or is one of
   yours that strikes, she turns back.
+* **Landing for a battery.** While you choose where to send hands, each battery shows the way the boat would take to it: dashes
+  for the boat, a ring where it lands them, and dots on from there on foot. Tap one and any other ways up to it are drawn too, fainter.
+  Mind whose guns the boat must pass.
 * **From a battery.** Its people go on foot, so only to batteries there's a way to by land: the sheet says about how many turns it takes, and a dashed line shows the path.
   Men who came there from a ship can also go back to her, and while she's afloat to no other ship, however many batteries they've been in since: they walk down to the water, and a boat
   takes them off. If she's gone, they may go to any of your ships still fighting instead, and join her crew, as far as she has room. With men from two ships in it, both ships can be tapped, and only her own go to each.
