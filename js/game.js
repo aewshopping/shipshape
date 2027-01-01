@@ -25,6 +25,7 @@ import { layShadows } from './shadows.js';
 import { ART_UNIT, snapper } from './pixels.js';
 import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing, drawHullRing, drawLookout, drawMark, drawFallRing, HALF_FALL } from './overlay.js';
 import { drawClouds, drawCloudShadows, cloudsBlow } from './clouds.js';
+import { sailorLook } from './crewArt.js';
 import { Land } from './land.js';
 import { CHARTED, CODE_MAX, MAPS, asMade, changesTo, checkMake, mapOf, spell, writeChart } from './atlas.js';
 import { keepOnly, layLand, windOf } from './chart.js';

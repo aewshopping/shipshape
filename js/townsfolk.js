@@ -53,7 +53,7 @@ export const TOWNSFOLK = {
     act: [['.....', '.....', '.hh..', '.ff..', '.ssfo', '.sSs.', '.sS..', '.kk..'], ['.....', '....o', '.hh..', '.ff.f', '.sss.', '.sSs.', '.sS..', '.kk..'], ['....o', '.....', '.hh..', '.ff.f', '.sss.', '.sSs.', '.sS..', '.kk..']],
     rest: [['.hh...', '.ff...', '.sss..', '.sSkko']],
   },
-  donkey: {
+  'laden donkey': { // (not `donkey`, which is the one on an Aegean hillside: they're all in the one list)
     name: 'Boy and his laden donkey', where: [LANE, QUAY], share: 10, does: 'gets it to go on', pace: 1.6, beat: 1.5, plays: [0, 0, 1, 0, 1, 1], mid: 2,
     ink: { h: ['red', 2], f: ['skin', 1], s: ['white', 4], k: ['skin', 0], d: ['schist', 2], D: ['schist', 1], n: ['white', 5], p: ['tan', 3], P: ['tan', 1], g: ['turf', 4], l: ['schist', 0] },
     up: ['.............D.D', '....gggggg...dd.', '.hh.pPpPpP..dddn', '.ff.PpPpPp.dd...', '.sssdpPpPdddd...', '.ssf.dddddddd...', '.sss.dd...dd....'],
@@ -120,7 +120,7 @@ export const MALTESE = {
   },
   'maltese porter': { ...TOWNSFOLK.porter, ink: { ...TOWNSFOLK.porter.ink, f: ['skin', 2], s: ['white', 4], t: ['blue', 1] } },
   'maltese child': { ...TOWNSFOLK.child, ink: { ...TOWNSFOLK.child.ink, h: ['hair', 0], f: ['skin', 3], s: ['white', 5], S: ['tan', 2] } },
-  'maltese donkey': { ...TOWNSFOLK.donkey, name: 'Boy and his donkey, laden with greens', ink: { ...TOWNSFOLK.donkey.ink, h: ['wood', 4], f: ['skin', 2], p: ['wheat', 3], P: ['wheat', 1] } },
+  'maltese donkey': { ...TOWNSFOLK['laden donkey'], name: 'Boy and his donkey, laden with greens', ink: { ...TOWNSFOLK['laden donkey'].ink, h: ['wood', 4], f: ['skin', 2], p: ['wheat', 3], P: ['wheat', 1] } },
   'maltese sentry': {
     name: 'Grenadier', where: [YARD, QUAY], share: 100, does: 'shoulders his musket', pace: 1.7, beat: 0.35,
     ink: { h: ['ink', 0], g: ['white', 5], f: ['skin', 3], c: ['white', 5], C: ['white', 3], r: ['red', 1], b: ['white', 4], k: ['ink', 0], m: ['iron', 4], W: ['wood', 1] },
@@ -159,7 +159,7 @@ export const GARRISON = {
   'garrison woman': { ...MALTESE['maltese woman'], name: 'Spanish woman with her basket', share: 13, ink: { ...MALTESE['maltese woman'].ink, h: ['ink', 0], H: ['red', 1], r: ['red', 1], R: ['ink', 1] } },
   'garrison porter': { ...TOWNSFOLK.porter, name: 'Genoese porter', share: 11, ink: { ...TOWNSFOLK.porter.ink, f: ['skin', 2], s: ['white', 5], t: ['green', 0] } },
   'garrison child': { ...TOWNSFOLK.child, share: 11, ink: { ...TOWNSFOLK.child.ink, h: ['hair', 1], f: ['skin', 4], s: ['blue', 2], S: ['blue', 1] } },
-  'garrison donkey': { ...TOWNSFOLK.donkey, name: 'Boy and his donkey, laden with water casks', share: 5, ink: { ...TOWNSFOLK.donkey.ink, h: ['wood', 4], f: ['skin', 2], p: ['wood', 3], P: ['wood', 1], g: ['wood', 4] } },
+  'garrison donkey': { ...TOWNSFOLK['laden donkey'], name: 'Boy and his donkey, laden with water casks', share: 5, ink: { ...TOWNSFOLK['laden donkey'].ink, h: ['wood', 4], f: ['skin', 2], p: ['wood', 3], P: ['wood', 1], g: ['wood', 4] } },
   'garrison merchant': { ...TOWNSFOLK.merchant, name: 'Merchant from Barbary', share: 3 },
   'garrison sentry': { ...MALTESE['maltese sentry'], name: 'Redcoat on guard', ink: { ...MALTESE['maltese sentry'].ink, c: ['red', 2], C: ['red', 1], r: ['white', 5] } },
 };
@@ -200,7 +200,7 @@ export const PROVENCAL = {
   },
   'toulon citizen': { ...MALTESE['maltese gentleman'], name: 'Citizen', share: 8, ink: { ...MALTESE['maltese gentleman'].ink, g: ['red', 2], w: ['hair', 1], c: ['fern', 2], C: ['fern', 1], v: ['red', 3], b: ['ochre', 4] } },
   'toulon child': { ...TOWNSFOLK.child, share: 9, ink: { ...TOWNSFOLK.child.ink, h: ['red', 2], f: ['skin', 3], s: ['white', 5], S: ['blue', 1] } },
-  'toulon donkey': { ...TOWNSFOLK.donkey, name: 'Boy and his donkey, laden with lavender', share: 3, ink: { ...TOWNSFOLK.donkey.ink, h: ['wood', 4], f: ['skin', 3], p: ['thyme', 1], P: ['thyme', 0], g: ['maquis', 5] } },
+  'toulon donkey': { ...TOWNSFOLK['laden donkey'], name: 'Boy and his donkey, laden with lavender', share: 3, ink: { ...TOWNSFOLK['laden donkey'].ink, h: ['wood', 4], f: ['skin', 3], p: ['thyme', 1], P: ['thyme', 0], g: ['maquis', 5] } },
   'toulon sentry': { ...MALTESE['maltese sentry'], name: 'Grenadier on guard', ink: { ...MALTESE['maltese sentry'].ink, c: ['blue', 1], C: ['blue', 0], r: ['white', 5], g: ['red', 2] } },
 };
 /**
@@ -261,7 +261,7 @@ export const OTTOMANS = {
   raya: { ...TOWNSFOLK.merchant, name: 'Greek merchant', where: [LANE, DOOR, QUAY], share: 11, ink: { ...TOWNSFOLK.merchant.ink, r: ['blue', 1], t: ['blue', 0], k: ['tan', 2], K: ['tan', 1] } },
   hamal: { ...TOWNSFOLK.porter, share: 9 },
   'ottoman child': { ...TOWNSFOLK.child, share: 7, ink: { ...TOWNSFOLK.child.ink, h: ['red', 2], f: ['skin', 3], s: ['gold', 2], S: ['pond', 2] } },
-  'ottoman donkey': { ...TOWNSFOLK.donkey, name: 'Boy and his donkey, laden with melons', share: 3, ink: { ...TOWNSFOLK.donkey.ink, p: ['sap', 4], P: ['sap', 2] } },
+  'ottoman donkey': { ...TOWNSFOLK['laden donkey'], name: 'Boy and his donkey, laden with melons', share: 3, ink: { ...TOWNSFOLK['laden donkey'].ink, p: ['sap', 4], P: ['sap', 2] } },
   // The Sultan's own gardeners, who guard his palace and row his barge.
   'bostanji sentry': {
     name: "Gardener of the Sultan's guard", where: [YARD, QUAY], share: 100, does: 'shifts his staff to the other hand', pace: 1.7, beat: 0.35,
