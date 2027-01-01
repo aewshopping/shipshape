@@ -542,7 +542,12 @@ export class Combat {
   #shellDown(b, ships) {
     if (b.vh > 0) return false;
     for (const s of ships) {
-      if (s === b.owner || s.sinkTime > 3 || b.h > s.plan.top * MORTAR.deck + s.stand || !insideHull(s, b.x, b.y, b.h)) continue;
+      if (s === b.owner || s.sinkTime > 3) continue;
+      if (b.h > s.plan.top * MORTAR.deck + s.stand) {
+        if (s.fort && insideHull(s, b.x, b.y, s.stand)) return false; // (over a battery, there's nothing to stop it short of the battery itself)
+        continue;
+      }
+      if (!insideHull(s, b.x, b.y, b.h)) continue;
       const l = toLocal(s, b.x, b.y);
       if (!s.sinking && s.board.powder && onSteps(s.plan, l.x, l.y)) {
         // On the steps to its magazine: it goes down them instead of bursting, and there's no stopping it.

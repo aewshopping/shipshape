@@ -1231,8 +1231,9 @@ export class Island {
     }
     // Houses and walls stop shot from low guns; a gun a level up fires over them.
     const built = town?.tall(lx, ly);
-    // (A battery that's level with the quay it's part of has the paving for its yard, with nothing on it in the way of its guns.)
-    return built ? (this.survey.works.some((w) => !w.high && w.under(lx, ly) > -2) ? TERRAIN.beach : built) : t + h;
+    // (A battery that isn't built up, on a quay or on a hill, has its own yard, cleared and level, with no wall, boulder nor tree on it in the way of its guns or of a shell coming down on it.)
+    if (this.survey.works.some((w) => !w.high && w.under(lx, ly) > -2)) return TERRAIN.beach + h;
+    return built || t + h;
   }
 
   /** The same, over the low ground. */
