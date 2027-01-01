@@ -826,7 +826,8 @@ export const FIRE = Object.freeze({
   mend: 2,              // man-seconds for a carpenter to relay a square charred through; one only scorched, by how black it is
   menders: 10,          // squares relayed at a time, a man to each
   wrights: 2,           // of them, how many leave the fire to relay the deck about a burnt wheel, as urgent as mending it
-  magazine: 0.85,       // share of her deck charred or alight at which her magazine goes up, if she carries powder
+  magazine: 0.85,       // share of her deck, added up square by square, at which her magazine goes up with any of it alight, if she carries powder:
+                        // a square alight or charred through counts whole, and one put out part burnt for as much as is black
   fuse: 0.9,            // seconds from the fire reaching it to the explosion, or what's left of the turn if that's less
   gutted: 0.9,          // share of her deck charred through at which, with no powder aboard, she burns to the waterline...
   settle: 4,            // ...and the seconds her hold then takes to fill

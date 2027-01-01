@@ -98,5 +98,6 @@
 
 .burn i { position: absolute; top: 0; bottom: 0; transition: width 0.35s ease-out, left 0.35s ease-out; }
 .burn-charred { left: 0; width: 0; background: #14100d; }
+.burn-scorched { width: 0; background: #40301f; }
 .burn-lit { width: 0; background: linear-gradient(180deg, #ffb03a, #e8521a); }
 .burn .burn-mark { width: 3px; margin-left: -1.5px; background: #ff4a3d; box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.6); }

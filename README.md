@@ -512,8 +512,8 @@ near her, a burning ship alongside, a bomb ship's shell and a battery's heated s
   man who can't reach his post finds other work until carpenters relay it, a couple of seconds' work a square. They mend
   what's only scorched too, till her deck is whole. One cut off by the fire beats at it where
   he stands, and when his own square catches he leaps into the sea, or burns; either way he's lost for good.
-* **The magazine.** With 85% of her whole deck burning or burnt, a ship with guns blows up. A square counts in full from
-  the moment it's alight, until it's put out in time (scorched deck counts for nothing) or, once charred, relaid. Nothing is left of her, even in
+* **The magazine.** With 85% of her deck burning or burnt and any of it still alight, a ship with guns blows up. It's added up square by square: one
+  alight or charred through counts in full, and one put out part burnt for as much of it as is burnt, until it's relaid. Nothing is left of her, even in
   the shallows, and only about one in eight of those aboard reach a raft. Ships near by may be set alight, the nearer the
   likelier, and any close alongside are damaged as if she had rammed them. The blast also kills men near her outright, on any
   deck or in a boat: half of those closest, then a quarter, then a tenth, out to about half a frigate's length (less for a smaller ship). A ship with no powder burns out instead,

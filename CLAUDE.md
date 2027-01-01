@@ -200,7 +200,7 @@ code is expected to match it.
   arrows that step through the ships of the side on show (`onStep`, `game.#stepShip`; it
   takes yours in hand, and never moves the camera), and is kept simple: gauges drawn in the page, not on a canvas (the hold's tank with the level at
   her last sailing, `game.waterMarks`, and a single bar of leaks against pumps, a block for each open leak from the
-  left and each manned pump from the right, `#flow`, and under them her deck, `#fire`: charred, alight and sound, with a mark at the
+  left and each manned pump from the right, `#flow`, and under them her deck, `#fire`: charred, part burnt, alight and sound, with a mark at the
   share that blows her up, `FIRE.magazine`, which stands still while the fire comes to it, the three bars all of a length; hands with her striking mark; a bar a mast, `#masts`, its outline her share of the sail as rigged
   (`area`) and its fill what draws, bow to the right as the guns are, and a figure for the whole; across the panel above them a tile a gun, all one size, `#guns`, laid out on
   the outline of a ship (`HULL_OUTLINE`: any ship, not her own plan). Sister ships share a cached plan, so a tile finds
@@ -355,7 +355,7 @@ code is expected to match it.
   The water in her hold damps the spread alike all over her deck, wherever it's drawn. A ship `settled` has `board.awash`
   set: `Blaze.drown` puts out every square at once and nothing on her deck will light, her magazine is wet and her masts
   stop burning, but canvas already alight burns on. `blaze.fuse`
-  runs once `share` reaches `FIRE.magazine` and she has `board.powder` (any gun), and always runs out in the turn it
+  runs once `share` (each square alight or charred in full, and one part burnt by its `char`; the owner's) reaches `FIRE.magazine` and she has `board.powder` (any gun), and always runs out in the turn it
   began (`Combat.update`); the turn then waits for her to go down (`fireworks.blowing`, in `game.frame`; the rules stand still); then `Combat.explode`:
   `boarding.blowUp` picks the survivors, `ship.explode()` (`exploded`, counted long sunk: no wreck), `#blasted` treats ships
   close by as rammed by her, `BLAST.kill` (rings from her side × `burst`, her size) kills men on any deck (`blastMen`, event `felled`) or in a boat (`blastBoats`), and a dice roll a square starts fires within `debrisReach` (nearly as far for a small ship). The falling
