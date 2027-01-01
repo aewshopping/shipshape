@@ -6,7 +6,7 @@
 <title>Shipshape grounding test</title>
 <meta name="claude:search" content="A pixel-art test bench for ships running aground, on the rules of a top-down age-of-sail game. Two sailing ships lie off a tiny island with a beach, a sand bar and a rocky reef. Drag each ship's ring to plot her course, sail three-second turns, and read her speed, the depth under her and how hard she's aground. Change the ships, move them, set their speed, and zoom. A shallow water and grounding simulation.">
 <style>
-:root { color-scheme: dark; --panel: rgba(8, 34, 54, 0.88); --ink: #eef4f8; --soft: #a9c3d3; --player: #3fb6ff; --enemy: #ff5a4e; --gold: #ffcf5a; }
+:root { color-scheme: dark; --panel: rgba(8, 34, 54, 0.88); --ink: #eef4f8; --soft: #a9c3d3; --player: #ff6458; --enemy: #4db9ff; --gold: #ffcf5a; }
 * { box-sizing: border-box; min-width: 0; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #2aa3e8; color: var(--ink); font: 15px/1.35 "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
   touch-action: none; -webkit-user-select: none; user-select: none; }
@@ -23,7 +23,7 @@ button:disabled, select:disabled { opacity: 0.5; cursor: default; }
 .card { pointer-events: auto; flex: 0 1 300px; padding: 8px 12px; height: auto; min-height: 92px; text-align: left; font-weight: 400; font-size: 15px; box-shadow: inset 0 0 0 2px transparent; }
 .card.on { box-shadow: inset 0 0 0 2px var(--gold); }
 .card b { display: block; font-size: 16px; }
-.card.player b { color: var(--player); } .card.enemy b { color: #ff8a80; }
+.card.player b { color: var(--player); } .card.enemy b { color: var(--enemy); }
 .card .hard { color: var(--gold); font-weight: 700; }
 .card span { display: block; font-variant-numeric: tabular-nums; }
 .card .last { color: var(--soft); }
@@ -89,7 +89,7 @@ import { makeCay } from './cay.js';
 const $ = (id) => document.getElementById(id);
 const canvas = $('sea'), ctx = canvas.getContext('2d');
 const sea = new Sea(), fx = new Effects(), rig = new CameraRig();
-const NAMES = ['Kestrel', 'Black Gannet'], TEAMS = ['player', 'enemy'];
+const NAMES = ['Arethusa', 'Belle Poule'], TEAMS = ['player', 'enemy'];
 const state = { hulls: ['frigate', 'sloop'], trial: 'beach', hand: 0, placing: false, lines: false, turn: 0, left: 0, time: 0 };
 let island, land, ships = [], views = [], plots = [], logs = [], marks = [], clock = 0, combat, acc = 0, pr = 1, plottedAt = 0;
 

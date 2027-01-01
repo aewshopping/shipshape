@@ -159,8 +159,8 @@ Only add code if the mission needs something no field can say. Then make it a fi
 | Venice Lagoon | Rescue | Our men are at her oars, among sandbanks | Bucentaure | 40 men; Contarini |
 | Gulf of Sirte | Fireship, by night | A ship of the line far too strong to fight | Généreux | 40 men from ashore |
 | Tripoli | Cutting out, by night | A quiet way past six sleeping batteries | Leander taken | A frigate and 50 men; al-Masri |
-| Malta | Duel | Tempt her out from under her batteries | Carthage | A frigate; Fra Matteo |
-| Bay of Naples | A ship to stop | She's packed with soldiers: board with plenty, or sink her | Marie-Galante | News of the bomb ship |
+| Malta | Duel | Tempt her out from under her batteries | Carthaginoise | A frigate; Fra Matteo |
+| Bay of Naples | A ship to stop | She's packed with soldiers: board with plenty, or sink her | Coromandel | News of the bomb ship |
 | Cape Bon | The stronger ship | Three in a line, to be taken one at a time | Sirène | 30 men |
 | Ligurian Sea | A ship to stop | A bomb ship: get in close | Foudre | A bomb ship |
 | Catalonia | Rescue, on passage | A frigate for a guard: lie ahead and wait | Providence | 50 men |

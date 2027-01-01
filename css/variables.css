@@ -3,8 +3,8 @@
   --ink-dim: rgba(255, 253, 246, 0.82);
   --panel: rgba(8, 42, 64, 0.72);
   --panel-solid: rgba(6, 34, 54, 0.92);
-  --player: #3fb6ff;
-  --enemy: #ff5a4e;
+  --player: #ff6458;  /* red for the English, as their flag... */
+  --enemy: #4db9ff;   /* ...and blue for the French */
   --neutral: #d3dde4;
   --gold: #ffcf5a;
   --sail: #fff4dc;

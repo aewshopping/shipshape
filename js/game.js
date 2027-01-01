@@ -53,7 +53,7 @@ import { furlSea, pageWords, showCampaign, voyageWords } from './campaignPage.js
 import { showModes } from './modes.js';
 import { challengeName, trialOf } from './challenge.js';
 import { showChallenges } from './challengePage.js';
-import { nameCrew, shortName, promoted } from './names.js';
+import { nameCrew, nameFor, shortName, promoted } from './names.js';
 import { clamp01 } from './util.js';
 
 /** The ways a captain may give up his ship, orders for one turn and only one of them at a time. */
@@ -79,7 +79,7 @@ const WATER_KEY = 'shipshape.waterBars';
 const SETTINGS_KEY = 'shipshape.settings';
 /** Where the campaign under way is kept (`Campaign`, campaign.js). */
 const CAMPAIGN_KEY = 'shipshape.campaign';
-// `computer` names the admiral the computer plays in one-player games; `enemy`, the Black Gannet's second player.
+// `computer` names the admiral the computer plays in one-player games; `enemy`, the French side's second player.
 // `fleet` is how many ships each side brings; `weather` whether they fight by day or by night; `wind` whether a
 // wind blows, from a quarter of its own each battle, slowing ships under sail that head into it; `terrain` what
 // lies about the battle, solid to ships and shot: open sea with the chart's shoals (`shoals`, the default), an island
@@ -88,37 +88,20 @@ const CAMPAIGN_KEY = 'shipshape.campaign';
 // by (`code`, rolled afresh after each battle unless the player chose it, `kept`); `ships` each
 // side's designs (`designOf`), a place for every ship it could bring, frigates as built until the player chooses, and
 // the neutrals' (`ships.neutral`), none until he does.
-// The admirals' names: a British one for the Kestrel's side, French ones for the Black Gannet's.
+// The admirals' names: a British one for the English side, French ones for the other.
 const DEFAULT_SETTINGS = {
   mode: 'one',
   names: { player: 'Admiral Ashby', enemy: 'Amiral Duchesne', computer: 'Amiral Bouillabaisse' }, weather: 'day', wind: false, terrain: 'shoals', holds: 'enemy',
   maps: {}, chart: { code: null, kept: false },
   get ships() { return frigates(); },
 };
-/** The Black Gannet's admirals' names before they were French: kept by a visitor who never changed them, they give way to the new ones. */
+/** The French admirals' names before they were French: kept by a visitor who never changed them, they give way to the new ones. */
 const OLD_NAMES = { enemy: 'Admiral Thorne', computer: 'Admiral Barnacle Bottoms' };
 /** The weather the battle settings offer. */
 const WEATHERS = ['day', 'night'];
 const NAME_MAX = 24;
 /** ...and in the campaign, where "Admiral" goes before it. */
 const ADMIRAL_MAX = NAME_MAX - 'Admiral '.length;
-/** What a gun battery is called instead, in each side's places. */
-const FORT_NAMES = {
-  player: ['King’s Battery', 'Queen’s Battery', 'Prince’s Battery', 'Castle Battery', 'Signal Battery', 'Chapel Battery', 'Mill Battery',
-    'Lion Battery', 'Anchor Battery', 'Crown Battery', 'Rose Battery', 'Oak Battery', 'Bell Battery', 'Thistle Battery', 'Harp Battery', 'Star Battery'],
-  enemy: ['Kraken Battery', 'Raven Battery', 'Crow Battery', 'Wolf Battery', 'Viper Battery', 'Hornet Battery', 'Scorpion Battery',
-    'Boar Battery', 'Spider Battery', 'Jackdaw Battery', 'Weasel Battery', 'Badger Battery', 'Stoat Battery', 'Adder Battery', 'Magpie Battery', 'Toad Battery'],
-};
-/** Each side's ships, flagship first: a name for each place in the squadron. */
-const SHIP_NAMES = {
-  player: ['Kestrel', 'Osprey', 'Merlin', 'Falcon', 'Harrier', 'Peregrine', 'Hobby', 'Goshawk',
-    'Sparrowhawk', 'Buzzard', 'Kite', 'Eagle', 'Lanner', 'Saker', 'Shrike', 'Gyrfalcon'],
-  enemy: ['Black Gannet', 'Black Skua', 'Black Petrel', 'Black Cormorant', 'Black Shag', 'Black Tern', 'Black Fulmar',
-    'Black Puffin', 'Black Guillemot', 'Black Razorbill', 'Black Shearwater', 'Black Albatross', 'Black Kittiwake',
-    'Black Booby', 'Black Auk', 'Black Noddy'],
-  neutral: ['Goede Hoop', 'Vrouw Maria', 'Zeemeeuw', 'Noordster', 'Halve Maan', 'Jonge Pieter', 'Dolfijn', 'Morgenster',
-    'Witte Zwaan', 'Eendracht', 'Twee Gebroeders', 'Zilveren Haring', 'Vliegend Hert', 'Roode Leeuw', 'Zeepaard', 'Vergulde Vis'],
-};
 /**
  * Deploying: the knob ahead of a ship that turns her, and whose distance from her sets the way she starts with
  * (CSS pixels): `KNOB_IN` beyond her stem lying stopped, `KNOB_RUN` further out at her full speed; and its grip.
@@ -150,9 +133,6 @@ function savedDesign(d) {
   if (typeof d.furnace === 'boolean') pick.furnace = d.furnace;
   return fit(designOf(d.hull, pick));
 }
-
-/** What the `k`th place in a side's squadron is called: a ship's name, or if she's of the `hull` of a battery, a battery's. */
-const nameFor = (team, k, hull) => (HULLS[hull]?.fort ? FORT_NAMES[team]?.[k] : null) ?? SHIP_NAMES[team][k];
 
 /** The battle settings last used, or the defaults. */
 function loadSettings() {
@@ -198,13 +178,15 @@ function loadCampaign() {
 /** Put `men` of the campaign (`Campaign.men`) in a ship of the player's, her captain first: each who's fought before keeps his name, his legs and his battles. */
 function signOn(ship, men) {
   ship.board.crew.forEach((c, i) => {
-    const { name, captain = false, mate = false, key = null, skills = {}, battles = 0, wounds = 0 } = men[i] ?? {};
+    const { name, look, ship: berth, captain = false, mate = false, key = null, skills = {}, battles = 0, wounds = 0, kills = 0, revived = 0, falls = 0 } = men[i] ?? {};
     if (name) c.name = c.captain && !captain && !mate ? promoted(name, 'player') : name;
     if (key) Object.assign(c, { key, skills }); // (one of those with cards of their own: `captains.js`)
     if (mate) c.mate = true; // (the first mate, who tells the story: `story.js`)
     if (captain) c.captain = true;
     c.battles = battles + 1;
     c.wounds = wounds;
+    c.look = look;
+    c.past = { berth, kills, revived, falls }; // (what he'd done before today, to be added to: `#reckonUp`)
   });
   ship.underCaptain();
 }
@@ -403,7 +385,7 @@ export class Game {
         // Her own captain gives her crew their orders, unless he's left her to her captain: then they're his to see only.
         return this.phase === 'planning' && ship === this.planner && !ship.robot ? 'edit' : 'view';
       },
-      // Whether she's one of the onlooker's own ships (against the computer, the Kestrel's side; in a two-player
+      // Whether she's one of the onlooker's own ships (against the computer, the English side; in a two-player
       // game, the side planning, or either while the ships sail), for the panel's word on whose orders they are.
       own: (ship) => (this.mode === 'one' ? ship.team === 'player' : this.phase !== 'planning' || ship.team === this.planTeam),
       set: (ship, duties) => {
@@ -689,7 +671,10 @@ export class Game {
       if ((fort || ally) && !c.ship) return false;
       const deck = c.aboard ?? board;
       return c.alive && c.team === 'player' && (won ? !gone.includes(deck) && !(c.prisoner && theirs.includes(deck)) : his.includes(deck) && !c.raft && !c.prisoner);
-    })).map(({ name, captain, admiral, mate, key, skills, battles, wounds }) => ({ name, captain: !!captain, admiral: !!admiral, mate: !!mate, ...(key ? { key, skills } : {}), battles, wounds }));
+    })).map((c) => {
+      const { name, captain, admiral, mate, key, skills, battles, wounds, past } = c, sum = (k) => (past?.[k] ?? 0) + (c[k] ?? 0);
+      return { name, look: sailorLook(c), ...(past?.berth ? { ship: past.berth } : {}), captain: !!captain, admiral: !!admiral, mate: !!mate, ...(key ? { key, skills } : {}), battles, wounds, kills: sum('kills'), revived: sum('revived'), falls: sum('falls') };
+    });
     const own = (s) => s.origin === 'player' && !s.design?.gift && !s.ally;
     this.bout.ended = won ? 'won' : kept.length ? 'away' : 'lost';
     if (this.trial) return; // (nothing's won or lost by a challenge)
@@ -1847,7 +1832,7 @@ export class Game {
       return;
     }
     // Two captains, one screen: each gives his orders in turn without seeing the
-    // other's. The Kestrel's captain always goes first, so both know whose turn it is.
+    // other's. The English captain always goes first, so both know whose turn it is.
     // A captain whose ships are all lost, with his boarders fighting on aboard the enemy,
     // has no orders to give: only the other plans.
     this.turnStart = new Map(this.ships.map((s) => [s, this.#snapshot(s)]));

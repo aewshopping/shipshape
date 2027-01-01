@@ -645,6 +645,7 @@ export const SCORE = Object.freeze({
 
 /** The crew. Each figure on the deck plan stands for a handful of men. */
 export const CREW = Object.freeze({
+  looks: 12,            // how many sorts of sailor there are to look at on each side, by skin, hair and hat (`lookOf`, crewArt.js)
   count: 40,            // hands aboard a ship built with no crew of her own chosen (a frigate as built)
 
   loneHand: 0.25,       // a gun with only one man at it loads at this fraction of full speed (he can still fire it);

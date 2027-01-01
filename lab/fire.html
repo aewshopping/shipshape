@@ -174,7 +174,7 @@ function newShip() {
     s.orders.port = s.orders.starboard = false;
     return s;
   };
-  ships = [build('Kestrel', state.hull, 0)];
+  ships = [build('Arethusa', state.hull, 0)];
   const [a] = ships;
   a.board.crew.length = Math.max(3, Math.round(a.board.crew.length * state.crew));
   a.board.water = +state.water;

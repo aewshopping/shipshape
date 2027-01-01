@@ -70,7 +70,7 @@ Every battle of the campaign, for the owner to play and pass. Each can be fought
 
 - [ ] **Malta** · up to 2 ships · dealt: brig, galley
   - *A frigate to tempt out from under her batteries.*
-  - *Won by:* take or sink the Carthage
+  - *Won by:* take or sink the Carthaginoise
   - Notes:
 
 - [ ] **The Armament at sea** · up to 3 ships · dealt: ship of the line, frigate, brig
@@ -80,7 +80,7 @@ Every battle of the campaign, for the owner to play and pass. Each can be fought
 
 - [ ] **Bay of Naples** · up to 2 ships · dealt: frigate, brig
   - *A ship packed with soldiers crossing the map. Board her with plenty, or sink her.*
-  - *Won by:* take or sink the Marie-Galante
+  - *Won by:* take or sink the Coromandel
   - Notes:
 
 - [ ] **Cape Bon** · up to 2 ships · dealt: frigate, brig

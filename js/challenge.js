@@ -11,7 +11,7 @@ export const AT_SEA = 'sea';
 const SEA_AT = 'malta';
 
 /** The ship of each kind he has to choose from, by name: none that's anybody else's anywhere on the voyage. The sloop is the very one he begins with. */
-const NAMES = { line: 'Eagle', frigate: 'Goshawk', brig: 'Merlin', sloop: FIRST.name, galley: 'Osprey', gunboat: 'Wasp', bomb: 'Vesuvius', rowboat: 'Dabchick', trawler: 'Cormorant', whaler: 'Gannet', fluyt: 'Pelican' };
+const NAMES = { line: 'Vanguard', frigate: 'Indefatigable', brig: 'Cruizer', sloop: FIRST.name, galley: 'Charles Galley', gunboat: 'Plumper', bomb: 'Vesuvius', rowboat: 'Jolly Boat', trawler: 'Good Intent', whaler: 'Truelove', fluyt: 'Warley' };
 /** Who has the ships as they're first laid out: himself, and then the first of these who'll do. */
 const FIRST_MEN = ['pike', 'griet', 'flint'];
 

@@ -666,8 +666,8 @@ export class UI {
 
   /**
    * The weather gauge: `share` is the player's side's part of the battle's
-   * strength, 0 to 1. The needle leans to port (blue) for him, to starboard
-   * (red) for the enemy, upright for an even fight. `label` says it in words,
+   * strength, 0 to 1. The needle leans to port (red) for him, to starboard
+   * (blue) for the enemy, upright for an even fight. `label` says it in words,
    * for a screen reader and a hover only.
    */
   setMeter(share, label) {

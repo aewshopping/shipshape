@@ -23,7 +23,7 @@ export const BEACH = softy(
   'Nelson caught the French at the Nile, and lost. He’s a prisoner, and so are most of his men, shut up in the holds of French ships.',
   'Now their Armament makes for Gibraltar. Once they have the Rock, there’s nothing left between them and England.',
   'The Admiralty has nobody else to ask. So it’s asking you, {you}.',
-  'A few of us got away in the Kestrel. She’s only a sloop, but there’s nothing her size to touch her. She’s lying round the point.',
+  'A few of us got away in the Nimble. She’s only a sloop, but there’s nothing her size to touch her. She’s lying round the point.',
   'There’s one other thing. We were followed.',
   'I’ll hold the boat steady. Mind the wet bit.',
 );
@@ -97,11 +97,11 @@ const PLACES_TOLD = {
   ),
   malta: softy(
     'Malta, {you}. The Maltese have had the French shut up in there for months, and they’re down to eating the mules.',
-    'The Carthage is their last way home, a frigate with half a crew. Without her, they’ll haul the flag down by themselves.',
+    'The Carthaginoise is their last way home, a frigate with half a crew. Without her, they’ll haul the flag down by themselves.',
     'There are six batteries round her, so I’d not go in and knock. Show ourselves at the mouth, and see if she’ll come out to us.',
   ),
   naples: softy(
-    'That’s the Marie-Galante between the two brigs, bringing soldiers to the Armament. Stop her, and Gibraltar sleeps the better.',
+    'That’s the Coromandel between the two brigs, bringing soldiers to the Armament. Stop her, and Gibraltar sleeps the better.',
     'She’s got no guns to speak of, {you}, but she’s packed to the rails. Board her with plenty, or not at all.', 'Sinking her’s quite all right.',
   ),
   bon: softy(

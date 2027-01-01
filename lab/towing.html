@@ -6,7 +6,7 @@
 <title>Shipshape towing test</title>
 <meta name="claude:search" content="A pixel-art test bench for towing between two friendly sailing ships, on the rules of a top-down age-of-sail game. Drag each ship's ring to plot her course, throw a line where the hulls lie nearest, and sail three-second turns: the rope pulls on both when it comes taut. Change the ships, the length of line, take down a ship's masts, tow one off the sand, sail a third ship into the line to part it, and zoom. A towing and rope simulation.">
 <style>
-:root { color-scheme: dark; --panel: rgba(8, 34, 54, 0.88); --ink: #eef4f8; --soft: #a9c3d3; --player: #3fb6ff; --enemy: #ff5a4e; --gold: #ffcf5a; }
+:root { color-scheme: dark; --panel: rgba(8, 34, 54, 0.88); --ink: #eef4f8; --soft: #a9c3d3; --player: #ff6458; --enemy: #4db9ff; --gold: #ffcf5a; }
 * { box-sizing: border-box; min-width: 0; }
 html, body { margin: 0; height: 100%; overflow: hidden; background: #2aa3e8; color: var(--ink); font: 15px/1.35 "Trebuchet MS", "Segoe UI", system-ui, sans-serif;
   touch-action: none; -webkit-user-select: none; user-select: none; }
@@ -101,7 +101,7 @@ import { makeCay } from './cay.js';
 const $ = (id) => document.getElementById(id);
 const canvas = $('sea'), ctx = canvas.getContext('2d');
 const sea = new Sea(), fx = new Effects(), rig = new CameraRig();
-const NAMES = ['Kestrel', 'Osprey', 'Corsaire'], TEAMS = ['player', 'player', 'enemy'];
+const NAMES = ['Arethusa', 'Euryalus', 'Belle Poule'], TEAMS = ['player', 'player', 'enemy'];
 const state = { hulls: ['frigate', 'frigate', 'brig'], bare: [false, false, false], trial: 'tow', hand: 0, placing: false, turn: 0, left: 0, time: 0 };
 let island, land, ships = [], views = [], plots = [], logs = [], tracks = null, combat, parted = [], acc = 0, pr = 1, plottedAt = 0;
 

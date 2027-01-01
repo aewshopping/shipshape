@@ -580,7 +580,7 @@ export class Zone {
 
 /**
  * The two sides' zones for a battle, on a line at `angle` (radians) from the
- * Kestrel's to the Black Gannet's, open water (DEPLOY.gap) between them.
+ * English side's to the French one's, open water (DEPLOY.gap) between them.
  */
 export function deployZones(angle, squadrons = []) {
   // Room enough for the larger squadron laid in rows (`rowsOf`); both zones alike, so neither side has more sea.
