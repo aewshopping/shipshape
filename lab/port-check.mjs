@@ -17,7 +17,9 @@ import { MAPS, asMade } from '../js/atlas.js';
 import { portLand } from '../js/chart.js';
 import { carryOf, tooSteep } from '../js/bluffs.js';
 import { Approach, walk } from '../js/afoot.js';
-import { DRAUGHT, GUNS, HULLS, MAP, RAISED, TURN_TIME, arcOf } from '../js/config.js';
+import { Combat } from '../js/combat.js';
+import { commandFromUV } from '../js/movement.js';
+import { DRAUGHT, GUNS, HULLS, MAP, RAISED, SIM_STEP, TURN_TIME, arcOf } from '../js/config.js';
 import { layField } from '../js/fleet.js';
 import { PORTS, garrisonOf, onPlate, placed } from '../js/ports.js';
 import { Ship, inArc } from '../js/ship.js';
@@ -33,6 +35,7 @@ const CLOSE = 80;      // ...as far as this from it, units: where a ship lies to
 const CELL = 10;       // units a square of the plan
 const BEAM = 8;        // units of water she wants either side of her
 const FREE = 0.001;    // what a unit out of their reach costs against one under fire, so that of two ways alike she takes the shorter
+const SHELLS = 16;     // shells thrown dead at the steps to each battery's magazine, one from each of as many bearings
 const N = Math.round((2 * MAP.half) / CELL), mid = (i) => (i + 0.5) * CELL - MAP.half;
 const cellOf = (x, y) => Math.floor((y + MAP.half) / CELL) * N + Math.floor((x + MAP.half) / CELL);
 const CLASSES = { shallow: 'a gunboat', middling: 'a brig', deep: 'a frigate' };
@@ -162,6 +165,37 @@ function standing(port, k, forts, each, land, wet) {
   return { behind, sea, bare, helped: close ? helped / close : 1 };
 }
 
+/**
+ * How many of `SHELLS` shells laid dead on the steps to the magazine of a battery, from all round it, near and far and from either mortar, never go down them. All should: one that doesn't has burst in the air on something the land is reckoned to
+ * have standing there (rocks or trees under the battery's own floor, or a house too near it), and no bomb ship could ever hurt the battery, with nothing on the screen to say why.
+ */
+function wasted(fort, design, land) {
+  let lost = 0;
+  for (let k = 0; k < SHELLS; k++) {
+    const mark = new Ship({ name: fort.name, team: 'enemy', x: fort.x, y: fort.y, heading: fort.heading, idBase: 200, ...shipOptions(design) });
+    const c = Math.cos(fort.heading), s = Math.sin(fort.heading), at = mark.plan.steps, a = (k / SHELLS) * 2 * Math.PI, d = k % 4 < 2 ? 90 : 200;
+    const spot = { x: fort.x + at.x * c - at.y * s + Math.cos(a) * d, y: fort.y + at.x * s + at.y * c + Math.sin(a) * d };
+    const bomb = new Ship({ name: 'bomb', team: 'player', ...spot, heading: a + Math.PI, ...shipOptions(built('bomb', { mortar: k % 2 ? 'heavyMortar' : 'mediumMortar' })) });
+    const combat = new Combat();
+    Object.assign(combat, { land, shellSpread: () => 0 });
+    combat.standOn([bomb, mark]);
+    Object.assign(bomb.orders, { port: true, starboard: true });
+    Object.assign(mark.orders, { port: false, starboard: false });
+    bomb.command = commandFromUV(0, 0, bomb);
+    bomb.beginTurn();
+    mark.beginTurn();
+    let down = null;
+    for (let t = 0; t < 2 * TURN_TIME && down === null; t += SIM_STEP) {
+      bomb.step(SIM_STEP);
+      Object.assign(bomb, spot); // (wherever that is: on dry land as likely as not, as only the shell's fall matters)
+      combat.update(SIM_STEP, [bomb, mark]);
+      for (const e of combat.takeEvents()) if (e.type === 'downSteps') down = true; else if (e.type === 'burst' || e.type === 'plume') down = false;
+    }
+    if (!down) lost++;
+  }
+  return lost;
+}
+
 const either = (all) => { const hot = new Uint8Array(N * N); for (const one of all) for (let k = 0; k < hot.length; k++) hot[k] |= one[k]; return hot; };
 const turns = (t) => `${t.toFixed(1)} turns`;
 
@@ -216,6 +250,10 @@ for (const name of ports) {
     if (behind > 3 && open > BACK) if (port.bare?.includes(f.name)) console.log('       (left so on purpose)'); else wrong.push(`${f.name} has its flanks open to water under no guns`);
     if (helped < HELP && !port.bare?.includes(f.name)) wrong.push(`${f.name} would have little help if it were attacked`);
   });
+  // And each can be blown up by a bomb ship, as every battery can.
+  const designs = fortsOf(name).map(({ design }) => design), spoilt = forts.map((f, k) => wasted(f, designs[k], land));
+  console.log(`  Shells laid dead on the steps to each one's magazine, of ${SHELLS}, that go down them: ${spoilt.map((n, k) => `${k + 1}: ${SHELLS - n}`).join(', ')}`);
+  spoilt.forEach((n, k) => { if (n) wrong.push(`${n} of ${SHELLS} shells laid dead on the steps to ${forts[k].name}'s magazine never reach them: something on the land is in their way`); });
   // Each must have a way up to it on foot, from water a boat can come to: that's how it's stormed, and how its people get away.
   console.log('  The way up to each, for men landed from boats lying in the road:');
   forts.forEach((f, k) => {
