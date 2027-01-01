@@ -41,7 +41,7 @@ import { DeckView } from './deckView.js';
 import { showNaming } from './namePage.js';
 import { Speaker } from './speaker.js';
 import { Staged, goalMet, goalWords, layAt } from './staged.js';
-import { SEEN, UNSEEN, BEACH, addressed, briefing, cueTold, newsTold } from './story.js';
+import { SEEN, UNSEEN, BEACH, BEACH_WHEN, addressed, briefing, cueTold, newsTold } from './story.js';
 import { TitleScene } from './titleArt.js';
 import { BeachScene } from './beach.js';
 import { FOE, FOE_SKILLS, Campaign, PLACES, ROCK, START, battleAt } from './campaign.js';
@@ -611,14 +611,21 @@ export class Game {
     furlSea();
     this.audio.unlock();
     document.body.classList.add('ashore');
-    this.beach = new BeachScene(() => this.#say(BEACH, () => this.beach.leave(() => {
+    // When and where it is stands over it till he begins to speak, and then fades.
+    const when = document.createElement('p');
+    when.className = 'beach-when';
+    when.textContent = BEACH_WHEN;
+    document.getElementById('app').append(when);
+    const told = () => this.beach.leave(() => {
+      when.remove();
       this.beach = null;
       document.body.classList.remove('ashore');
       keepOnly(null);
       this.campaign.told.push('beach');
       this.#keepCampaign();
       this.#engage(START); // (straight into it: the chart's for afterwards)
-    })));
+    });
+    this.beach = new BeachScene(() => { when.classList.add('over'); this.#say(BEACH, told); });
   }
 
   /** Have something of the story told (`story.js`), if there is anything, and remember that it has been. */
@@ -1301,7 +1308,7 @@ export class Game {
     this.#deployCaptain(captains[0]);
   }
 
-  /** `team`'s captain places his ships, the other side's hidden from him. */
+  /** `team`'s captain places his ships, the other side's hidden from him (but in the campaign and its challenges, where he's shown whoever he's come to attack, `hidden` in the terms). */
   #deployCaptain(team) {
     const two = this.mode === 'two';
     this.planTeam = team;
@@ -1312,7 +1319,8 @@ export class Game {
     this.rig.resetLook(); // framing his own zone
     this.#showFollow();
     // (A port's batteries are on every pilot's plan of it.)
-    this.views.forEach((v) => { v.hidden = v.ship.team !== team && !v.ship.neutral && !(v.ship.fort && this.zones[v.ship.team].open); });
+    const shown = this.bout && !this.terms.hidden;
+    this.views.forEach((v) => { v.hidden = !shown && v.ship.team !== team && !v.ship.neutral && !(v.ship.fort && this.zones[v.ship.team].open); });
     this.#showNames();
     this.ui.setGo({ enabled: true, label: two && this.deployQueue.length ? 'Hand Over' : 'Ready', progress: 0 });
     this.ui.setActiveCard(two ? team : null);
@@ -3224,7 +3232,7 @@ export class Game {
     }
     this.ships.forEach((s, i) => {
       if (choice && s !== p && !choice.includes(s)) return;
-      if (this.phase === 'deploy' && s.team !== this.planTeam && this.zones[s.team]?.open) return; // (off a port, it's his own ships he's placing)
+      if (this.phase === 'deploy' && s.team !== this.planTeam && this.zones[s.team]?.open) return; // (off a port, it's his own ships he's placing: a phone can't show both ends of it, and he can look in there for the rest)
       if (this.phase === 'deploy' && s.posted && Math.hypot(s.x - p.x, s.y - p.y) > 2 * GUNS.range) return; // (and holding one, them and the batteries near: a phone can't show both ends of it)
       if (s.ally && s.fort && !choice) return; // (an ally's batteries look after themselves)
       if (s === p || (!this.views[i]?.gone && !this.views[i]?.hidden)) add(s.x, s.y, s === p ? 34 : 40);
@@ -4184,9 +4192,10 @@ export class Game {
    * A duel needs none. A ring closes in on a ship just chosen.
    */
   #drawRings(ctx, cam) {
-    if (this.phase === 'title' || this.phase === 'deploy' || this.curtain || this.#choosing) return;
-    const watch = this.combat.boarding.watch, eyes = watch && !watch.warned ? this.ships.filter((s) => s.unaware && s.alive) : [];
+    if (this.phase === 'title' || this.curtain || this.#choosing) return;
+    const watch = this.combat.boarding.watch, eyes = watch && !watch.warned ? this.ships.filter((s) => s.unaware && s.alive && !this.#unseen(s)) : [];
     if (eyes.length) drawLookout(ctx, cam, eyes, watch.sees);
+    if (this.phase === 'deploy') return;
     const fleet = !this.#duel || this.fleetOf('player').length > 1 || this.fleetOf('enemy').length > 1;
     for (const team of ['player', 'enemy', 'neutral']) {
       const ship = this.#featured(team);

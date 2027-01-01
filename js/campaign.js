@@ -408,6 +408,7 @@ export const FOE_SKILLS = Object.freeze({ ram: 3, guns: 1 });
  * sails in each of his ships (`Campaign.companies`). If the Armament will be there when he is, it's the Armament he fights, and nobody else has
  * stayed to see it; and at the Rock he holds the harbour, its batteries after his ships. Anywhere he's been already a `patrol` has moved in, and if he won the port there it's he who holds it. `enemy` is empty only at the Rock before the Armament comes, or after.
  * At a port of an `ally`'s its batteries are with him. `play` is what's to happen there (`PLACES`), or null: then there may be nobody of the enemy's to begin with, only some to come (`cues`). `goal` is what wins it, if it isn't beating them all. `comes` is the side of the map he comes in by (`sideFor`), but at a real harbour, whose way in is where it is.
+ * `hidden`: he can't see the French as he places his ships, for it's they who are coming at him: in a harbour he holds, or where the Armament has come upon him. Sailing in to attack he sees them all (the owner's), but any still to come.
  * (`met`, given: for the page to tell of it as far as he knows himself.)
  */
 export function battleAt(place, campaign, met = campaign.meets(place)) {
@@ -428,7 +429,7 @@ export function battleAt(place, campaign, met = campaign.meets(place)) {
     captain: play?.gift && first.joins && play.gift.some((s) => s.name === first.joins.from) ? joining(first.joins.who) : null, // (who comes with a ship that's given him)
     weather: night ? 'night' : 'day', wind: true, terrain: map, holds, hands: first.hands, errand: met || MAPS[map].port || play?.ready ? null : patrol ? 'cruise' : first.errand ?? null, // (the Armament has been told of him)
     asleep: (own && first.asleep) || 0, goal: met ? BROKEN : (own && first.goal) || null, word: (own && first.word) || '',
-    ally: !!first.ally, met, patrol, play, comes: MAPS[map].port ? null : (own && first.comes) || sideFor(place, campaign, met, make.coast),
+    ally: !!first.ally, met, patrol, play, hidden: holds === 'player' || (met && place === campaign.at), comes: MAPS[map].port ? null : (own && first.comes) || sideFor(place, campaign, met, make.coast),
     maps: { [map]: make },
     chart: { code: (own && first.seed) || 1 + Math.floor(streamOf(campaign.seed, `${place}:${campaign.turn}`)() * 99999), kept: true },
   };

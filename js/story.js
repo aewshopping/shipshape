@@ -17,6 +17,7 @@ const softy = (...lines) => said('softy', ...lines);
 export const addressed = (lines, name) => lines.map((l) => ({ ...l, says: l.says.replaceAll('{you}', name ? `Admiral ${name}` : 'Admiral') }));
 
 /** On the beach, at the very beginning. */
+export const BEACH_WHEN = '1798, somewhere in the Mediterranean...';
 export const BEACH = softy(
   '{you}! There you are. It’s Thomas Softy, your old first mate. No, please, don’t get up.',
   'I’m sorry to spoil your retirement, and with bad news too.',
