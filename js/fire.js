@@ -147,14 +147,17 @@ export class Blaze {
     return this.lit.length > 0;
   }
 
-  /** Shares of her deck: alight, and charred through. */
+  /** Shares of her deck: alight, charred through, and lost to squares only part burnt, put out in time or not yet wholly relaid, each for as much of it as is black. */
   get shares() {
-    return { lit: this.lit.length / this.timber, burnt: this.burnt / this.timber };
+    let part = 0;
+    for (const c of this.deck) if (!c.lit && !c.burnt) part += c.char;
+    return { lit: this.lit.length / this.timber, burnt: this.burnt / this.timber, scorched: part / this.timber };
   }
 
-  /** Share of her deck alight or charred. */
+  /** How much of her deck the fire has, added up square by square: all of one alight or charred through, and of one part burnt as much as is. */
   get share() {
-    return (this.lit.length + this.burnt) / this.timber;
+    const { lit, burnt, scorched } = this.shares;
+    return lit + burnt + scorched;
   }
 
   /** Set light to a square, if it will take. Returns whether it did. */

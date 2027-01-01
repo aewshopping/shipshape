@@ -7,6 +7,7 @@
 // first need, at a coarse grain (a pixel of cloud is `GRAIN` world units:
 // they are only ever seen from far off), so they cost almost nothing.
 
+import { MAP } from './config.js';
 import { RAMPS as R, SHADE as TINT, word, onRelight, lightNow } from './palette.js';
 import { SUN, canvasOf, hash } from './pixels.js';
 
@@ -125,8 +126,8 @@ export function cloudCover(cam) {
 }
 
 /**
- * Each cloud in sight, as `fn(cloud, x, y, s)`: its middle on the screen and
- * pixels of screen to a pixel of cloud, the copies of the field repeated over
+ * Each cloud in sight, as `fn(cloud, x, y, s, left)`: its middle on the screen,
+ * pixels of screen to a pixel of cloud, and how much of it is left as it drifts off over the edge of the map, where all else fades away too; the copies of the field repeated over
  * the sea. `lift` is how far above the sea it's reckoned (1 the clouds, 0 their shadows).
  */
 function eachInSight(cam, time, lift, fn) {
@@ -149,7 +150,10 @@ function eachInSight(cam, time, lift, fn) {
         const wx = fx + (kx + dx) * FIELD;
         const wy = fy + (ky + dy) * FIELD;
         if (Math.abs(wx - cam.x) > half.x + pw || Math.abs(wy - cam.y) > half.y + ph) continue;
-        fn(c, cam.w / 2 + (wx - cam.x) * s, cam.h / 2 + (wy - cam.y) * s, s * GRAIN * c.size);
+        // How far out its further side lies over the sea beneath, as it's seen.
+        const past = Math.max(Math.abs(cam.x + (wx - cam.x) * par) + pw * par, Math.abs(cam.y + (wy - cam.y) * par) + ph * par) - MAP.half;
+        const left = Math.min(1, 1 - past / MAP.fade);
+        if (left > 0) fn(c, cam.w / 2 + (wx - cam.x) * s, cam.h / 2 + (wy - cam.y) * s, s * GRAIN * c.size, left);
       }
     }
   }
@@ -161,8 +165,9 @@ function eachInSight(cam, time, lift, fn) {
  * even weave and never shimmers into a moiré.
  */
 function stamp(ctx, cam, time, lift, pick) {
-  const dpr = Math.abs(ctx.getTransform().a) || 1;
-  eachInSight(cam, time, lift, (c, x, y, p) => {
+  const dpr = Math.abs(ctx.getTransform().a) || 1, alpha = ctx.globalAlpha;
+  eachInSight(cam, time, lift, (c, x, y, p, left) => {
+    ctx.globalAlpha = alpha * left;
     const q = Math.max(1, Math.round(p * dpr)) / dpr;
     const sw = c.shape.w * q;
     const sh = c.shape.h * q;

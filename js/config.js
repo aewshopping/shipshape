@@ -240,6 +240,10 @@ export const MORTAR = Object.freeze({
   fire: 5.5,            // units within which her deck may be set alight...
   light: 0.95,          // ...surely, near enough, at the burst itself, and less and less out to there
   deck: 0.6,            // how high her deck lies, as a share of her side: where a shell coming down on her bursts
+  // A battery's weakness: a shell that comes down on the steps to its magazine doesn't burst, but goes bounding down them, and up it all goes:
+  girth: 0.65,          // units from the middle of a shell to its skin: any part of it on the steps will do
+  stairs: 1.9,          // seconds from its striking the steps to its going in at the magazine's door...
+  spout: 0.65,          // ...and from then, the flames coming back up the steps, till the explosion
 });
 
 /**
@@ -826,7 +830,8 @@ export const FIRE = Object.freeze({
   mend: 2,              // man-seconds for a carpenter to relay a square charred through; one only scorched, by how black it is
   menders: 10,          // squares relayed at a time, a man to each
   wrights: 2,           // of them, how many leave the fire to relay the deck about a burnt wheel, as urgent as mending it
-  magazine: 0.85,       // share of her deck charred or alight at which her magazine goes up, if she carries powder
+  magazine: 0.85,       // share of her deck, added up square by square, at which her magazine goes up with any of it alight, if she carries powder:
+                        // a square alight or charred through counts whole, and one put out part burnt for as much as is black
   fuse: 0.9,            // seconds from the fire reaching it to the explosion, or what's left of the turn if that's less
   gutted: 0.9,          // share of her deck charred through at which, with no powder aboard, she burns to the waterline...
   settle: 4,            // ...and the seconds her hold then takes to fill
@@ -1312,6 +1317,7 @@ export const ERRAND = Object.freeze({
  */
 export const MAP = Object.freeze({
   half: 800,            // units from the middle of the field to each edge: the square is twice this a side
+  fade: 80,             // ...and how far past an edge the picture of it has faded wholly away: nothing's drawn beyond
 });
 
 /** How far a world point lies inside the map's edge: negative once it's off the map. */

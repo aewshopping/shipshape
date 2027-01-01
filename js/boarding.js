@@ -975,7 +975,7 @@ export class Boarding {
    * stands by where he is until one is free. With none left there, he crosses to
    * the nearest deck in the group with enemies on it, by way of any ship lying between (`#next`), and so on till none
    * are left: leaping where the ships are nearest, if that's near enough, else along the grappling ropes. Boarders
-   * recalled (their captain has ordered Defend) make for their own ship the same way, cross
+   * recalled (their captain has turned Board off) make for their own ship the same way, cross
    * back and are given places repelling boarders; cut off from her, with the
    * ships apart, they have no choice but to fight on (or, on a consort's deck, to join her crew). One who has come to
    * command his ship while he was over there, her captain fallen, is wanted home whatever the orders.
@@ -2222,6 +2222,20 @@ export class Boarding {
     way = { fort, course: [], path: null, ...(way ?? breach(fort, by)) };
     if (by instanceof Boat) by.landing = way;
     return way;
+  }
+
+  /**
+   * The way a boat put over at `at` would take to battery `fort`, for showing her captain as he plans (as `#wayIn`): the `course` she pulls, where she lands her men, and their `path` on foot, if it stands ashore;
+   * and the `others`, the same from wherever else a boat might land for it. Nothing's settled by asking.
+   */
+  wayTo(fort, { x, y }) {
+    const way = this.#wayIn(fort, { x, y });
+    return { ...way, others: way.path ? fort.approach.to.landings.filter((w) => Math.hypot(w.x - way.x, w.y - way.y) > 1) : [] };
+  }
+
+  /** Whether the way in to a battery has been worked out already: the first time it takes a moment, and after that nothing. */
+  knowsWay(fort) {
+    return !fort.fort || fort.approach?.land === this.land || !(this.land?.height(fort.x, fort.y) > 0);
   }
 
   /**

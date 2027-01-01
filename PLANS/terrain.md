@@ -186,7 +186,7 @@ the edge is the only way out.
   enemy's end of the map too. Boats and rafts stop at it. Shot that flies past it is simply lost.
 * **It's drawn, on sea and land alike.** Nothing that decides a battle may be invisible: the edge is a clear line
   (dark beneath, pale over it, dashed), named **Escape** just inside each edge in sight, and everything beyond it lies
-  under a dark wash, so it can't be mistaken for sea to fight in.
+  faded away into the dark, so it can't be mistaken for sea to fight in.
 * **The AI knows it.** A computer ship still fighting keeps well off it; one that can neither fight nor board, or a
   peaceable ship fleeing, makes for the nearest edge. Who gets away is then mostly a matter of who is faster, so the
   chases aren't tuned.

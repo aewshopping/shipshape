@@ -23,7 +23,7 @@ import { ropeSag } from './shipArt.js';
 import { Ashore, NOISES } from './ashore.js';
 import { layShadows } from './shadows.js';
 import { ART_UNIT, snapper } from './pixels.js';
-import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing, drawHullRing, drawLookout, drawMark, drawFallRing, HALF_FALL } from './overlay.js';
+import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing, drawHullRing, drawLookout, drawMark, drawWayAshore, drawFallRing, HALF_FALL } from './overlay.js';
 import { drawClouds, drawCloudShadows, cloudsBlow } from './clouds.js';
 import { sailorLook } from './crewArt.js';
 import { Land } from './land.js';
@@ -71,6 +71,7 @@ const IRONS_NOTED = 40;
 const GOOD = '#8ff0a4';
 /** The shortest a line showing an order from ship to ship is drawn, in pixels, however near they lie. */
 const SHORTEST_LINE = 34;
+const BEYOND_MAP = '8, 24, 40'; // the dark that all past the edge of the map fades into
 const HEROES = 6; // men named in the battle report
 const RUN_ON_TAPS = 1.2; // seconds: taps of the speed button this close together pass over the speeds between, on the way to running on
 const SPEED_KEY = 'shipshape.speed';
@@ -1510,22 +1511,30 @@ export class Game {
   }
 
   /**
-   * The edge of the map, the whole battle through, over sea and land alike: beyond it a dark wash, along it a
+   * The edge of the map, the whole battle through, over sea and land alike: past it everything fades away into the dark,
+   * and is gone `fade` units out (on the chart, which has nothing beyond, at once); along it a
    * dashed line, dark under pale so it shows on either, and on each edge in sight its name, Escape, since any
    * ship that sails off it gets clear away.
    */
-  #drawEdge(ctx, cam, w, h) {
+  #drawEdge(ctx, cam, w, h, fade = MAP.fade) {
     if (!this.zones || this.phase === 'title' || this.phase === 'over') return;
     const a = cam.toScreen(-MAP.half, -MAP.half);
     const b = cam.toScreen(MAP.half, MAP.half);
     const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
     if (x0 <= 0 && y0 <= 0 && x1 >= w && y1 >= h) return; // the whole screen lies inside it
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(-10, -10, w + 20, h + 20);
-    ctx.rect(x0, y0, x1 - x0, y1 - y0);
-    ctx.fillStyle = 'rgba(8, 24, 40, 0.35)';
-    ctx.fill('evenodd');
+    const far = fade * cam.scale;
+    for (const [at, out, across] of [[x0, -1, true], [x1, 1, true], [y0, -1, false], [y1, 1, false]]) {
+      const end = out < 0 ? 0 : across ? w : h; // the side of the screen that way
+      if ((end - at) * out <= 0) continue; // that edge isn't in sight
+      if (far) {
+        ctx.fillStyle = ctx.createLinearGradient(across ? at : 0, across ? 0 : at, across ? at + out * far : 0, across ? 0 : at + out * far);
+        for (const f of [0, 0.25, 0.5, 0.75, 1]) ctx.fillStyle.addColorStop(f, `rgba(${BEYOND_MAP}, ${f * f * (3 - 2 * f)})`);
+      } else ctx.fillStyle = `rgb(${BEYOND_MAP})`;
+      const from = Math.min(at, end), deep = Math.abs(end - at);
+      if (across) ctx.fillRect(from, 0, deep, h);
+      else ctx.fillRect(0, from, w, deep);
+    }
     ctx.beginPath();
     ctx.rect(x0, y0, x1 - x0, y1 - y0);
     ctx.setLineDash([8, 8]);
@@ -2208,6 +2217,7 @@ export class Game {
     this.#closeSheet();
     if (this.mode === 'two') this.looks[this.planTeam] = { zoom: this.rig.zoom, follow: !!this.rig.follow };
     this.rig.release();
+    this.ui.toggleOrderSet(false);
     if (!this.running || !this.simTime) this.deck.close(); // the ships sail, or the next captain takes the helm, with a clear sea
     // His fleets follow their flagships, and the captains of ships left to them give theirs, knowing his.
     if (this.planTeam && this.fleetOf(this.planTeam).some((s) => s.alive)) {
@@ -2326,6 +2336,7 @@ export class Game {
 
   #endTurn() {
     this.#tellTurn();
+    this.ui.toggleOrderSet(false); // (he may have had them out to look at as they sailed)
     // Ships come up close to their stations in a fleet are laid in them.
     for (const team of ['player', 'enemy']) for (const line of this.lines[team]) line.snap(this.ships);
     if (this.#decided) {
@@ -2635,7 +2646,7 @@ export class Game {
     });
   }
 
-  /** Turn a standing order on or off: grapple, or board rather than defend, which is only for a ship in a grapple. */
+  /** Turn a standing order on or off: grapple, or board (off, her hands stay home and repel), which is only for a ship in a grapple. */
   toggleOrder(key) {
     if (this.phase !== 'planning' || this.curtain || !this.planner.alive || this.planner.robot) return;
     if (key === 'board' && !this.#grappled(this.planner)) return;
@@ -3190,7 +3201,6 @@ export class Game {
         ready: ready > 0,
       });
     }
-    // Board or defend, and strike, are only shown while she's in a grapple.
     this.ui.setBoarding({
       grapple: !!orders.grapple || this.#heldBy(p).length > 0, hooked: orders.grapple ? orders.grappleTo?.name ?? null : null,
       towable: this.#consorts(p).length > 0, tow: !!this.picking?.tow || !!orders.tow, towing: orders.tow?.name ?? null, towedBy: planning ? this.#towerOf(p)?.name ?? null : null, board: !!orders.board, ending: planning ? endingOf(p) : null, enabled: can, sends: planning && this.#maySend(p), grappled: this.#grappled(p),
@@ -3478,7 +3488,7 @@ export class Game {
     if (!(p.orders.port || p.orders.starboard)) return;
     const mark = this.combat.mortarMark(p, [], this.#foesOf(p), p.orders.target);
     if (!mark) return;
-    const at = cam.toScreen(mark.target.x, mark.target.y);
+    const at = cam.toScreen(mark.at.x, mark.at.y);
     drawFallRing(ctx, at.x, at.y, HALF_FALL * mark.spread * cam.scale);
   }
 
@@ -3509,6 +3519,13 @@ export class Game {
           this.rig.shake(e.ship?.team === 'player' ? 4 : 2.5);
           view?.hit();
           if (e.ship) this.#note(e).shell = true;
+          break;
+        case 'downSteps':
+          // One on the steps to a battery's magazine: it doesn't burst, but goes bounding down them.
+          this.fireworks.downSteps(e, (force) => {
+            this.audio.clank(force);
+            this.rig.shake(force);
+          });
           break;
         case 'plume':
           // One falling in the sea: a splash, then the water it throws up as it goes off beneath.
@@ -3579,7 +3596,7 @@ export class Game {
           this.audio.splash(0.6);
           break;
         case 'magazine':
-          this.fireworks.fuse(e.ship, view?.art.scorch);
+          this.fireworks.fuse(e.ship, view?.art.scorch, e.shelled);
           break;
         case 'exploded':
           // Her magazine goes up. What it does to the ships about her is told by `blasted` and `debris`.
@@ -3974,8 +3991,13 @@ export class Game {
       this.#simulate(sdt);
       this.#showSailing();
       this.#frameCamera(false);
-      // A ship that has blown up is seen to go down before the turn is done.
-      if (this.simTime >= TURN_TIME - 1e-6 && !this.fireworks.blowing) this.#endTurn();
+      // A ship that has blown up is seen to go down before the turn is done, and a shell on the steps to a magazine goes on down to it.
+      if (this.simTime >= TURN_TIME - 1e-6) {
+        if (this.combat.tumbles) {
+          this.combat.tumbleOn(sdt, this.ships);
+          this.#handleEvents(this.combat.takeEvents());
+        } else if (!this.fireworks.blowing) this.#endTurn();
+      }
     } else if (this.phase === 'ending' || this.phase === 'over') {
       // The battle is decided and the ships lie still, as at the end of any turn. Only what
       // the result screen does (a prize scuttled) still has news to tell.
@@ -4320,13 +4342,38 @@ export class Game {
       dashed([a, b]);
       if (text) beside(text, (a.x + b.x) / 2, (a.y + b.y) / 2, colour);
     };
+    // ...or to a battery, in a boat: along the way she'd pull, to where she lands them, and from there as they'd go on foot, up to the back of it.
+    const boarding = this.combat.boarding;
+    // It's the way from where she'll be when the boat's put over, by the course she has plotted.
+    const landing = (from, fort, text, others = false) => {
+      const way = boarding.wayTo(fort, from.isBoat || !from.command ? from : poseAt(from.pose, from.command, TRANSFER.muster)), on = ({ x, y }) => cam.toScreen(x, y);
+      if (others) for (const w of way.others) drawWayAshore(ctx, { path: w.path.map(on), faint: true });
+      const first = way.course[0] ?? way, off = from.isBoat ? from : nearestOnHull(from, first.x, first.y);
+      drawWayAshore(ctx, { course: [off, ...way.course, way].map(on), path: way.path?.map(on) ?? [on(way), on(nearestOnHull(fort, way.x, way.y))] });
+      const at = on(way);
+      if (text) beside(text, at.x, at.y + 26);
+    };
+    const byBoat = (from, to, n = 1) => to.fort && (from.isBoat || (!from.fort && boarding.transferTerms(from, to, 0, 0, 0, this.ships).by(n) === 'boat'));
     if (this.phase === 'planning') {
+      // Choosing whom to send hands to: the way a boat would take to each battery he may choose (a battery's a frame, as working it out the first time takes a
+      // moment); and, with one chosen, to that, and, faint, by wherever else there's a way up to it.
+      const { send, boat: pulled, from: sender, targets: mayGo = [] } = this.picking ?? {};
+      const giver = pulled ?? (send ? sender : null), [one, other] = this.sheetOf && !this.sheetOf.tow ? this.sheetOf.ships : [];
+      if (giver) {
+        let fresh = 0;
+        for (const s of mayGo) if (byBoat(giver, s) && (boarding.knowsWay(s) || !fresh++)) landing(giver, s, null);
+      } else if (other && byBoat(one, other)) landing(one, other, 'Landing', true);
+      const shown = (from, to) => (giver === from && mayGo.includes(to)) || (one === from && other === to);
       for (const ship of this.fleetOf(this.planTeam ?? 'player')) {
-        for (const t of ship.orders.transfers ?? []) (ship.fort && t.to.fort ? trail : line)(ship, t.to, `👤 ${t.n}`);
+        for (const t of ship.orders.transfers ?? []) {
+          const ashore = byBoat(ship, t.to, t.n);
+          if (ashore && shown(ship, t.to)) continue;
+          (ashore ? landing : ship.fort && t.to.fort ? trail : line)(ship, t.to, `👤 ${t.n}`);
+        }
       }
-      for (const boat of this.combat.boarding.boats) {
-        if (boat.team !== this.planTeam || !boat.orders.to) continue;
-        line(boat, boat.orders.to, `👤 ${boat.men.filter((c) => c.alive).length}`);
+      for (const boat of boarding.boats) {
+        if (boat.team !== this.planTeam || !boat.orders.to || shown(boat, boat.orders.to)) continue;
+        (boat.orders.to.fort ? landing : line)(boat, boat.orders.to, `👤 ${boat.men.filter((c) => c.alive).length}`);
       }
       // Tow lines ordered: a line to the ship it's for till it's made fast, and, for the ship in hand alone (with a
       // fleet's the map is too crowded to read), what will come of it this turn. They stay while he chooses a ship for another
@@ -4378,7 +4425,7 @@ export class Game {
    */
   #drawChart(ctx, cam, w, h, dt) {
     this.chartView?.drawGround(ctx, cam, w, h);
-    this.#drawEdge(ctx, cam, w, h);
+    this.#drawEdge(ctx, cam, w, h, 0);
     if (this.#choosing) {
       ctx.fillStyle = 'rgba(6, 20, 36, 0.4)';
       ctx.fillRect(0, 0, w, h);

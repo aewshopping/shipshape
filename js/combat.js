@@ -173,6 +173,19 @@ function shellAim(o, target) {
   return { x, y, dist: Math.hypot(x - o.x, y - o.y) };
 }
 
+/** Whether a shell coming down at (x, y) of a plan's own frame strikes the steps to a battery's magazine with any part of it. */
+function onSteps(plan, x, y) {
+  const S = plan.fort ? plan.steps : null;
+  if (!S) return false;
+  return Math.hypot(Math.max(0, Math.abs(x - S.x) - S.l / 2), Math.max(0, Math.abs(y - S.y) - S.w / 2)) < MORTAR.girth;
+}
+
+/** What a mortar is laid on: a ship, or the steps to the magazine of a battery, its one weak spot. */
+function markOf(target) {
+  if (!target.fort || !target.board.powder) return target;
+  return { ...toWorld(target, target.plan.steps.x, target.plan.steps.y), velocity: target.velocity };
+}
+
 /** World position of a point in a ship's local frame. */
 function toWorld(ship, lx, ly) {
   const c = Math.cos(ship.heading);
@@ -274,6 +287,7 @@ export class Combat {
   constructor() {
     this.balls = [];
     this.queue = [];   // cannons waiting to fire (ripple broadside)
+    this.tumbling = []; // shells bounding down the steps to a battery's magazine: { ship, left (seconds till it goes up), lit (it has burst down there) }
     this.events = [];
     this.time = 0;
     this.aims = new Map(); // firing ship and her target -> [{ off, t }]: where her guns have lately aimed on her
@@ -290,6 +304,7 @@ export class Combat {
   reset() {
     this.balls.length = 0;
     this.queue.length = 0;
+    this.tumbling.length = 0;
     this.events.length = 0;
     this.aims.clear();
     this.waiting.clear();
@@ -304,6 +319,7 @@ export class Combat {
   standOn(ships) {
     if (this.posts?.land !== this.land) this.posts = Object.assign(ships.filter((s) => s.fort), { land: this.land });
     for (const s of this.posts) Object.assign(s, { grounds: this.land, posts: this.posts });
+    this.boarding.land = this.land; // (the ways ashore are shown as the first turn's planned)
   }
 
   /** Drain events produced since the last call. */
@@ -339,7 +355,31 @@ export class Combat {
       const fuse = s.board.blaze?.fuse ?? null;
       if (fuse !== null && !s.sinking && (fuse <= 0 || s.turnTime >= TURN_TIME - SIM_STEP / 2)) this.explode(s, ships);
     }
+    this.#tumble(dt, ships);
     for (const s of ships) s.underCaptain(); // (whoever fell in it)
+  }
+
+  /** Whether a shell is on its way down to a battery's magazine: the turn isn't over till it has gone up (`tumbleOn`). */
+  get tumbles() { return this.tumbling.length > 0; }
+
+  /** The turn's time is up with a shell still on the steps: that alone goes on for `dt` seconds, and everything else stands still. */
+  tumbleOn(dt, ships) {
+    this.#tumble(dt, ships.filter((s) => !s.escaped));
+  }
+
+  /** The shells on the steps of a battery: each bounds on down, bursts among the powder, and a moment later the whole battery goes up. */
+  #tumble(dt, ships) {
+    if (!this.tumbling.length) return;
+    for (const t of this.tumbling) {
+      t.left -= dt;
+      if (t.ship.sinking) continue; // (its magazine has gone up already, by another shell or by fire)
+      if (!t.lit && t.left <= MORTAR.spout) {
+        t.lit = true;
+        this.events.push({ type: 'magazine', ship: t.ship, shelled: true, x: t.ship.x, y: t.ship.y });
+      }
+      if (t.left <= 0) this.explode(t.ship, ships);
+    }
+    this.tumbling = this.tumbling.filter((t) => t.left > 0 && !t.ship.sinking);
   }
 
   /** Each ship's enemies still fighting, nearest first (`ship.foes`, and the nearest, `ship.foe`), once any lookout of theirs has seen what there is to see. */
@@ -460,7 +500,7 @@ export class Combat {
   }
 
   /**
-   * The enemy her mortar would be laid on now, and how far astray a shell might fall (`{ target, spread }`), or null;
+   * The enemy her mortar would be laid on now, how far astray a shell might fall, and what it's laid on (`{ target, spread, at }`), or null;
    * never one near any of `blockers`. `first`, the one her captain has marked, before any other if it can be reached.
    */
   mortarMark(ship, blockers = [], foes = ship.foes ?? [], first = ship.activeOrders.target) {
@@ -468,14 +508,14 @@ export class Combat {
     const o = muzzle(ship, BOW, gun.x - 1.3, gun.y);
     let best = null;
     for (const target of foes) {
-      const aim = shellAim(o, target);
+      const aim = shellAim(o, markOf(target));
       const off = Math.atan2(aim.y - o.y, aim.x - o.x) - ship.heading;
       if (aim.dist < MORTAR.minRange || aim.dist > ammoRange('shell') || Math.abs(Math.atan2(Math.sin(off), Math.cos(off))) > MORTAR.arcHalf) continue;
       const spread = this.shellSpread(ship, target, aim.dist);
       if (blockers.some((b) => Math.hypot(b.x - aim.x, b.y - aim.y) < spread * MORTAR.friend + b.plan.long / 2)) continue;
-      if (target === first) return { target, spread };
+      if (target === first) return { target, spread, at: markOf(target) };
       const odds = spread + 0.5 * target.speed;
-      if (!best || odds < best.odds) best = { target, spread, odds };
+      if (!best || odds < best.odds) best = { target, spread, odds, at: markOf(target) };
     }
     return best;
   }
@@ -483,7 +523,7 @@ export class Combat {
   /** A shell thrown from her mortar at `target`, to fall somewhere about where he'll be by then. */
   #lob({ ship, gun, side, ammo, slot, crew, target, spread }) {
     const { x: ox, y: oy } = muzzle(ship, BOW, gun.x - 1.3, gun.y);
-    const aim = shellAim({ x: ox, y: oy }, target);
+    const aim = shellAim({ x: ox, y: oy }, markOf(target));
     const x = aim.x + gauss() * Math.SQRT2 * spread; // (`gauss` comes out at 0.71 of a full sd)
     const y = aim.y + gauss() * Math.SQRT2 * spread;
     const d = Math.hypot(x - ox, y - oy) || 1;
@@ -497,13 +537,20 @@ export class Combat {
 
   /**
    * A shell in the air: over everything on its way, until it comes down on a ship's deck, a boat or the land, where it
-   * bursts, or in the sea, where it only throws up a column of water. Whether it's done.
+   * bursts (but not on the steps to a battery's magazine, `#tumble`), or in the sea, where it only throws up a column of water. Whether it's done.
    */
   #shellDown(b, ships) {
     if (b.vh > 0) return false;
     for (const s of ships) {
       if (s === b.owner || s.sinkTime > 3 || b.h > s.plan.top * MORTAR.deck + s.stand || !insideHull(s, b.x, b.y, b.h)) continue;
       const l = toLocal(s, b.x, b.y);
+      if (!s.sinking && s.board.powder && onSteps(s.plan, l.x, l.y)) {
+        // On the steps to its magazine: it goes down them instead of bursting, and there's no stopping it.
+        this.tumbling.push({ ship: s, left: MORTAR.stairs + MORTAR.spout, lit: false });
+        s.alarm(b.owner);
+        this.events.push({ type: 'downSteps', ship: s, by: b.owner, x: b.x, y: b.y, h: Math.max(0, b.h - s.stand), lx: l.x, ly: l.y });
+        return true;
+      }
       const res = s.sinking ? {} : s.board.shellHit({ lx: l.x, ly: l.y, by: b.crew, blast: b.blast });
       s.alarm(b.owner);
       this.events.push({ type: 'burst', ship: s, by: b.owner, x: b.x, y: b.y, h: Math.max(0, b.h - s.stand), blast: b.blast, ...res });

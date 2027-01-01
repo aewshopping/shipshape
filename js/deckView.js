@@ -131,6 +131,7 @@ export class DeckView {
     };
     this.burn = {
       charred: this.panel.querySelector('.burn-charred'),
+      scorched: this.panel.querySelector('.burn-scorched'),
       lit: this.panel.querySelector('.burn-lit'),
       mark: this.panel.querySelector('.burn-mark'),
       bar: this.panel.querySelector('.burn'),
@@ -490,22 +491,24 @@ export class DeckView {
   }
 
   /**
-   * Her deck, the whole of it across the bar: from the left what's charred through (black), then what's alight now
-   * (flame), and the rest still sound. The mark stands where those two together set off her magazine
+   * Her deck, the whole of it across the bar: from the left what's charred through (black), what the part-burnt squares
+   * come to (brown), then what's alight now (flame), and the rest still sound. The mark stands where those together set off her magazine
    * (`FIRE.magazine`), or, with no powder aboard, where the charred part burns through to the sea (`FIRE.gutted`).
    * It's a share of her whole deck, so the mark stays put and the fire comes to it.
    */
   #fire(b) {
-    const { lit, burnt } = b.blaze?.shares ?? { lit: 0, burnt: 0 };
+    const { lit, burnt, scorched } = b.blaze?.shares ?? { lit: 0, burnt: 0, scorched: 0 };
     style(this.burn.charred, 'width', pct(burnt));
-    style(this.burn.lit, 'left', pct(burnt));
+    style(this.burn.scorched, 'left', pct(burnt));
+    style(this.burn.scorched, 'width', pct(scorched));
+    style(this.burn.lit, 'left', pct(burnt + scorched));
     style(this.burn.lit, 'width', pct(lit));
     style(this.burn.mark, 'left', pct(b.powder ? FIRE.magazine : FIRE.gutted));
     const share = (f) => `${Math.max(1, Math.round(f * 100))}%`;
-    const words = [burnt > 0 ? `${share(burnt)} charred` : '', lit > 0 ? `${share(lit)} alight` : ''].filter(Boolean).join(', ');
+    const words = [burnt + scorched > 0 ? `${share(burnt + scorched)} burnt` : '', lit > 0 ? `${share(lit)} alight` : ''].filter(Boolean).join(', ');
     this.#set('fire', words || (b.stone ? 'Stone: it won’t burn' : 'Deck sound'), '');
-    const title = `Her deck: charred through (black), alight (flame) and still sound. ${b.powder
-      ? `At the mark, ${Math.round(FIRE.magazine * 100)}% of it charred or alight, the fire reaches her magazine and she blows up`
+    const title = `Her deck: charred through (black), part burnt (brown), alight (flame) and still sound. ${b.powder
+      ? `At the mark, ${Math.round(FIRE.magazine * 100)}% of it burnt or alight, the fire reaches her magazine and she blows up`
       : `No powder aboard to blow up: charred to the mark, ${Math.round(FIRE.gutted * 100)}%, she burns through and fills`}`;
     if (this.burn.bar.title !== title) this.burn.bar.title = title;
   }

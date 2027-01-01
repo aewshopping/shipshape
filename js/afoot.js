@@ -17,6 +17,7 @@ const GATE = 6;        // units about the middle of a gate that are open: throug
 const KERB = 1.2;      // how far in from the back edge of a fort that's built up its kerb is
 const SHEER = 3.6;     // units from a wall that rises sheer from the water, with no foot to it, that are up against it all the same: enough that no square slips between
 const LANDING = 3;     // seconds it's worth to a boat not to have to land her men and begin over again: it's why she looks no further than she must
+const APART = 22;      // units between two landings for a battery that are told apart (`landings`)
 const ROUND = 240;     // units of ground beyond the outermost of a land's batteries that a way between two of them may take
 const NONE = 0, WET = 1, LAND = 2, EDGE = 3, UNSEEN = 4; // where nobody and nothing goes; water for a boat; ground; and the water's edge, waded from a boat to the ground, or a flight of steps; and ground nobody's looked at yet
 
@@ -273,6 +274,19 @@ export class Approach extends Ground {
     if (shore < 0) return null;
     const course = sea.cells.map((q) => this.point(q)), path = [...this.run(shore).cells.map((q) => this.point(q)), this.door];
     return { ...this.point(sea.last), course, path, seconds: this.cost[k] };
+  }
+
+  /** Every place a boat may land men for it, whichever way she comes, as `by` has each: for showing a captain the ways there are. */
+  get landings() {
+    if (this.found) return this.found;
+    this.found = [];
+    for (const r of [50, 95, 140]) for (let a = 0; a < 16; a++) {
+      const at = { x: this.fort.x + r * Math.cos((a * Math.PI) / 8), y: this.fort.y + r * Math.sin((a * Math.PI) / 8) };
+      if (this.kind[this.cell(at.x, at.y)] !== WET) continue;
+      const way = this.by(at);
+      if (way && !this.found.some((w) => Math.hypot(w.x - way.x, w.y - way.y) < APART)) this.found.push(way);
+    }
+    return this.found;
   }
 }
 

@@ -143,7 +143,7 @@ export function weighs(land) {
   for (const { dx, dy, survey } of land?.isles ?? (land ? [land] : [])) {
     if (known.has(survey.key)) continue;
     known.add(survey.key);
-    const B = survey.bounds, { coast, look, stone, outcrops, shoal } = survey.recipe, R = MAP.half + 90, mine = coast ? 'mainland' : shoal ? 'shoals' : 'isles';
+    const B = survey.bounds, { coast, look, stone, outcrops, shoal } = survey.recipe, R = MAP.half + MAP.fade + 6, mine = coast ? 'mainland' : shoal ? 'shoals' : 'isles';
     // (A coast is only painted a little past the map's edge, in squares; an island all of a piece.)
     const area = (B.maxX - B.minX) * (B.maxY - B.minY), shown = coast && groundSquares(survey, { minX: Math.max(B.minX, -R - dx), maxX: Math.min(B.maxX, R - dx), minY: Math.max(B.minY, -R - dy), maxY: Math.min(B.maxY, R - dy) });
     const ground = coast ? shown.reduce((s, q) => s + (4 * (q.i1 - q.i0 + 2 * q.rim) * (q.j1 - q.j0 + 2 * q.rim)) / q.coarse ** 2, 0) + HELD.surf * MB : area * (look ? 5 : 6);

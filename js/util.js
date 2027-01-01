@@ -49,15 +49,28 @@ export function hash(i, j, k = 0) {
 
 /** How far within a ring of points (`[x, y]`) a point lies (`d`, below 0 outside it), and how far along it from its first the nearest place on it is (`along`). */
 export function inRing(ring, x, y) {
-  let near = Infinity, along = 0, run = 0, inside = false;
-  for (let k = 0; k < ring.length; k++) {
-    const [ax, ay] = ring[k], [bx, by] = ring[(k + 1) % ring.length], ex = bx - ax, ey = by - ay, l = Math.sqrt(ex * ex + ey * ey);
-    const t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / (l * l || 1))), dx = x - ax - ex * t, dy = y - ay - ey * t, d = dx * dx + dy * dy;
-    if (d < near) { near = d; along = run + t * l; }
-    run += l;
-    if ((ay > y) !== (by > y) && x < ax + (ex * (y - ay)) / ey) inside = !inside;
+  let sides = rings.get(ring);
+  if (!sides) rings.set(ring, sides = sidesOf(ring));
+  let near = Infinity, along = 0, inside = false;
+  for (let k = 0; k < sides.length; k += SIDE) {
+    const ax = sides[k], ay = sides[k + 1], ex = sides[k + 2], ey = sides[k + 3];
+    const t = Math.max(0, Math.min(1, ((x - ax) * ex + (y - ay) * ey) / sides[k + 4])), dx = x - ax - ex * t, dy = y - ay - ey * t, d = dx * dx + dy * dy;
+    if (d < near) { near = d; along = sides[k + 5] + t * sides[k + 6]; }
+    if ((ay > y) !== (sides[k + 7] > y) && x < ax + (ex * (y - ay)) / ey) inside = !inside;
   }
   return { d: inside ? Math.sqrt(near) : -Math.sqrt(near), along };
+}
+/** The sides of a ring as `inRing` wants them, worked out once and kept as long as the ring is (so it mustn't be changed after): `SIDE` numbers each, its first corner, the way to the next, its length squared, how far round it begins, its length, and the next corner's y. */
+const rings = new WeakMap(), SIDE = 8;
+function sidesOf(ring) {
+  const out = new Float64Array(ring.length * SIDE);
+  let run = 0;
+  ring.forEach(([ax, ay], k) => {
+    const [bx, by] = ring[(k + 1) % ring.length], ex = bx - ax, ey = by - ay, l = Math.sqrt(ex * ex + ey * ey);
+    out.set([ax, ay, ex, ey, l * l || 1, run, l, by], k * SIDE);
+    run += l;
+  });
+  return out;
 }
 
 /** The box about a ring of points, `pad` units beyond it. */
