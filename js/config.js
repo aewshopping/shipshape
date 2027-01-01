@@ -690,22 +690,24 @@ const more = (by) => 1 + by, quicker = (by) => 1 / (1 + by), less = (by) => 1 - 
  * level's worth. Every key is kept in the campaigns saved, so add to them and never change one.
  */
 export const SKILLS = Object.freeze({
-  wind: { name: 'Wind Master', does: '# faster under sail', boon: { sail: more } },
-  irons: { name: 'The Grappler', does: 'Grapples reach # further', boon: { irons: more } },
-  guns: { name: 'Gunnery Great', does: 'Guns reload # faster', boon: { reload: quicker } },
-  cutlass: { name: 'Crazy Cutlass', does: 'Crew fight # harder hand to hand', boon: { melee: more } },
-  muskets: { name: 'Sharp Shooter', does: 'Muskets reload # faster', boon: { musket: quicker } },
-  holy: { name: 'Holy Warrior', does: 'Holes are mended # faster', boon: { plug: more } },
-  helm: { name: 'Sea Fox', does: 'Turns # tighter', boon: { turn: more } },
-  aim: { name: 'Dead Eye', does: 'Guns fire # straighter', boon: { spread: less } },
-  bones: { name: 'Sawbones', does: 'Surgeons save # more of the fallen', boon: { revive: more } },
-  pumps: { name: 'Bilge Rat', does: 'Pumps throw out # more', boon: { pump: more } },
-  oars: { name: 'Stroke Master', does: '# faster under oars', boon: { oar: more } },
-  ram: { name: 'Battering Ram', does: 'Rams hit # harder, and hurt # less', boon: { ram: more, stem: less } },
-  canvas: { name: 'Sail Wizard', does: 'Sails and masts are mended # faster', boon: { rig: more } },
+  wind: { name: 'Wind Master', does: '# faster under sail', brief: 'Sails # faster', boon: { sail: more } },
+  irons: { name: 'The Grappler', does: 'Grapples reach # further', brief: 'Hooks # further', boon: { irons: more } },
+  guns: { name: 'Gunnery Great', does: 'Guns reload # faster', brief: 'Loads # faster', boon: { reload: quicker } },
+  cutlass: { name: 'Crazy Cutlass', does: 'Crew fight # harder hand to hand', brief: 'Fights # harder', boon: { melee: more } },
+  muskets: { name: 'Sharp Shooter', does: 'Muskets reload # faster', brief: 'Shoots # faster', boon: { musket: quicker } },
+  holy: { name: 'Holy Warrior', does: 'Holes are mended # faster', brief: 'Plugs # faster', boon: { plug: more } },
+  helm: { name: 'Sea Fox', does: 'Turns # tighter', brief: 'Turns # tighter', boon: { turn: more } },
+  aim: { name: 'Dead Eye', does: 'Guns fire # straighter', brief: 'Aims # truer', boon: { spread: less } },
+  bones: { name: 'Sawbones', does: 'Surgeons save # more of the fallen', brief: 'Saves # more', boon: { revive: more } },
+  pumps: { name: 'Bilge Rat', does: 'Pumps throw out # more', brief: 'Pumps # more', boon: { pump: more } },
+  oars: { name: 'Stroke Master', does: '# faster under oars', brief: 'Rows # faster', boon: { oar: more } },
+  ram: { name: 'Battering Ram', does: 'Rams hit # harder, and hurt # less', brief: 'Rams # harder', boon: { ram: more, stem: less } },
+  canvas: { name: 'Sail Wizard', does: 'Sails and masts are mended # faster', brief: 'Mends sails # faster', boon: { rig: more } },
 });
 /** What a skill comes to at a level, in words. */
 export const skillDoes = (key, level) => SKILLS[key].does.replaceAll('#', `${Math.round(SKILL_LEVELS[level - 1] * 100)}%`);
+/** ...and in as few as will do, for under a card. */
+export const skillBrief = (key, level) => SKILLS[key].brief.replace('#', `${Math.round(SKILL_LEVELS[level - 1] * 100)}%`);
 
 /**
  * The helm. She answers her helm only while a man stands at the wheel: with

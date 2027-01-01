@@ -52,7 +52,8 @@ Controls work with touch, mouse or pen.
 * **Deploy.** Before the first turn each side places its ships anywhere in its own zone (the dashed box in its
   colour), at any heading. On the Shoals map there's nearly always a shoal between the zones, and there may be some in
   them, where no ship can be placed that would lie aground. Neither side sees where the other has placed his until the
-  battle begins: against the computer, it deploys before you do; two players each deploy behind the handover screen.
+  battle begins: against the computer, it deploys before you do; two players each deploy behind the handover screen. But in the campaign, and its challenge battles,
+  you're the one sailing in, so you see the French as you place your ships: all but those still to come, and, at Gibraltar or when the Armament comes upon you, none of them.
   At a port the side attacking comes in from the sea, from a zone the whole length of one side of the map and reaching in to a little
   way (100 units) outside the range of the furthest battery; the defenders' ships may
   lie anywhere else, and their batteries, which stay at their posts, are shown to both.
@@ -76,7 +77,7 @@ Controls work with touch, mouse or pen.
   you leave alone keeps her plotted course and orders. Each side's card becomes a row of tabs, one a ship: the ship
   on show has the wide tab with her name, the others her initial (✕ sunk, ⚑ struck or carried). Tap a narrow tab to
   show that ship, the wide one to open her condition panel. With more than four ships, the card shows only the ship
-  on show and a button with their number: tap it for a list of them all, and tap one to show her. On the map, sights in her side's colour (blue yours, red
+  on show and a button with their number: tap it for a list of them all, and tap one to show her. On the map, sights in her side's colour (red yours, blue
   the enemy's) ring each card's ship on show, so you can see which ship is which.
 * **Fleets.** With two ships or more, the fleets button beside **Crew orders** on a ship's condition panel (a picture of three ships) opens the fleet
   card: drag a ship (or tap her, then her place) into a fleet's **Flagship** place or the line **Following her**.
@@ -98,7 +99,7 @@ Controls work with touch, mouse or pen.
   a fleet he keeps her in the line and fights her guns and crew; she can't be the flagship. A ship's wheel beside
   her flag on the map (from far off) and on her tab or card marks her.
 * **The weather gauge.** The dial between the two cards at the top, the turn number at its middle, shows how the battle stands: the needle leans to
-  blue as the Kestrel's side gets the better of it, to red for the Black Gannet's, and stands upright in an even
+  red as the English get the better of it, to blue for the French, and stands upright in an even
   fight. Whatever a side has counts, however it came by it, prizes included: 1 for each man standing,
   2½ for each gun still mounted, and for each ship up to 20 for her hull (less as her hold fills) and 15 for her
   canvas. Prisoners count for nobody, nor does a ship going down or struck with nobody yet to take her.
@@ -120,7 +121,7 @@ Every ship has exactly the same speed, turning, guns, crew and range.
 **Start** offers a **Campaign**, a **Custom battle** and a **Challenge battle**.
 
 First make your own card: what you're to be called, and the two things you're good at (see **Captains**). The Armament has beaten Nelson at the Nile, taken him prisoner, and is to sail for Gibraltar. You get the news on a beach in
-Cyprus from Thomas Softy, your old first mate, who has a good sloop waiting, the Kestrel, and a French one close behind her: that's your first battle, to be fought till you win it. He tells you how things stand all through the campaign. Tap what's being said to have it
+Cyprus from Thomas Softy, your old first mate, who has a good sloop waiting, the Nimble, and a French one close behind her: that's your first battle, to be fought till you win it. He tells you how things stand all through the campaign. Tap what's being said to have it
 all at once, and again to go on. The Armament isn't hunting you, but if it's at Gibraltar before you the war is lost: build a fleet
 on the way, be there first and hold it, and then sail for Toulon to free Nelson.
 
@@ -137,10 +138,11 @@ Drag the map to look about, and pinch or turn the wheel to zoom; tap a place, an
   first of your men on a neutral's deck wins her over, crew and all. A ship you lose is gone for good.
 * **Sailors.** All your ships are manned from one company. It grows by the crews of the neutrals you win over and by Nelson's men, held
   prisoner in the French ships you beat, more in some than in others, and in one or two of the ports. Win, and they're freed whether you took the ship or sank her, so there's no need to hold your fire. The dead stay dead, and
-  the wounded keep their wooden legs. Win, and any of yours on a raft are picked up. Only you, the admiral, and Thomas Softy always live to fight the next battle.
+  the wounded keep their wooden legs. Win, and any of yours on a raft are picked up. Only you, the admiral, and Thomas Softy always live to fight the next battle. Under each ship you lay stands her crew, every one of them, and at the foot of the
+  page the pool, everybody not in a ship: **−** and **+** put them ashore and aboard (hold one down for more). Tap a sailor to send just that one, or for **View details**, their own page: battles, kills, wounds and all. They keep their names and tallies from one battle to the next.
 * **Your cards.** Every ship you have is a card, and so is every captain. Before each battle there's a table with room for one, two or three ships, by the place, and a space for a captain over each. Drag a
-  ship to a space and a captain over her, or back to your hand; or tap a card to see all about it, set how many hands go in a ship, and lay it with a button. A ship needs no captain with a card:
-  one of her own people will do. **Best hand** lays them for you. Whoever stays behind is safe, whatever comes of the battle. **Fleet**, on the map's page, shows them all at any time.
+  ship to a space and a captain over her, or back to your hand; or tap a card to see it close up and lay it with a button. **View details** there shows all there is to know of a ship: her build, and what each sort of gun she has can do. A ship needs no captain with a card:
+  one of her own people will do. Softy says at the top which ships he'd take, and why; **Best hand** lays them for you. Whoever stays behind is safe, whatever comes of the battle. **Fleet**, on the map's page, shows them all at any time.
 * **Captains.** Each is good at two things and never more, and it helps only the ship they command, for as long as they're on their feet: the moment they fall it's gone from her, and it comes back only if they're brought round. You begin with
   yourself, and choose your two; others join you where there's a reason for it. Each skill is at level one, two or three. Win a battle, and everybody who led a ship in it goes up a level in one of theirs: you choose which. A captain who dies, and isn't
   brought round in the battle or after it, is lost for good; only you always come back. The skills, by level:
@@ -195,7 +197,7 @@ then what follows. **Ships** is the shipyard. The game remembers it all.
   for the French unless you change them). Against the computer, the French are commanded by Amiral Bouillabaisse.
   The admiral sails in the first ship his side chose and commands her himself: her captain goes by his name.
 * **Ships.** A line for each side says what it brings; tap it to change that in the shipyard (see **Ships**). Each side
-  starts with one frigate of 40 hands (a duel between the Kestrel and the Black Gannet) until you choose otherwise.
+  starts with one frigate of 40 hands (a duel between the Arethusa and the Belle Poule) until you choose otherwise.
   There can be **neutral** ships about too (none to begin with): see **Neutral ships**.
 * **Light.** Day, or a moonlit night: the sea and ships lie dark under the moon, each ship's stern lantern
   throws a warm light about her quarterdeck, and the guns' flashes light up the smoke. The rules are the same by
@@ -234,8 +236,7 @@ then what follows. **Ships** is the shipyard. The game remembers it all.
 
 **Ships**, at the head of that page, is the shipyard, where you choose every ship of both sides (in a
 two-player game, whoever sets up the battle chooses both). Tap a side's name for its squadron, from one
-ship to sixteen, each side its own number (the Osprey, Merlin and more join the Kestrel; the Black Skua,
-Black Petrel and more the Black Gannet), or **Neutral** for up to sixteen civilian ships: trawlers, whalers and fluyts only.
+ship to sixteen, each side its own number, all with the names of real English and French ships of the time, as near her kind as may be, or **Neutral** for up to sixteen civilian ships: trawlers, whalers and fluyts only.
 The squadron's ships lie in a row: tap one to see and change her, **+** to add another like her, **−** to take her
 away. Choose her kind from the list, or step through them with ‹ and ›.
 Her picture, her bars against a frigate's (the mark; the Guns bar is the weight of one broadside and her
@@ -313,15 +314,15 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
 
 ### One player or two
 
-**One Player** sails the Kestrel against the computer's Black Gannet. **Two Players** share one screen:
+**One Player** sails the English squadron against the computer's French. **Two Players** share one screen:
 
 * **Secret orders.** Each captain in turn gives his orders behind a handover screen that hides the sea. Nothing he
   changes (course, shot, crew orders, strike, hands sent across, a boat sent elsewhere, fleets, ships left to their captains) is
-  shown to the other before the ships sail, nor where he deploys. The Kestrel's captain always plans first.
+  shown to the other before the ships sail, nor where he deploys. The English captain always plans first.
 * **Watch together.** Both squadrons sail at once, each plotted course shown. When the turn has played out the ships
   wait while you look over the damage; **Next Turn** (or Enter) brings up the next handover.
-* **Whose turn it is.** The screen border and big button are blue while the Kestrel's captain plans, red
-  while the Black Gannet's does, and grey while the ships sail.
+* **Whose turn it is.** The screen border and big button are red while the English captain plans, blue
+  while the French one does, and grey while the ships sail.
 * **Rematches.** The result screen keeps a running score while you play on with the same admirals.
 
 ### Gunnery
@@ -563,8 +564,8 @@ To see another ship, tap **‹** or **›**, or her card. On a big screen the pa
 ### On the map
 
 Zoom right in and you can watch every man at his work: serving the guns, pumping, plugging holes, tending the fallen,
-firing muskets, grappling and fighting hand to hand. Each crew wears jerseys striped in its ship's colour (blue for
-the Kestrel, red for the Black Gannet). Further out each man is a dot of his colours, and from far off each ship flies
+firing muskets, grappling and fighting hand to hand. Each crew wears jerseys striped in its ship's colour (red for
+the English, blue for the French). Further out each man is a dot of his colours, and from far off each ship flies
 a flag in her side's colours over her.
 
 * The ship each admiral commands (the first of his squadron) flies his long gold-edged pennant from her mainmast and a
@@ -804,7 +805,9 @@ All code is plain ES modules in `js/`:
 | `fleet.js` | Fleets in line astern (following the flagship's wake, lining up), and the deployment zones |
 | `campaign.js` | The campaign: its map of the Mediterranean, the places and the ways between them, the battle at each, and the player's ships and sailors |
 | `campaignArt.js`, `campaignPage.js` | The campaign's map painted in square tiles, and the page it's on |
-| `deckPage.js`, `cardArt.js` | The cards laid before a campaign's battle: which ships sail, and who commands them; and the ships' pictures on them |
+| `deckPage.js`, `cardArt.js`, `crowd.js` | The cards laid before a campaign's battle: which ships sail, who commands them and who's in them; the ships' pictures, and the sailors' |
+| `detailsPage.js` | All there is to know of a ship of the campaign's, or of a sailor |
+| `advice.js` | Which ships Thomas Softy would take to a battle, and why |
 | `captains.js` | The campaign's captains: who they are, and what each is good at |
 | `errand.js` | What the French are about in a campaign's battle till they find out you're there |
 | `story.js`, `speaker.js`, `portraits.js` | The campaign's story, the box it's told in, and the faces of those who tell it |

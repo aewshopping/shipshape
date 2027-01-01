@@ -63,6 +63,12 @@ export function oarsOf(design) {
 }
 
 /**
+ * The weight of metal she throws, of a design `d` and its figures: one broadside's guns and her bow guns, in pounds of shot. The player's only ever shown it
+ * as a bar against a frigate's, so a captain sees what more guns, or heavier, are worth without counting pounds.
+ */
+export const metalOf = (st, d) => (st.fort ? 0 : (d.guns ?? 0) / 2) * GUN_WEIGHTS[d.gunWeight].pounds + st.plan.bowGuns.reduce((sum, g) => sum + GUN_WEIGHTS[g.weight].pounds, 0);
+
+/**
  * Her gun ports a side, a port's room apart about her middle, nearest the middle first: guns fill them from the
  * middle outward. None on an oared hull, whose guns are in her bow, nor on one built with none (a fishing boat
  * lengthened is only a longer fishing boat).

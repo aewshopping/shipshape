@@ -6,7 +6,7 @@
 // the choices: what they make of her is shipyard.js's business.
 
 import { HULLS, GUN_WEIGHTS, MORTARS, SHIP, HOLD, WIND } from './config.js';
-import { designOf, fit, deriveStats, shipOptions, lengthRange, portsOf } from './shipyard.js';
+import { designOf, fit, deriveStats, metalOf, shipOptions, lengthRange, portsOf } from './shipyard.js';
 import { Ship } from './ship.js';
 import { paintShipOn } from './report.js';
 import { shortName } from './names.js';
@@ -16,15 +16,9 @@ const DEG = 180 / Math.PI;
 /** A frigate as built: the mark on every bar. */
 const FRIGATE_DESIGN = designOf('frigate');
 const FRIGATE = deriveStats(FRIGATE_DESIGN);
-/**
- * The weight of metal she throws: one broadside's guns and her bow guns, in pounds of shot. It's only ever shown
- * as a bar against a frigate's, so a captain sees what more guns, or heavier, are worth without counting pounds.
- */
-const metal = (st, d) => (st.fort ? 0 : (d.guns ?? 0) / 2) * GUN_WEIGHTS[d.gunWeight].pounds
-  + st.plan.bowGuns.reduce((sum, g) => sum + GUN_WEIGHTS[g.weight].pounds, 0);
 /** The bars: what each reads and its full length; each is marked where a frigate as built would stand. */
 const BARS = [
-  { label: 'Guns', of: (st, d) => metal(st, d), max: metal(FRIGATE, FRIGATE_DESIGN) * 4 },
+  { label: 'Guns', of: metalOf, max: metalOf(FRIGATE, FRIGATE_DESIGN) * 4 },
   { label: 'Top speed', of: (st) => st.maxSpeed, max: SHIP.maxSpeed * 1.28 },
   { label: 'Acceleration', of: (st) => st.accel, max: SHIP.accel * 1.67 },
   { label: 'Turning', of: (st) => st.turnAtMaxSpeed, max: SHIP.turnAtMaxSpeed * 2.5 },
@@ -156,17 +150,8 @@ export function shipyard(root, { ships, nameFor, most, wind, port }) {
     kind.value = d.hull;
     // A battery has choices of its own in the guns' rows: its shot, and its walls.
     root.classList.toggle('fort', !!h.fort);
-    $('.pick-cap').textContent = h.fort ? `${st.beam.toFixed(1)} long, ${+st.length.toFixed(1)} deep, ${plural(d.guns, 'heavy gun')}` : `${st.length.toFixed(1)} long, ${st.beam} wide, ${h.masts.length ? `${plural(h.masts.length, 'mast')}, ${st.rig.name}${h.oars ? ', and oars' : ''}` : 'oars only'}`;
-    const said = [];
-    $('.pick-bars').innerHTML = BARS.map((r) => {
-      const v = r.of(st, d);
-      const f = r.of(FRIGATE, FRIGATE_DESIGN);
-      const cls = Math.abs(v - f) < 0.02 * f ? '' : v > f ? 'up' : 'down';
-      said.push(`${r.label} ${cls === 'up' ? 'more than' : cls === 'down' ? 'less than' : 'as'} a frigate's`);
-      const pct = (x) => `${Math.min(100, (x / r.max) * 100).toFixed(1)}%`;
-      return `<div class="pick-bar"><b>${r.label}</b><div class="bar ${cls}"><i style="width:${pct(v)}"></i><u style="left:${pct(f)}"></u></div></div>`;
-    }).join('');
-    $('.pick-bars').setAttribute('aria-label', said.join(', '));
+    $('.pick-cap').textContent = h.fort ? `${st.beam.toFixed(1)} long, ${+st.length.toFixed(1)} deep, ${plural(d.guns, 'heavy gun')}` : formOf(st, h);
+    showBars($('.pick-bars'), st, d);
     const out = (k, words) => { $(`[data-out="${k}"]`).textContent = words; };
     const bounds = (act, low, high) => {
       $(`[data-act="${act}"][data-by="-1"]`).disabled = low;
@@ -275,8 +260,23 @@ export function shipyard(root, { ships, nameFor, most, wind, port }) {
   };
 }
 
+/** Her form, in words. */
+export const formOf = (st, h) => `${st.length.toFixed(1)} long, ${st.beam} wide, ${h.masts.length ? `${plural(h.masts.length, 'mast')}, ${st.rig.name}${h.oars ? ', and oars' : ''}` : 'oars only'}`;
+
+/** One bar: `v` of `max`, marked at `f`, the yardstick's, and green or orange as it's better or worse than that (`less`: the less of it the better). */
+export function barOf(label, v, f, max, { less = false, value = '' } = {}) {
+  const cls = Math.abs(v - f) < 0.02 * f ? '' : v > f !== less ? 'up' : 'down', pct = (x) => `${Math.min(100, (x / max) * 100).toFixed(1)}%`;
+  return `<div class="pick-bar"><b>${label}</b><div class="bar ${cls}"><i style="width:${pct(v)}"></i><u style="left:${pct(f)}"></u></div>${value && `<span>${value}</span>`}</div>`;
+}
+
+/** Her figures in `root`, a bar each, against a frigate's. */
+export function showBars(root, st, d) {
+  root.innerHTML = BARS.map((r) => barOf(r.label, r.of(st, d), r.of(FRIGATE, FRIGATE_DESIGN), r.max)).join('');
+  root.setAttribute('aria-label', BARS.map((r) => { const v = r.of(st, d), f = r.of(FRIGATE, FRIGATE_DESIGN); return `${r.label} ${Math.abs(v - f) < 0.02 * f ? 'as' : v > f ? 'more than' : 'less than'} a frigate's`; }).join(', '));
+}
+
 /** What else to know of her: how she turns, sail against oars, the wind, and whether she has hands enough. */
-function notes(d, st, wind) {
+export function notes(d, st, wind) {
   const h = HULLS[d.hull];
   const out = [];
   if (h.fort) {
@@ -320,7 +320,10 @@ function notes(d, st, wind) {
   return out.join(' ');
 }
 
-/** Paint her into `cv` as the map draws her, bow to the right, on the sea, as large as whole pixels allow. */
-function paintShip(cv, design, team, name) {
-  if (cv.clientWidth) paintShipOn(cv, new Ship({ name, team, x: 0, y: 0, heading: 0, ...shipOptions(fit(design)) }));
+/** Paint her into `cv` as the map draws her, bow to the right, on the sea, as large as whole pixels allow; `hurt`, as the last battle left her. */
+export function paintShip(cv, design, team, name, hurt = null) {
+  if (!cv.clientWidth) return;
+  const ship = new Ship({ name, team, x: 0, y: 0, heading: 0, ...shipOptions(fit(design)) });
+  if (hurt) ship.comeHurt(hurt);
+  paintShipOn(cv, ship);
 }

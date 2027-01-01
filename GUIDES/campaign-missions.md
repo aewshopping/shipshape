@@ -114,6 +114,7 @@ In `js/story.js`. **Softy tells nearly all of it.** He's dry, fond, and never qu
 * `PLACES_TOLD`: what's said as the battle's laid out. Two to four lines: who's there and why, what we're here to do, and a hint of how. Say the hint sideways (*"Her port guns are gone, so she's turned that side to the shore"*), and leave him to see it.
 * `CUES_TOLD`: said as each cue comes.
 * `WON_TOLD`: over the chart afterwards: what came of it, and any tip about another place. Give one if you can. News is a reward too.
+* `WANTS`, in `js/advice.js`: which ships he'd take, and why, at the head of the card table. What's wanted (`guns`, `hands`, `swift`, `shoal`, `creep`, `shells`) for each ship there's room for, the chief of them first, each with a reason to follow "and". Never anything that's to come as a surprise. The check proves it's there and fits.
 * `CAPTAINS_TOLD`: how a captain came to be there. It must agree with `joins` and with their `tale` (`captains.js`).
 * A line is at most 135 letters, in letters the pixel font has. The check proves both.
 * Another speaker (`SPEAKERS`) only where the story truly needs one: each is heard once or twice in the whole campaign.

@@ -652,6 +652,23 @@ export class Campaign {
     this.#tellOff();
   }
 
+  /** The ship `man` may be sent to from the pool, the one with the most room of those that sail; or, if he's aboard one, whether he may be sent ashore (`ship`, null). The first mate stays by the admiral, and a captain goes with his card. */
+  berthFor(man) {
+    if (carded(man) || man.mate) return null;
+    const room = (s) => mostHands(s) - s.hands, from = this.#ship(man.ship);
+    if (from) return from.hands > leastHands(from) ? { from, ship: null } : null;
+    const ship = this.sailing.filter((s) => room(s) > 0).sort((a, b) => room(b) - room(a))[0];
+    return ship ? { from: null, ship } : null;
+  }
+
+  /** Send that very man where he may go (`berthFor`). */
+  send(man) {
+    const to = this.berthFor(man);
+    if (!to) return;
+    if (to.ship) { man.ship = to.ship.name; to.ship.hands++; } else { delete man.ship; to.from.hands--; }
+    this.#tellOff();
+  }
+
   /** Nobody and nothing in a space that isn't there to be, and the hands shared out again if they no longer add up. */
   #tidy() {
     for (const d of this.deck) {
@@ -677,14 +694,14 @@ export class Campaign {
     while (this.fleet.length && this.hands < need) this.men.push({});
   }
 
-  /** As he'd do himself if he were in a hurry: his best ships in as many spaces as there are full crews for, and room for (`most`); himself in the first of them, and the rest of the captains where they'd do the most good. */
-  muster(most = SPACES) {
+  /** As he'd do himself if he were in a hurry: his best ships in as many spaces as there are full crews for, and room for (`most`), any of `first` before the rest; himself in the first of them, and the rest of the captains where they'd do the most good. */
+  muster(most = SPACES, first = []) {
     for (const d of this.deck) d.ship = d.captain = null;
     this.#volunteers();
     this.fleet.sort((a, b) => worth(b) - worth(a));
     const out = [];
     let left = this.hands;
-    for (const s of this.fleet) {
+    for (const s of [...first, ...this.fleet.filter((o) => !first.includes(o))]) {
       if (out.length >= most || left < (out.length ? fullHands(s) : leastHands(s)) || (out.length && HULLS[s.hull].open)) continue;
       out.push(s);
       left -= fullHands(s);
