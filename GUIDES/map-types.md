@@ -305,8 +305,7 @@ With no new terrain types on it, go on from here to step 8.
 * **The water's marks aren't drawn where they're kept.** The surf runs in and out up to two units from its point, and a ripple is seven pixels long, so a
   point that's clear of a rock says nothing of the mark. Ask the very pixel it's drawn on, all through its swing (`wetAt` and `SURF` in `surfOf`). A ring round a
   rock must be asked too: half of it may lie on a beach. Anything new drawn live over the tiles is the same, and only `surf-check` sees it: a picture shows one moment.
-* **Land past the map's edge is seen**, under the wash. An island may just stop. A shore can't, so its ground runs on past the end of what's painted (`runOn`): to the south
-  the repeated patch simply goes on; east and west it's mirrored, the one way a waterline is sure to meet itself. Ridges meeting their own reflection make arrowheads, so mirror only where nothing else will join.
+* **Land a little past the map's edge is seen**, as it fades away into the dark (`MAP.fade`), so a shore must be painted that far beyond (`BEYOND` in `land.js`) and no further.
 * **Any rock that isn't `awash` is drawn as a skerry**, and is a wall. A new `kind` needs its sprite in `buildMap` and its place in `bottom()`.
 * **The chart's highest ground becomes granite** if it's high enough (`mountainSite`, `cragAt`) in the tropics: one patch an island. Another look has its own `areas`.
 * **Water ramps are darkened for night by name** (`DIM` in `palette.js`). A new one that isn't listed there glows.
@@ -475,7 +474,7 @@ does, set `combat.land`, and pass it to `planEnemyMove` as `island`. Set the len
 * **Nothing about land is worked out at first sight of it** in a battle: a new area's shapes and patches are made in `paintGround`, a step at a time.
 * **Something of the land is seen at once, its surf comes after everything else on it, and the beasts and people last of all** (the owner's). It goes up as a rough draft of the whole ground, the ground itself, what stands on it, its forts and town, then the surf; a bar along the foot of the screen shows how far it's got (`Land.made`).
 * **Islands begin all beach**; the player's Shore slider puts the rock on them. A slider for what's ashore never moves an island.
-* The map runs on past its east and west edges as if in a looking-glass: it saves time and memory over making more coast.
+* Past its edges the map just fades away. It used to run on as if in a looking-glass, and the owner had that taken out.
 * Water's marks go behind whatever stands, and never on land.
 * A town is scenery: no side holds it, nobody fights in it, and nothing in it is damaged. But its houses and walls stop shot from low guns, and not from guns on raised ground.
 

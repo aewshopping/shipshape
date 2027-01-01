@@ -160,10 +160,11 @@ const mod = (a, n) => ((a % n) + n) % n;
 const UP = 56, DOWN = 48;       // rows to the north whose shadows may reach a row, and to the south whose roofs may
 const STAND = 64;               // pixels a side of the pieces its trees are looked for in
 const BIT = 32;                 // pixels a side of the pieces it's asked in whether there's anything there at all
-/** Whether nobody walks about in it: a fortress's outworks, the farms in the country round a town, and the villages over the water from Constantinople. There's little to paint of any of them. */
+/** Whether nobody walks about in it: a fortress's outworks, the farms in the country round a town, and the villages over the water from Constantinople. */
 const quiet = (plan) => ['outworks', 'farms', 'bosphorus'].includes(plan.style);
 const STREET = 3;               // units
-const HANDS = 4;                // hands at most set to painting it (and half as many to a fortress's outworks, where there's little to paint)
+const HANDS = { phone: 4, desk: 8 }; // hands at most set to painting a port: a phone, held in the hand, runs hot with more
+const LOT = 4;                  // strips given to a hand at a time: fewer, and much of each lot would be worked out again for the next
 const WASH = [10, 26, 52, 92];  // what a shadow is on open water: a wash of this over it, as near as may be to what `SHADE` makes of it
 /** Where its people may walk (`walk`), a square of `CELL` pixels of art at a time: nowhere a roof or an awning hides the ground, so nobody need be drawn behind one. */
 export const CELL = 2, [LANE, DOOR, QUAY, YARD] = [1, 2, 3, 4];
@@ -189,7 +190,9 @@ const paved = (clear, p, x, y) => {
 };
 
 /** How far each step toward the sun takes a shadow across the picture, and up it. */
-const SUNWARD = Array.from({ length: UP }, (_, t) => [Math.round(SX * t), Math.round(SY * t)]);
+const SUNWARD = Array.from({ length: UP }, (_, t) => [Math.round(SX * t), Math.round(SY * t)]), WEST = SUNWARD.map(([x]) => x), NORTH = SUNWARD.map(([, y]) => y);
+/** ...and how much higher whatever stands there must be for its shadow to reach back. */
+const CLIMB = Array.from({ length: UP }, (_, t) => t / (CAST * U));
 
 /** What stands at a point, the forts let be. (Most points have nothing there at all, so that's asked first.) */
 const clearOf = (standing, clear, keeps, sheer) => (x, y) => {
@@ -205,19 +208,23 @@ export function frameOf(box) {
   return { x, y, W: 11 * Math.ceil((box.x1 - x) / 2), H: 11 * Math.ceil((box.y1 - y) / 2) };
 }
 
+/** Paint the whole of a town from its `plan`, a strip at a time (`painterOf`): a generator, so whoever calls it may stop for breath. */
+export const paintTown = (plan, clear, done) => painterOf(plan, clear)(done);
+
 /**
- * Paint a town from its `plan`, keeping off the platforms in `clear` (`Plinth`s), a strip at a time from the first of `strips` to the last: a generator, so whoever calls it may stop for breath. Hands each
+ * A painter for the town of a `plan`, keeping off the platforms in `clear` (`Plinth`s): he lays it out once, and may then be asked for any strips of it, in any order, from the first of `strips` to the last. He hands each
  * strip to `done({ from, squares, walk, table })`: the squares of it, null where one's empty, and `table`, the colour each number stands for from 2 up, `[ramp, tone, dim]`, as far as it's got.
  */
-export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
+export function painterOf(plan, clear) {
   const { standing, open, planted, style, box, keeps } = townOf(plan), { x: X0, y: Y0, W, H } = frameOf(box), WIDE = Math.ceil(W / CELL);
   const at = clearOf(standing, clear, keeps, plan.sheer), trees = planted(X0, Y0, W / U, H / U, ISO).filter((t) => t.up || !kept(clear, keeps, X0 + t.i / U, Y0 + t.j / U)); // (nothing grows up through a fort)
   const table = [], codes = new Map();
+  /** The number of a colour. (Asked for every pixel, so it's looked up by the ramp and then a number, never by a name made up on the spot.) */
   const codeOf = (ramp, tone, dim) => {
-    const key = `${ramp}${tone}${dim ? '-' : ''}`;
-    let c = codes.get(key);
-    if (!c) { c = Math.min(255, table.push([ramp, tone, !!dim]) + 1); codes.set(key, c); }
-    return c;
+    let of = codes.get(ramp);
+    if (!of) codes.set(ramp, of = []);
+    const n = tone * 2 + (dim ? 1 : 0);
+    return (of[n] ??= Math.min(255, table.push([ramp, tone, !!dim]) + 1));
   };
   /** A tree's leaves, hiding what's behind and shading what's under. */
   const hides = (t, i, j) => Math.abs(t.i - i) < (t.wide ? t.wide + 3 : 9) && j < t.j + 3 && j > t.j - (t.wide ? t.high + 4 : 34);
@@ -241,17 +248,19 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
   /** One strip of the picture, rows `a` to `b`, a pixel to a byte: the number of its colour (`codeOf`), `CAST_ON` where only the shadow of something lies, or 0. `row(j)` gives a row of what stands there. */
   function* strip(a, b, row) {
     const im = new Uint8Array(W * (b - a));
-    const tops = []; // (how high it stands, row by row, for all the rows a shadow may come from; and the highest of it in each piece `BIT` pixels a side, and then in those any shadow on that piece may come from)
     const from = Math.max(0, a - UP), across = Math.ceil(W / BIT), peaks = new Float32Array(across * Math.ceil((b + DOWN - from) / BIT));
-    for (let j = from; j < b + DOWN; j++) { const { cast, tall } = row(j), n = Math.floor((j - from) / BIT) * across; tops[j] = cast; for (let k = 0; k < across; k++) if (tall[k] > peaks[n + k]) peaks[n + k] = tall[k]; }
+    const tops = new Float32Array(W * (b + DOWN - from)); // (how high it stands, row by row, for all the rows a shadow may come from; and the highest of it in each piece `BIT` pixels a side, and then in those any shadow on that piece may come from)
+    for (let j = from; j < b + DOWN; j++) { const { cast, tall } = row(j), n = Math.floor((j - from) / BIT) * across; tops.set(cast, (j - from) * W); for (let k = 0; k < across; k++) if (tall[k] > peaks[n + k]) peaks[n + k] = tall[k]; }
     const over = peaks.map((_, n) => { let most = 0; for (let v = 0; v <= 2; v++) for (let u = 0; u <= Math.min(2, n % across); u++) most = Math.max(most, peaks[n - v * across - u] ?? 0); return most; });
     const topAt = (i, j) => over[Math.floor((j - from) / BIT) * across + Math.floor(i / BIT)];
+    // (Asked of nearly every pixel, and up to `UP` more looked at for each, so the steps toward the sun are reckoned beforehand, as how far back in `tops` each lies.)
+    const steps = SUNWARD.map(([x, y]) => y * W + x);
     const shaded = (i, j, up) => {
-      const top = topAt(i, j);
+      const top = topAt(i, j), here = (j - from) * W + i, sky = up + 0.15;
       for (let t = 1; t < UP; t++) {
-        const p = i + SUNWARD[t][0], q = j + SUNWARD[t][1], over = up + t / (CAST * U) + 0.15;
-        if (p < 0 || q < 0 || over > top) return false;
-        if (tops[q][p] > over) return true;
+        const over = sky + CLIMB[t];
+        if (over > top || i + WEST[t] < 0 || j + NORTH[t] < 0) return false;
+        if (tops[here + steps[t]] > over) return true;
       }
       return false;
     };
@@ -384,13 +393,19 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
 
   const rows = new Map();
   let blank = null;
+  // The trees (and the goods) that shade each row of it, and whether there are any near enough to a row to show or throw a shadow on it: thousands of them, asked once.
+  const shading = new Map(), wooded = new Uint8Array(H + 2 * UP + DOWN);
+  for (const t of trees) {
+    for (let j = t.wide ? Math.floor(t.j - t.deep) + 1 : Math.ceil(t.j - t.r); j <= (t.wide ? t.j : t.j + t.r); j++) { if (!shading.has(j)) shading.set(j, []); shading.get(j).push(t); }
+    wooded.fill(1, Math.max(0, t.j - UP + 1), Math.max(0, t.j + UP));
+  }
   const row = (j) => {
     let r = rows.get(j);
     if (!r) {
       // (`full`, whether there's anything in each piece of it `BIT` long, and `tall`, the most any of it stands.)
       const many = Math.ceil(W / BIT), y = Y0 + (j + 0.5) / U;
       // (A row with nothing on it at all is the same as any other: there are a good many of them among a fortress's outworks.)
-      let any = trees.some((t) => Math.abs(t.j - j) < UP);
+      let any = !!wooded[j];
       for (let i = 0; i < W && !any; i += STRIDE) any = !open(X0 + (i + 0.5) / U, y) || !open(X0 + (i + 0.5 + STRIDE) / U, y);
       if (!any) { blank ??= { at: new Array(W).fill(BARE), high: new Float32Array(W), full: new Uint8Array(many), tall: new Float32Array(many), cast: new Float32Array(W) }; rows.set(j, blank); return blank; }
       r = { at: new Array(W).fill(BARE), high: new Float32Array(W), full: new Uint8Array(many), tall: new Float32Array(many) };
@@ -401,28 +416,30 @@ export function* paintTown(plan, clear, done, [first, last] = [0, Infinity]) {
         if (p.m) { r.at[i] = p; r.high[i] = p.h; r.full[Math.floor(i / BIT)] = 1; }
       }
       r.cast = r.high.slice(); // (and the trees as they shade the ground: a head on a stem; and the goods on the quays, `wide`, square to the ground)
-      for (const t of trees) if (t.wide ? j <= t.j && j > t.j - t.deep : Math.abs(t.j - j) <= t.r) { const w = t.wide ? 0 : Math.round(Math.sqrt(t.r * t.r - (t.j - j) ** 2)), [from, to] = t.wide ? [t.from, t.to] : [-w, w]; for (let i = Math.max(0, t.i + from); i <= Math.min(W - 1, t.i + to); i++) r.cast[i] = Math.max(r.cast[i], t.h + t.tall); }
+      for (const t of shading.get(j) ?? []) { const w = t.wide ? 0 : Math.round(Math.sqrt(t.r * t.r - (t.j - j) ** 2)), [from, to] = t.wide ? [t.from, t.to] : [-w, w]; for (let i = Math.max(0, t.i + from); i <= Math.min(W - 1, t.i + to); i++) r.cast[i] = Math.max(r.cast[i], t.h + t.tall); }
       for (let i = 0; i < W; i++) { const k = Math.floor(i / BIT); if (r.cast[i] > r.tall[k]) r.tall[k] = r.cast[i]; }
       rows.set(j, r);
     }
     return r;
   };
-  for (let from = first * SQUARE; from < Math.min(H, last * SQUARE); from += SQUARE) {
-    const to = Math.min(H, from + SQUARE), { im, walk } = yield* strip(from, to, row), squares = [];
-    for (let i0 = 0; i0 < W; i0 += SQUARE) {
-      const s = new Uint8Array(SQUARE * SQUARE), w = Math.min(SQUARE, W - i0);
-      for (let j = 0; j < to - from; j++) s.set(im.subarray(j * W + i0, j * W + i0 + w), j * SQUARE);
-      squares.push(s.some((v) => v) ? s : null);
+  return function* (done, [first, last] = [0, Infinity]) {
+    for (const j of rows.keys()) if (j < first * SQUARE - UP - 8 || j > first * SQUARE + DOWN + 1) rows.delete(j); // (what's left of the strips he did before, unless these follow on)
+    for (let from = first * SQUARE; from < Math.min(H, last * SQUARE); from += SQUARE) {
+      const to = Math.min(H, from + SQUARE), { im, walk } = yield* strip(from, to, row), squares = [];
+      for (let i0 = 0; i0 < W; i0 += SQUARE) {
+        const s = new Uint8Array(SQUARE * SQUARE), w = Math.min(SQUARE, W - i0);
+        for (let j = 0; j < to - from; j++) s.set(im.subarray(j * W + i0, j * W + i0 + w), j * SQUARE);
+        squares.push(s.some((v) => v) ? s : null);
+      }
+      done({ from, squares, walk, table: table.slice() });
+      for (const j of rows.keys()) if (j < to - UP - 8) rows.delete(j);
     }
-    done({ from, squares, walk, table: table.slice() });
-    for (const j of rows.keys()) if (j < to - UP - 8) rows.delete(j);
-  }
+  };
 }
 
 /** A town painted, or being painted: what the land's painter reads out into its tiles. */
 export class TownPicture {
   #ink = null;
-  #hands = [];
   #numbers;
 
   constructor(plan, clear) {
@@ -437,8 +454,11 @@ export class TownPicture {
   /** Whether it's all painted. */
   get done() { return this.strips.every((v) => v); }
 
+  /** How many of its strips are still to be painted. */
+  get left() { return this.strips.reduce((n, v) => n - v, this.rows); }
+
   /** Take in a strip painted: every hand numbers the colours as he comes to them, so his numbers are changed for ours. */
-  #take({ from, squares, walk, table }) {
+  take({ from, squares, walk, table }) {
     const ours = new Uint8Array(256);
     ours[CAST_ON] = CAST_ON;
     table.forEach((c, n) => {
@@ -453,34 +473,8 @@ export class TownPicture {
     this.strips[at] = 1;
   }
 
-  /** Have it painted, a strip at a time: by a few hands below, each a share of it, or here, `pace` letting a frame in now and then. Resolves once it's all done, or given up. */
-  async paint(pace) {
-    if (this.stopped) return;
-    this.awake = onSleep((away) => { for (const { hand } of this.#hands) hand.postMessage({ hush: away }); });
-    const { plan, clear, rows } = this, many = Math.max(1, Math.min(quiet(plan) ? HANDS / 2 : HANDS, (navigator.hardwareConcurrency || 2) - 1));
-    try {
-      await Promise.all(Array.from({ length: many }, (_, n) => new Promise((go, no) => {
-        const hand = new Worker(new URL('./townWorker.js', import.meta.url), { type: 'module' }), strips = [n, n + 1].map((k) => Math.round((k * rows) / many));
-        let left = strips[1] - strips[0];
-        hand.onmessage = ({ data }) => { this.#take(data); if (!--left) go(); };
-        hand.onerror = no;
-        this.#hands.push({ hand, go });
-        hand.postMessage({ plan, clear: clear.map((p) => p.recipe), strips });
-        if (asleep()) hand.postMessage({ hush: true });
-      })));
-    } catch {
-      this.#dismiss();
-      if (this.stopped) return;
-      this.strips.fill(0);
-      for (const _ of paintTown(plan, clear, (part) => this.#take(part))) { await pace(); if (this.stopped) return; }
-    }
-    this.#dismiss();
-  }
-
-  #dismiss() { this.awake?.(); for (const { hand, go } of this.#hands.splice(0)) { hand.terminate(); go(); } }
-
   /** Give it up, half painted or not. */
-  stop() { this.stopped = true; this.#dismiss(); }
+  stop() { this.stopped = true; this.dropped?.(); }
 
   get bytes() { return [...this.squares, ...this.paces].reduce((n, s) => n + (s?.bytes ?? 0), 0); }
 
@@ -571,4 +565,43 @@ export class TownPicture {
     ctx.drawImage(paper.canvas, 0, 0, w, h, dev(o.x) + i0 * p, dev(o.y) + j0 * p, w * k * p, h * k * p);
     ctx.imageSmoothingEnabled = false;
   }
+}
+
+/**
+ * Have some pictures painted (a port's town, and what lies about it), the whole lot by the same few hands below: the strips nearest `sight()`, a point of their land's frame, first, and each hand given the next as soon as
+ * he's done, so none stands idle while another's still at the thick of a city. Or here, `pace` letting a frame in now and then, if there are no hands to be had. Resolves once they're all done, or given up.
+ */
+export async function paintPictures(pictures, pace, sight = () => ({ x: 0, y: 0 })) {
+  const left = pictures.flatMap((of, n) => Array.from({ length: Math.ceil(of.rows / LOT) }, (_, k) => ({ of, n, strips: [k * LOT, Math.min(of.rows, (k + 1) * LOT)] })));
+  /** How far a lot of strips lies from what's looked at. */
+  const off = ({ of: { box }, strips: [a, b] }, at) => { const y = box.y0 + (a * SQUARE) / U, z = box.y0 + (b * SQUARE) / U; return Math.hypot(Math.max(box.x0 - at.x, 0, at.x - box.x1), Math.max(y - at.y, 0, at.y - z)); };
+  const next = () => {
+    const at = sight(), fit = left.filter((l) => !l.of.stopped);
+    if (!fit.length) return null;
+    const best = fit.reduce((p, q) => (off(q, at) < off(p, at) ? q : p));
+    left.splice(left.indexOf(best), 1);
+    return best;
+  };
+  const hands = [], dismiss = () => { for (const { hand, go } of hands.splice(0)) { hand.terminate(); go(); } };
+  const leave = onSleep((away) => { for (const { hand } of hands) hand.postMessage({ hush: away }); });
+  for (const p of pictures) p.dropped = () => { if (pictures.every((q) => q.stopped || q.done)) dismiss(); };
+  const many = Math.max(1, Math.min(globalThis.matchMedia?.('(pointer: fine)').matches ? HANDS.desk : HANDS.phone, (navigator.hardwareConcurrency || 2) - 1));
+  try {
+    await Promise.all(Array.from({ length: many }, () => new Promise((go, no) => {
+      const hand = new Worker(new URL('./townWorker.js', import.meta.url), { type: 'module' });
+      let job = null, due = 0;
+      const give = () => { job = next(); if (!job) return go(); due = job.strips[1] - job.strips[0]; hand.postMessage({ n: job.n, strips: job.strips }); };
+      hand.onmessage = ({ data }) => { if (!job.of.stopped) job.of.take(data); if (!--due) give(); };
+      hand.onerror = no;
+      hands.push({ hand, go });
+      hand.postMessage({ plans: pictures.map(({ plan, clear }) => ({ plan, clear: clear.map((p) => p.recipe) })) });
+      if (asleep()) hand.postMessage({ hush: true });
+      give();
+    })));
+  } catch {
+    dismiss();
+    for (const p of pictures) for (const _ of p.stopped || p.done ? [] : paintTown(p.plan, p.clear, (part) => p.take(part))) { await pace(); if (p.stopped) break; }
+  }
+  leave();
+  dismiss();
 }

@@ -23,6 +23,7 @@ const BERTH = 15;             // units from one bollard to the next
 const LANE = { h: 0, m: 'lane', tone: 3 }, STREET = { h: 0, m: 'lane', tone: 4 }, COURT = { h: 0.05, m: 'yard', tone: 4 }; // (a path in the Seraglio, where nobody walks but its guards)
 const BROAD = 2.7;            // units each side of its middle a street is broad
 const BLOCK = { long: 27, deep: 20, lane: 2.1, lots: 3 }; // a block of houses, lane and all, along the lanes and across them, and the houses in a row of it (there are two, back to back)
+const DEEP = 2;               // units within a ring of walls, a park or a quay that nothing of its edge is found
 const LEAST = 0.8;            // units within the ward that every corner of a house must be
 const WALL = { thick: 3, high: 5.6, tower: 7.8, every: 25, broad: 5.4, out: 2.6 }; // the sea walls: how thick and high, and their towers: how high, how far from one to the next, how broad and how far they stand out
 
@@ -434,19 +435,22 @@ export function townOf(plan) {
   };
   /** What there is in the Seraglio's park, outside its courts: grass and paths, walled from the city. */
   const PARKS = [...(plan.castle ? [plan.castle] : []), ...(plan.parks ?? [])].map((ring) => ({ ring, wall: [...ring, ring[0]] }));
-  const inPark = (P, x, y) => { const { d } = inRing(P.ring, x, y); if (d < 0) return null; if (P.wall && nearLine(P.wall, x, y).d < 1.5) { const { d: off, along } = nearLine(P.wall, x, y); return onWall(off, along); } return offStreet(x, y) < 1.8 ? STREET : { h: 0.1, m: 'park', tone: speck(x, y) > 0.92 ? 2 : 1.4 }; };
+  const lawn = (x, y) => (offStreet(x, y) < 1.8 ? STREET : { h: 0.1, m: 'park', tone: speck(x, y) > 0.92 ? 2 : 1.4 });
+  const inPark = (P, x, y) => { const { d } = inRing(P.ring, x, y); if (d < 0) return null; if (P.wall && nearLine(P.wall, x, y).d < 1.5) { const { d: off, along } = nearLine(P.wall, x, y); return onWall(off, along); } return lawn(x, y); };
   const onSteps = (s, x, y) => {
     const { out, along } = byStairs(s, x, y), t = ((out + STAIRS.deep) / (STAIRS.deep + STAIRS.out)) * STAIRS.steps, k = Math.floor(t);
     if (k >= STAIRS.steps || k < 0 || Math.abs(along) > STAIRS.half + 0.6) return null;
     return Math.abs(along) > STAIRS.half ? { h: 1.9, m: 'quay', tone: 5 } : { h: 1.6 * (1 - k / STAIRS.steps) + 0.1, m: 'quay', tone: t - k > 0.6 ? 1 : 4.6 - k * 0.15 };
   };
-  const paving = (x, y) => { let d = -Infinity; for (const ring of quays) d = Math.max(d, inRing(ring, x, y).d); return d <= 0 ? null : d < 1 ? { h: 1.9, m: 'quay', tone: 5 } : { h: HEAD, m: 'quay', tone: joint(x + 900, y + 900, 2.6, 1.8) ? 2 : 3 }; };
+  const slab = (x, y) => ({ h: HEAD, m: 'quay', tone: joint(x + 900, y + 900, 2.6, 1.8) ? 2 : 3 });
+  const paving = (x, y) => { let d = -Infinity; for (const ring of quays) d = Math.max(d, inRing(ring, x, y).d); return d <= 0 ? null : d < 1 ? { h: 1.9, m: 'quay', tone: 5 } : slab(x, y); };
   /** A burial ground: grass, and headstones leaning every way under the cypresses, each with its turban. */
   const grave = (ring) => (x, y) => { if (inRing(ring, x, y).d < 1.4 + Math.sin(x * 0.23) + Math.sin(y * 0.31)) return null; const i = Math.floor(x / 2.1), j = Math.floor(y / 2.3), a = mod(x, 2.1) - hash(i, j, 162) * 1.6, b = mod(y, 2.3) - hash(i, j, 163) * 1.8; return hash(i, j, 161) < 0.45 && a > 0 && a < 0.42 && b > 0 && b < 0.4 ? { h: 1.3, m: 'stones', tone: hash(i, j, 164) < 0.3 ? 3 : 5 } : { h: 0.05, m: 'grave', tone: speck(x, y) > 0.9 ? 1 : 0.6 }; };
 
   /** The market on the quay: stalls in rows under striped cloths. */
   const stalls = (x, y) => { const u = x - market[0], v = y - market[1], a = mod(u, 5.4), b = mod(v, 5.6); return Math.hypot(u - a + 2.7, v - b + 2.4) < market[2] && a > 0.6 && a < 4.4 && b > 1 && b < 3.8 ? { h: HEAD + 2.7 - Math.abs(b - 2.4) * 0.35, m: 'awning', tone: Math.floor(a * 1.35) % 2, k: Math.floor(hash(Math.floor(u / 5.4), Math.floor(v / 5.6), 57) * 5) } : null; };
 
+  // (`deep`, what there is well within a ring, `DEEP` or more from any of it: nothing of its edge need be looked for there, and nearly all of the city's so.)
   // Every piece of it, the first that has anything at a point having it: the box it lies in, how far off it a point is, near enough, and what stands there.
   const piece = (pts, pad, off, at) => ({ box: boxOf(pts, pad), off: (x, y) => off(x, y) - pad, at });
   const inside = (ring, pad, at) => piece(ring, pad, (x, y) => -inRing(ring, x, y).d, at), round = (p, pad, at) => piece([[p.x, p.y]], pad, (x, y) => Math.hypot(x - p.x, y - p.y), at);
@@ -457,20 +461,20 @@ export function townOf(plan) {
     ...towers.map(([x, y]) => round({ x, y }, GREAT.r, (a, b) => { const d = Math.max(Math.abs(a - x), Math.abs(b - y), (Math.abs(a - x) + Math.abs(b - y)) * 0.72); return d < GREAT.r ? { ...wallTop(GREAT.high, GREAT.r - d, a - x + b - y, 'wall'), look: 'banded', u: a } : null; })),
     ...sights.map((S) => ({ box: S.box, off: (x, y) => { const [u, v] = onSight(S, x, y); return Math.max(Math.abs(u) - S.hu, Math.abs(v) - S.hv); }, at: (x, y) => { const [u, v] = onSight(S, x, y); return Math.abs(u) < S.hu && Math.abs(v) < S.hv ? S.at(u, v, S) : null; }, sight: true })),
     ...WARDS.flatMap((w) => w.faces.map((face) => [w, face])).map(([w, face]) => piece(face, WALL.thick / 2 + WALL.out, (x, y) => nearLine(face, x, y).d, (x, y) => { const { d, along } = nearLine(face, x, y); return onWall(d, along) ?? (d < WALL.thick / 2 + 2.6 && inRing(w.walls, x, y).d > 0 ? LANE : null); })),
-    ...PARKS.map((P) => inside(P.ring, 0, (x, y) => inPark(P, x, y))),
+    ...PARKS.map((P) => ({ ...inside(P.ring, 0, (x, y) => inPark(P, x, y)), deep: { sure: true, at: lawn } })),
     ...groves.map((ring) => inside(ring, 0, grave(ring))),
-    ...WARDS.map((w) => ({ ...inside(w.walls, 0, (x, y) => (inRing(w.walls, x, y).d > 0 ? ground(w, x, y) : null)), ward: w })),
+    ...WARDS.map((w) => ({ ...inside(w.walls, 0, (x, y) => (inRing(w.walls, x, y).d > 0 ? ground(w, x, y) : null)), deep: { sure: true, at: (x, y) => ground(w, x, y) } })),
     ...seawalls.map((line) => piece(line, 1.4, (x, y) => nearLine(line, x, y).d, (x, y) => { const { d, along } = nearLine(line, x, y); return d < 1.4 ? wallTop(HEAD + 3.4, 1.4 - d, along, 'wall') : null; })),
-    ...quays.map((ring) => inside(ring, 0, paving)),
+    ...quays.map((ring) => ({ ...inside(ring, 0, paving), deep: { sure: true, at: slab } })),
   ];
   const box = pieces.reduce((b, p) => ({ x0: Math.min(b.x0, p.box.x0 - 3), y0: Math.min(b.y0, p.box.y0 - 8), x1: Math.max(b.x1, p.box.x1 + 3), y1: Math.max(b.y1, p.box.y1 + 3) }), { x0: Infinity, y0: Infinity, x1: -Infinity, y1: -Infinity });
-  // What may stand in each square of it: nothing in most. Where a square lies wholly among a ward's houses, clear of all else, only what's there is asked.
+  // What may stand in each square of it: nothing in most. Well inside a piece that is `sure` of itself (a ward's houses, a lawn, a quay), only it is asked, by its `deep`, and nothing under it.
   const across = Math.ceil((box.x1 - box.x0) / SQ), down = Math.ceil((box.y1 - box.y0) / SQ), near = Array.from({ length: across * down }, () => []);
   for (const p of pieces) {
-    const core = p.ward && [{ at: (x, y) => ground(p.ward, x, y) }];
     for (let j = Math.max(0, Math.floor((p.box.y0 - box.y0) / SQ)); j < down && j * SQ + box.y0 < p.box.y1; j++) for (let i = Math.max(0, Math.floor((p.box.x0 - box.x0) / SQ)); i < across && i * SQ + box.x0 < p.box.x1; i++) {
       const off = p.off(box.x0 + (i + 0.5) * SQ, box.y0 + (j + 0.5) * SQ), n = j * across + i;
-      if (off < SQ * 0.71) if (core && off < -SQ * 0.71 && !near[n].length) near[n] = core; else if (near[n] !== core) near[n].push(p);
+      // (What's well within a ring always has something there, so nothing after it in the list is ever asked.)
+      if (off < SQ * 0.71 && !near[n].at(-1)?.sure) near[n].push(p.deep && off < -SQ * 0.71 - DEEP ? p.deep : p);
     }
   }
   const by = (x, y) => (inBox(box, x, y) ? near[Math.floor((y - box.y0) / SQ) * across + Math.floor((x - box.x0) / SQ)] : null);

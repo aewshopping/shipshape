@@ -8,7 +8,7 @@
 
 import { asleep, woken } from './awake.js';
 import { hash, ART_UNIT as U, canvasOf, freshContext, onShortage, retire } from './pixels.js';
-import { OPEN, fbm, Chart, AWASH, RIM, SKERRIES, groundSquares, openSea } from './chart.js';
+import { OPEN, fbm, Chart, AWASH, RIM, SKERRIES, groundSquares } from './chart.js';
 import { inBox } from './util.js';
 import { RAMPS, SHADE, word, onRelight } from './palette.js';
 import { desert, sands } from './desert.js';
@@ -20,7 +20,7 @@ import { mountainOf, mountainTop, mountainPicture, woodsOf } from './mountainArt
 import { LANTERN } from './barbary.js';
 import { footOf, paintPlinth } from './masonry.js';
 import { Roads } from './roads.js';
-import { TownPicture } from './townArt.js';
+import { TownPicture, paintPictures } from './townArt.js';
 import { DRAUGHT, MAP, TERRAIN } from './config.js';
 
 export const SX = -0.6, SY = -0.8; // toward the sun across the sea (as `SUN` in pixels.js)
@@ -36,8 +36,7 @@ const SEEN = 0.3;           // most of the bottom's own colour seen through the 
  */
 const SOUNDING = Object.freeze({ strokes: [[4, 'rgb(20, 14, 9)', 0.35], [2, '#ffcf5a', 0.95]], dash: [8, 5] });
 const LOT = 8;               // world units a side of the pieces of it asked whether a town covers them
-const RUNS_ON = 1600;       // world units a coast is drawn on past what's painted of it, under the wash beyond the map's edge
-const BEYOND = 90;          // world units past the map's edge a coast is painted
+const BEYOND = MAP.fade + 6; // world units past the map's edge a coast is painted: as far as anything of it's to be seen (`#drawEdge` in game.js)
 export const BUCKET = 24;          // world units a side of the squares the sprites are kept in
 export const TALL = 14;            // world units: the furthest any sprite's picture reaches from its foot
 const FAR_SPRITES = 0.15;   // screen pixels a pixel of art below which the trees, rocks and granite are left off: further than the glass goes, as the ground's colours without them are only blotches
@@ -468,8 +467,8 @@ function plantTropics(site, put) {
 
 // ---------------------------------------------------------------- building the map
 const DRAFT = 8;    // texels to one of the first draft of the ground
-/** What each part of making a land comes to beside the rest, for showing how far it's got (`map.made`; a square of the ground goes by its size): near enough its milliseconds on a desktop. And the surf's share of the whole. */
-const WORK = { draft: 60, plants: 110, depths: 80, bluffs: 900, forts: 280, surf: 0.17 };
+/** What each part of making a land comes to beside the rest, for showing how far it's got (`map.made`; a square of the ground goes by its size): near enough its milliseconds on a desktop. A `strip` is one of a town's, or of what lies about it. And the surf's share of the whole. */
+const WORK = { draft: 60, plants: 110, depths: 80, bluffs: 900, forts: 280, strip: 60, surf: 0.17 };
 let turns = null; // the way in and out for `tick`'s messages, and who's waiting on one
 /** Let whatever's waiting have its turn, a frame if it's time for one. (By a message to itself: a timer set again and again is held back 4 ms each time, which came to a second or more over a port.) */
 const turn = () => new Promise((go) => {
@@ -529,10 +528,9 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
   if (wet) for (let j = 0; j < wet.ny; j++) for (let i = 0; i < wet.nx; i++) wet.v[j * wet.nx + i] = fbm((B.minX + i * 2) / 35, (B.minY + j * 2) / 35, seeds.wet, 3);
   // A port's town is painted by hands of its own, set to it at once, and is kept through any change of the light.
   const pace = pacer(), high = survey.bluffs.filter((b) => !b.made), plinths = survey.works.filter((p) => p.high || p.recipe.sheer), town = survey.recipe.town ? townFor(survey, plinths) : null;
-  if (town) town.painting ??= town.paint(pace);
-  // And so are the works before its landward side, once the town's done: they're the last of it anybody looks at, and there are only so many hands.
-  const outworks = survey.recipe.outworks ? outworksFor(survey) : null;
-  if (outworks) outworks.painting ??= Promise.resolve(town?.painting).then(() => outworks.paint(pace));
+  // And so are the works before its landward side, by the same hands.
+  const outworks = survey.recipe.outworks ? outworksFor(survey) : null, pictures = [town, outworks].filter(Boolean);
+  if (town && !town.painting) for (const p of pictures) p.painting = p === town ? paintPictures(pictures, pace, sight) : town.painting;
   times.chart = performance.now() - t0;
 
   // The sprites, a few of each kind.
@@ -694,17 +692,14 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
     for (const d of [DRAUGHT.shallow, DRAUGHT.middling, DRAUGHT.deep]) { lines.set(d, contours(ch, -d)); await pace(); }
     map.soundings = lines;
   } });
-  const all = jobs.reduce((s, b) => s + (b.work ?? WORK[b.of]), 0) / (1 - WORK.surf); // (what's still to do of it at the start, the surf's share and all)
+  const toDo = () => jobs.reduce((s, b) => s + (b.work ?? WORK[b.of]), 0) + pictures.reduce((s, p) => s + p.left, 0) * WORK.strip;
+  const all = toDo() / (1 - WORK.surf); // (what's still to do of it at the start, the surf's share and all)
   let lapping = 0;
   const none = () => pointGrid([], B);
   const map = {
     chart: ch, areas, washes, site, look, town, outworks, roads, built, bounds: B, key: survey.key,
     ground: { squares, x: B.minX, y: B.minY, w: gw, h: gh },
-    // A coast runs on past the end of what's painted, which lies beyond the map's edge: its ground is drawn out from there.
-    runsOn: survey.recipe.coast ? RUNS_ON : 0,
-    // What lies past each edge of it, west, east, north and south (`runOn`): nothing off one that's open sea, a patch of ground laid on past one that's all back country, or else null.
-    edges: [[B.minX, B.minY, B.minX + 2, B.maxY], [B.maxX - 2, B.minY, B.maxX, B.maxY], [B.minX, B.minY, B.maxX, B.minY + 2], [B.minX, B.maxY - 2, B.maxX, B.maxY]].map(([x0, y0, x1, y1]) => (openSea(ch, { x0, y0, x1, y1 }) ? false : look.back?.(site, x0, y0, x1, y1) ?? null)),
-    buckets, bx, by, items,
+    mainland: !!survey.recipe.coast, buckets, bx, by, items,
     // The line each class of ship takes the ground on, for the captain plotting her course (`drawSoundings`), once they're traced.
     soundings: null,
     /** The surf's marks, none till it's laid, and whether it is (`lapped`). */
@@ -715,21 +710,18 @@ export async function buildMap(survey, progress = () => {}, { sight = () => ({ x
       get mb() { return ([map.coast, map.breakers, map.ripples, map.foam].reduce((s, g) => s + g.v.byteLength + g.from.byteLength, 0) + areas.reduce((s, m) => s + (m.path ? 0 : m.stowed ? m.stowed.bytes : m.w * m.h * 4), 0) + ch.v.byteLength + (wet?.v.byteLength ?? 0) + squares.reduce((s, { cv }) => s + (cv ? cv.width * cv.height * 4 : 0), 0)) / 1048576; },
     },
     /** How far it's got, from 0 to 1. */
-    get made() { return map.lapped ? 1 : (1 - WORK.surf + WORK.surf * lapping) - jobs.reduce((s, b) => s + (b.work ?? WORK[b.of]), 0) / all; },
+    get made() { return map.lapped ? 1 : (1 - WORK.surf + WORK.surf * lapping) - toDo() / all; },
     /** Whether all that stands on it is there: everything but the surf. */
     get planted() { return !jobs.length && (!town || town.done) && (!outworks || outworks.done); },
-    /** Whether all that's seen in a box of the map is there, but for the surf (past the ends of a coast, what it's drawn from: `runOn`). */
+    /** Whether all that's seen in a box of the map is there, but for the surf. */
     ready(x0, y0, x1, y1) {
       if (town && !town.ready(x0, y0, x1, y1) || outworks && !outworks.ready(x0, y0, x1, y1)) return false;
       if (!jobs.length) return true;
-      const xs = [[x0, x1]], ys = [[y0, y1]];
-      if (this.runsOn) { xs.push([2 * B.minX - x1, 2 * B.minX - x0], [2 * B.maxX - x1, 2 * B.maxX - x0]); ys.push([2 * B.minY - y1, 2 * B.minY - y0], [2 * B.maxY - y1, 2 * B.maxY - y0]); }
-      return jobs.every((b) => xs.every(([p, q]) => b.x1 <= p || b.x0 >= q) || ys.every(([p, q]) => b.y1 <= p || b.y0 >= q));
+      return jobs.every((b) => b.x1 <= x0 || b.x0 >= x1 || b.y1 <= y0 || b.y0 >= y1);
     },
     /** Lay the surf: the last thing done. */
     async lap() {
       await (town?.painting);
-      await (outworks?.painting);
       if (map.dropped || map.lapped) return;
       const t1 = performance.now(), marks = await surfOf({ survey, map, rocks, within, plinths, told: (f) => { lapping = f; } });
       if (map.dropped) return;
@@ -1044,7 +1036,6 @@ export function drawGround(ctx, cam, map) {
   const g = map.ground, box = viewBox(cam, 2);
   const sx = Math.max(0, Math.floor((box.minX - g.x) / TEX)), sy = Math.max(0, Math.floor((box.minY - g.y) / TEX));
   const ex = Math.min(g.w, Math.ceil((box.maxX - g.x) / TEX)), ey = Math.min(g.h, Math.ceil((box.maxY - g.y) / TEX));
-  if (map.runsOn) runOn(ctx, cam, map, box);
   if (ex <= sx || ey <= sy) return;
   ctx.imageSmoothingEnabled = true;
   const at = cam.toScreen(g.x, g.y);
@@ -1068,55 +1059,11 @@ function laySquares(ctx, g, x, y, k) {
   }
 }
 
-/** A look's patch of ground (`back`) as a fill, repeated from the world's middle, which lies at (ox, oy) on the canvas, `k` of its pixels to a unit (`across` or `down` -1 to turn it over). */
-function laid(ctx, patch, ox, oy, k, across = 1, down = 1) {
+/** A look's patch of ground (`back`) as a fill, repeated from the world's middle, which lies at (ox, oy) on the canvas, `k` of its pixels to a unit. */
+function laid(ctx, patch, ox, oy, k) {
   const fill = ctx.createPattern(patch.cv, 'repeat');
-  fill.setTransform(new DOMMatrix([patch.coarse * k * across, 0, 0, patch.coarse * k * down, ox, oy]));
+  fill.setTransform(new DOMMatrix([patch.coarse * k, 0, 0, patch.coarse * k, ox, oy]));
   return fill;
-}
-
-/**
- * A mainland past the ends of what's painted of it, all under the wash beyond the map's edge. Its ground comes over again as if
- * in a looking-glass, so it runs on unbroken (the open sea's part of it is clear). But past an edge that's all back country, laid
- * with the one patch of ground over and over (`edges`), that simply goes on, with whatever of an outcrop lies there.
- */
-function runOn(ctx, cam, { ground: g, areas, edges: [west, east, north, south] }, box) {
-  const wide = g.w * TEX, high = g.h * TEX, x1 = g.x + wide, y1 = g.y + high, k = cam.scale;
-  // Each way it runs on: the end it's turned over about, the span of the world past that, and the patch laid there, if any.
-  const across = [{ from: g.x, to: x1 }, west !== false && box.minX < g.x && { at: g.x, from: box.minX, to: g.x, patch: west }, east !== false && box.maxX > x1 && { at: x1, from: x1, to: box.maxX, patch: east }].filter(Boolean);
-  const down = [{ from: g.y, to: y1 }, north !== false && box.minY < g.y && { at: g.y, from: box.minY, to: g.y, patch: north }, south !== false && box.maxY > y1 && { at: y1, from: y1, to: box.maxY, patch: south }].filter(Boolean);
-  ctx.imageSmoothingEnabled = true;
-  for (const X of across) for (const Y of down) {
-    if (X.at == null && Y.at == null) continue; // (that's the ground itself)
-    const patch = X.patch ?? Y.patch;
-    // Turned over about the end it runs on from; but not where the patch itself runs on past that.
-    const mx = X.at == null || X.patch ? null : X.at, my = Y.at == null || Y.patch ? null : Y.at;
-    ctx.save();
-    if (patch) {
-      // Lapped a pixel over what's beside it, as below.
-      const a = cam.toScreen(X.from, Y.from), b = cam.toScreen(X.to, Y.to), o = cam.toScreen(mx === null ? 0 : 2 * mx, my === null ? 0 : 2 * my);
-      ctx.beginPath(); ctx.rect(a.x - 1, a.y - 1, b.x - a.x + 2, b.y - a.y + 2); ctx.clip();
-      ctx.fillStyle = laid(ctx, patch, o.x, o.y, k, mx === null ? 1 : -1, my === null ? 1 : -1);
-      ctx.fillRect(a.x - 1, a.y - 1, b.x - a.x + 2, b.y - a.y + 2);
-      if (mx === null && my === null) for (const m of areas) {
-        if (!m.path || m.soft === null || (m.x0 >= g.x && m.y0 >= g.y && m.x0 + m.w / U <= x1 && m.y0 + m.h / U <= y1)) continue;
-        const c = cam.toScreen(m.x0, m.y0);
-        ctx.save(); ctx.translate(c.x, c.y); ctx.scale(k / U, k / U);
-        ctx.fillStyle = LAND[m.soft?.[0] ?? 'stone'][m.soft?.[1] ?? 2]; ctx.fill(m.path());
-        ctx.restore();
-      }
-    } else {
-      // Lapped a pixel under what it runs on from, so no hairline of sea shows between them.
-      const at = cam.toScreen(mx === null ? g.x : 2 * mx - g.x, my === null ? g.y : 2 * my - g.y);
-      if (mx !== null) at.x += mx === x1 ? -1 : 1;
-      if (my !== null) at.y += my === y1 ? -1 : 1;
-      ctx.translate(at.x, at.y);
-      ctx.scale(mx === null ? 1 : -1, my === null ? 1 : -1);
-      laySquares(ctx, g, 0, 0, k * TEX);
-    }
-    ctx.restore();
-  }
-  ctx.imageSmoothingEnabled = false;
 }
 
 /**
@@ -1389,8 +1336,8 @@ export class TileCache {
 
   /** Paint one more of the squares kept of the whole of a mainland (`UNDER`), if there's one to do: when there's nothing else to paint. */
   #lookUnder(opts) {
-    const { bounds: B, runsOn } = this.map, S = TILE / UNDER;
-    if (!runsOn || this.whole) return;
+    const { bounds: B, mainland } = this.map, S = TILE / UNDER;
+    if (!mainland || this.whole) return;
     for (let ty = Math.floor(B.minY / S); ty * S < B.maxY; ty++) for (let tx = Math.floor(B.minX / S); tx * S < B.maxX; tx++) {
       const key = keyOf(UNDER, 1, tx, ty);
       if (this.tiles.has(key)) continue;
@@ -1480,8 +1427,8 @@ export class TileCache {
 
   /** Whether a tile is all open sea: no ground under it and nothing standing in it. */
   #open(x0, y0, S) {
-    const B = this.map.bounds, on = this.map.runsOn;
-    if (x0 + S < B.minX - on || y0 + S < B.minY - on || x0 > B.maxX + on || y0 > B.maxY + on) return true;
+    const B = this.map.bounds;
+    if (x0 + S < B.minX || y0 + S < B.minY || x0 > B.maxX || y0 > B.maxY) return true;
     const m = 14; // the reach of a sprite's crown or shadow into the next tile
     for (let j = 0; j <= 8; j++) for (let i = 0; i <= 8; i++) {
       if (this.map.chart.at(x0 - m + ((S + 2 * m) * i) / 8, y0 - m + ((S + 2 * m) * j) / 8) > -0.45) return false;

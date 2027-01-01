@@ -481,7 +481,7 @@ There are no hit points. Every ball is traced across a top-down plan of the ship
   won't strike for want of them. If she's grappled to an enemy, the irons hold with nobody at them, and neither ship
   can cast off. To save her after all, move **Firefighters** up in her crew orders.
 * **Running for it.** Every battle is fought inside the same square of sea, its edge a dashed line marked **Escape**
-  with darker water beyond (draw the glass back to see it). A ship of either side whose middle sails off any edge
+  and past it the sea and land fade away into the dark (draw the glass back to see it). A ship of either side whose middle sails off any edge
   gets clear away with everyone aboard and leaves the battle; until she may go, she's held at the edge. She can't go
   while grappled, with boarders on her deck, or with any of her people crossing between ships or on another deck. A boat of
   hers already away doesn't hold her: it pulls on where it was sent, and a boat making for her turns back. A side

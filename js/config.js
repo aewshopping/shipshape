@@ -1312,6 +1312,7 @@ export const ERRAND = Object.freeze({
  */
 export const MAP = Object.freeze({
   half: 800,            // units from the middle of the field to each edge: the square is twice this a side
+  fade: 80,             // ...and how far past an edge the picture of it has faded wholly away: nothing's drawn beyond
 });
 
 /** How far a world point lies inside the map's edge: negative once it's off the map. */

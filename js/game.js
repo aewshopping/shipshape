@@ -71,6 +71,7 @@ const IRONS_NOTED = 40;
 const GOOD = '#8ff0a4';
 /** The shortest a line showing an order from ship to ship is drawn, in pixels, however near they lie. */
 const SHORTEST_LINE = 34;
+const BEYOND_MAP = '8, 24, 40'; // the dark that all past the edge of the map fades into
 const HEROES = 6; // men named in the battle report
 const RUN_ON_TAPS = 1.2; // seconds: taps of the speed button this close together pass over the speeds between, on the way to running on
 const SPEED_KEY = 'shipshape.speed';
@@ -1510,22 +1511,30 @@ export class Game {
   }
 
   /**
-   * The edge of the map, the whole battle through, over sea and land alike: beyond it a dark wash, along it a
+   * The edge of the map, the whole battle through, over sea and land alike: past it everything fades away into the dark,
+   * and is gone `fade` units out (on the chart, which has nothing beyond, at once); along it a
    * dashed line, dark under pale so it shows on either, and on each edge in sight its name, Escape, since any
    * ship that sails off it gets clear away.
    */
-  #drawEdge(ctx, cam, w, h) {
+  #drawEdge(ctx, cam, w, h, fade = MAP.fade) {
     if (!this.zones || this.phase === 'title' || this.phase === 'over') return;
     const a = cam.toScreen(-MAP.half, -MAP.half);
     const b = cam.toScreen(MAP.half, MAP.half);
     const x0 = Math.min(a.x, b.x), x1 = Math.max(a.x, b.x), y0 = Math.min(a.y, b.y), y1 = Math.max(a.y, b.y);
     if (x0 <= 0 && y0 <= 0 && x1 >= w && y1 >= h) return; // the whole screen lies inside it
     ctx.save();
-    ctx.beginPath();
-    ctx.rect(-10, -10, w + 20, h + 20);
-    ctx.rect(x0, y0, x1 - x0, y1 - y0);
-    ctx.fillStyle = 'rgba(8, 24, 40, 0.35)';
-    ctx.fill('evenodd');
+    const far = fade * cam.scale;
+    for (const [at, out, across] of [[x0, -1, true], [x1, 1, true], [y0, -1, false], [y1, 1, false]]) {
+      const end = out < 0 ? 0 : across ? w : h; // the side of the screen that way
+      if ((end - at) * out <= 0) continue; // that edge isn't in sight
+      if (far) {
+        ctx.fillStyle = ctx.createLinearGradient(across ? at : 0, across ? 0 : at, across ? at + out * far : 0, across ? 0 : at + out * far);
+        for (const f of [0, 0.25, 0.5, 0.75, 1]) ctx.fillStyle.addColorStop(f, `rgba(${BEYOND_MAP}, ${f * f * (3 - 2 * f)})`);
+      } else ctx.fillStyle = `rgb(${BEYOND_MAP})`;
+      const from = Math.min(at, end), deep = Math.abs(end - at);
+      if (across) ctx.fillRect(from, 0, deep, h);
+      else ctx.fillRect(0, from, w, deep);
+    }
     ctx.beginPath();
     ctx.rect(x0, y0, x1 - x0, y1 - y0);
     ctx.setLineDash([8, 8]);
@@ -4378,7 +4387,7 @@ export class Game {
    */
   #drawChart(ctx, cam, w, h, dt) {
     this.chartView?.drawGround(ctx, cam, w, h);
-    this.#drawEdge(ctx, cam, w, h);
+    this.#drawEdge(ctx, cam, w, h, 0);
     if (this.#choosing) {
       ctx.fillStyle = 'rgba(6, 20, 36, 0.4)';
       ctx.fillRect(0, 0, w, h);
