@@ -698,6 +698,39 @@ export function drawMark(ctx, cam, ship) {
   ctx.restore();
 }
 
+/**
+ * The way a landing party goes to a battery, by points of the screen: dashes along the `course` its boat pulls, a ring where she lands them, and dots,
+ * closer, along their `path` from there on foot, to a barb at the back of it. `faint` for a way this ship's wouldn't take.
+ */
+export function drawWayAshore(ctx, { course = null, path, faint = false }) {
+  const trace = (pts) => { ctx.beginPath(); pts.forEach((p, k) => (k ? ctx.lineTo(p.x, p.y) : ctx.moveTo(p.x, p.y))); };
+  const b = path.at(-1), c = path.findLast((p) => Math.hypot(p.x - b.x, p.y - b.y) > 4) ?? path[0], d = Math.hypot(b.x - c.x, b.y - c.y) || 1, ux = (b.x - c.x) / d, uy = (b.y - c.y) / d;
+  const [land] = path;
+  ctx.save();
+  ctx.lineCap = ctx.lineJoin = 'round';
+  for (const [width, colour, alpha] of faint ? [[5, INK, 0.5], [2.5, '#fff3c4', 0.9]] : [[7, INK, 0.75], [4, '#ffd35e', 1]]) {
+    ctx.globalAlpha = alpha;
+    ctx.lineWidth = width;
+    ctx.strokeStyle = ctx.fillStyle = colour;
+    if (course) { ctx.setLineDash([10, 10]); trace(course); ctx.stroke(); }
+    ctx.setLineDash(colour === INK ? [] : [0.1, faint ? 6 : 8]); // the dots on a dark line of their own, to show on sand
+    trace(path);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(land.x, land.y, faint ? 5 : 7, 0, TAU);
+    ctx.stroke();
+    const w = width / 2, l = faint ? 7 : 9, s = faint ? 4 : 5;
+    ctx.beginPath();
+    ctx.moveTo(b.x + ux * w, b.y + uy * w);
+    ctx.lineTo(b.x - ux * (l + w) - uy * (s + w), b.y - uy * (l + w) + ux * (s + w));
+    ctx.lineTo(b.x - ux * (l + w) + uy * (s + w), b.y - uy * (l + w) - ux * (s + w));
+    ctx.closePath();
+    ctx.fill();
+  }
+  ctx.restore();
+}
+
 /** How many times a mortar's spread (sd, either way) the ring that holds half its shells reaches: the median of such a scatter. */
 export const HALF_FALL = 1.18;
 

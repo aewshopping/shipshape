@@ -23,7 +23,7 @@ import { ropeSag } from './shipArt.js';
 import { Ashore, NOISES } from './ashore.js';
 import { layShadows } from './shadows.js';
 import { ART_UNIT, snapper } from './pixels.js';
-import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing, drawHullRing, drawLookout, drawMark, drawFallRing, HALF_FALL } from './overlay.js';
+import { ArcDisplay, PlanOverlay, SIDE_COLORS, ENEMY_ARC_COLOR, drawShownRing, drawHullRing, drawLookout, drawMark, drawWayAshore, drawFallRing, HALF_FALL } from './overlay.js';
 import { drawClouds, drawCloudShadows, cloudsBlow } from './clouds.js';
 import { sailorLook } from './crewArt.js';
 import { Land } from './land.js';
@@ -2762,10 +2762,10 @@ export class Game {
     this.#stopPicking();
   }
 
-  /** Whether the ship in hand may be given a mark: she has guns, and more than one enemy to choose from, or a neutral, whom they never fire on unmarked. */
+  /** Whether the ship in hand may be given a mark: she has guns, and more than one enemy to choose from, or a neutral, whom they never fire on unmarked, or a battery, whose mark shows the way up to it. */
   #mayMark(ship) {
     const marks = this.#marksFor(ship);
-    return ship.board.guns.length > 0 && (marks.length > 1 || marks.some((s) => s.seemsNeutral));
+    return ship.board.guns.length > 0 && (marks.length > 1 || marks.some((s) => s.seemsNeutral || s.fort));
   }
 
   /**
@@ -4330,14 +4330,32 @@ export class Game {
       dashed([a, b]);
       if (text) beside(text, (a.x + b.x) / 2, (a.y + b.y) / 2, colour);
     };
+    // ...or to a battery, in a boat: along the way she'd pull, to where she lands them, and from there as they'd go on foot, up to the back of it.
+    const boarding = this.combat.boarding;
+    const landing = (from, fort, text, others = false) => {
+      const way = boarding.wayTo(fort, from), on = ({ x, y }) => cam.toScreen(x, y);
+      if (others) for (const w of way.others) drawWayAshore(ctx, { path: w.path.map(on), faint: true });
+      const first = way.course[0] ?? way, off = from.isBoat ? from : nearestOnHull(from, first.x, first.y);
+      drawWayAshore(ctx, { course: [off, ...way.course, way].map(on), path: way.path?.map(on) ?? [on(way), on(nearestOnHull(fort, way.x, way.y))] });
+      const at = on(way);
+      beside(text, at.x, at.y + 26);
+    };
     if (this.phase === 'planning') {
+      const shown = new Set(); // the ways ashore drawn already, for the ship in hand
       for (const ship of this.fleetOf(this.planTeam ?? 'player')) {
-        for (const t of ship.orders.transfers ?? []) (ship.fort && t.to.fort ? trail : line)(ship, t.to, `👤 ${t.n}`);
+        for (const t of ship.orders.transfers ?? []) {
+          const ashore = t.to.fort && !ship.fort && boarding.transferTerms(ship, t.to, 0, 0, 0, this.ships).by(t.n) === 'boat';
+          if (ashore && ship === this.planner) shown.add(t.to);
+          (ashore ? landing : ship.fort && t.to.fort ? trail : line)(ship, t.to, `👤 ${t.n}`);
+        }
       }
-      for (const boat of this.combat.boarding.boats) {
+      for (const boat of boarding.boats) {
         if (boat.team !== this.planTeam || !boat.orders.to) continue;
-        line(boat, boat.orders.to, `👤 ${boat.men.filter((c) => c.alive).length}`);
+        (boat.orders.to.fort ? landing : line)(boat, boat.orders.to, `👤 ${boat.men.filter((c) => c.alive).length}`);
       }
+      // A battery marked for her guns: the way a party of hers would go to storm it from where she lies, and, faint, every other way up to it.
+      const mark = this.planner?.alive && !this.planner.fort && !this.#choosing ? this.planner.orders.target : null;
+      if (mark?.fort && !shown.has(mark)) landing(this.planner, mark, 'Landing', true);
       // Tow lines ordered: a line to the ship it's for till it's made fast, and, for the ship in hand alone (with a
       // fleet's the map is too crowded to read), what will come of it this turn. They stay while he chooses a ship for another
       // order, but wordless, not to be taken for that one's prospects.

@@ -2225,6 +2225,15 @@ export class Boarding {
   }
 
   /**
+   * The way a boat put over at `at` would take to battery `fort`, for showing her captain as he plans (as `#wayIn`): the `course` she pulls, where she lands her men, and their `path` on foot, if it stands ashore;
+   * and the `others`, the same from wherever else a boat might land for it. Nothing's settled by asking.
+   */
+  wayTo(fort, { x, y }) {
+    const way = this.#wayIn(fort, { x, y });
+    return { ...way, others: way.path ? fort.approach.to.landings.filter((w) => Math.hypot(w.x - way.x, w.y - way.y) > 1) : [] };
+  }
+
+  /**
    * Men of `op`'s party set out on foot from about `at`, in a huddle, `TRANSFER.abreast` of them in a rank, by the points of `path`: `then` says what for, `storm` (into the battery they've come for, friend or foe, each as he comes up to it) or
    * `embark` (into a boat, from a battery of their own, once they've all gathered along the end of it). `out`: they set out from inside the battery they're leaving. Where each has got to is his `c.afoot`, as with the people of one that's to be blown up (`#runClear`), and they're a raft in all but name, too.
    */

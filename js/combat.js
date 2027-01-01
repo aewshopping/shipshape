@@ -304,6 +304,7 @@ export class Combat {
   standOn(ships) {
     if (this.posts?.land !== this.land) this.posts = Object.assign(ships.filter((s) => s.fort), { land: this.land });
     for (const s of this.posts) Object.assign(s, { grounds: this.land, posts: this.posts });
+    this.boarding.land = this.land; // (the ways ashore are shown as the first turn's planned)
   }
 
   /** Drain events produced since the last call. */

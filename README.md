@@ -32,7 +32,7 @@ Controls work with touch, mouse or pen.
   and your ships sail on turn after turn, holding their courses and orders as if you'd touched nothing, at the speed
   shown before. Tap **Turn-based Sailing** to stop for orders again at the end of the turn.
 * **Crew orders:** the speaking trumpet beside the guns shows or hides them, and they're put away as the ships sail. For the **fight**:
-  **Target** (with more than one enemy, or a neutral, to choose from), **Grapple** and **Board** (while grappled to an enemy). For the **ship** and her people:
+  **Target** (with more than one enemy, a neutral or a battery to choose from), **Grapple** and **Board** (while grappled to an enemy). For the **ship** and her people:
   **Tow** (with another ship on your side), **Transfer** and **Strike**. One that's no use just now is dimmed. A gold dot on the trumpet means an order is given.
 * **Heave a gun over the side:** tap the gun on your ship's condition panel while you plan, then **Yes**.
 * **Deploy:** before the first turn, drag your ships about your zone, and turn the one in hand by the gold knob
@@ -333,9 +333,10 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
 * **Choose your moment.** The gun crews fire at the first chance, even a long shot at the edge of the arc. A faint arc in
   the side's colour, drawn from a point on your course, shows where the guns would bear if the enemy held his course:
   only a guess.
-* **Marking a target.** With more than one enemy in the fight, or a neutral about, tap **Target** (**M**) among the crew orders and then
+* **Marking a target.** With more than one enemy in the fight, or a neutral or a battery about, tap **Target** (**M**) among the crew orders and then
   a ship: the guns of the ship in hand take her before any other they bear on, and fire at the rest as usual when
-  they don't. A gold cross marks her until she's out of the fight, or you tap **Target** again to fire at will. Each
+  they don't. A gold cross marks her until she's out of the fight, or you tap **Target** again to fire at will. Mark a battery ashore and you also see the way a landing party from that ship would take to it: dashes
+  for the boat, a ring where it lands them, and dots on from there on foot. Any other ways up to it are drawn fainter. Each
   ship has a target of her own, in a fleet too. It's never needed, but for a neutral: your guns
   only ever fire on one you've marked.
 * **Mind your friends.** A gun fires at the nearest enemy it bears on, or the one you've marked, but never with a ship of its own side (or one
