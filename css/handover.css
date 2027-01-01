@@ -10,5 +10,5 @@ body.curtain #deck-panel { visibility: hidden; }
 
 .handover .team-player { color: var(--player); }
 .handover .team-enemy { color: var(--enemy); }
-.panel.handover.player .btn { background: var(--player); }
-.panel.handover.enemy .btn { background: var(--enemy); color: #2a0806; }
+.panel.handover.player .btn { background: var(--player); color: #2a0806; }
+.panel.handover.enemy .btn { background: var(--enemy); }

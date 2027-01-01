@@ -108,12 +108,14 @@ export const PUFF_SIZES = Object.freeze([3, 5, 7, 9, 11, 13, 15, 19, 23, 27, 31]
 export const PUFF_STAGES = 4;
 export const PUFF_CELL = 32;
 
-/** Each side's colours: her ensign and pennant, and the canvas of her sails. (The `sultan` is no side, but the flag over his own batteries, which are the player's allies: green, as red would be taken for the enemy's.) */
-export const TEAM_RAMP = Object.freeze({ player: 'blue', enemy: 'red', neutral: 'white', sultan: 'fern' });
+/** Each side's colours: her ensign and pennant, and the canvas of her sails: red for the English and blue for the French, as their flags were. (The `sultan` is no side, but the flag over his own batteries, which are the player's allies: green, as red would be taken for the player's own.) */
+export const TEAM_RAMP = Object.freeze({ player: 'red', enemy: 'blue', neutral: 'white', sultan: 'fern' });
 export const SAIL_RAMP = Object.freeze({ player: 'canvas', enemy: 'dusk' });
 const TEAMS = Object.keys(TEAM_RAMP);
-/** The sides with canvas of their own: a neutral's sails are cut from the Kestrel's. */
+/** The sides with canvas of their own: a neutral's sails are cut from the English side's. */
 const SAILS = Object.keys(SAIL_RAMP);
+/** Her nation's colours in the corner of her flag, `k` columns by `r` rows from the hoist, of `w` by `h`: St George's cross for the English, and the tricolour for the French. */
+const canton = (team, k, r, w, h) => (team === 'enemy' ? [['blue', 3], ['white', 5], ['red', 2]][Math.min(2, Math.floor((k * 3) / w))] : k === (w - 1) / 2 || r === (h - 1) / 2 ? ['red', 2] : ['white', 5]);
 /** The ramp of her sails for a side: her own (`P.canvas`, a fisherman's tanned) whoever sails her, else her side's. */
 const sailOf = (P, team) => P.canvas ?? SAIL_RAMP[team];
 
@@ -822,7 +824,7 @@ function bakeColours() {
         const [k, r] = q;
         if (team === 'neutral') return [['fire', 1], ['white', 5], ['blue', 0]][Math.floor(r / 3)]; // a Dutchman's three stripes
         if (team === 'sultan') return ['.www..', 'ww....', 'ww..w.', 'ww....', '.www..'][r - 2]?.[k - 5] === 'w' ? ['white', 5] : [T, (k + r + f) % 5 ? 2 : 1]; // a crescent and star
-        if (k < 7 && r < 5) return k === 3 || r === 2 ? ['red', 2] : ['white', 5]; // the canton, crossed
+        if (k < 7 && r < 5) return canton(team, k, r, 7, 5);
         return [T, (k + r + f) % 5 ? 1 : 0];
       });
     });
@@ -854,6 +856,7 @@ function bakeColours() {
         const dy = Math.round(Math.sin(k / 4.5 - ph) * 1.5 * Math.min(1, k / 5));
         const v = j - (PENNANT.mid - 1 + dy);
         if (v < 0 || v >= wide) return null;
+        if (k < 6 && team in SAIL_RAMP) return canton(team, k, v, team === 'enemy' ? 6 : 5, 3); // her nation's colours at the hoist, as on her ensign
         return [T, v === 0 ? 3 : (k + f * 2) % 9 < 5 ? 1 : 2];
       });
     }
@@ -891,7 +894,7 @@ function bakeColours() {
     paint(ctx, markX, y, MARK.w, MARK.h, (i, j) => {
       if (i === 0) return ['ink', 0];
       if (j > 4) return null;
-      if (i < 4 && j < 2) return ['white', 5];
+      if (i < 4 && j < 2) return team === 'enemy' ? canton(team, i - 1, j, 3, 2) : ['white', 5];
       return [T, 2];
     });
     // An admiral's, bordered with gold.
@@ -899,7 +902,7 @@ function bakeColours() {
       if (i === 0) return ['ink', 0];
       if (j > 5) return null;
       if (j === 0 || j === 5 || i === MARK.w - 1) return ['gold', 3];
-      return i < 4 && j < 3 ? ['white', 5] : [T, 2];
+      return i < 4 && j < 3 ? (team === 'enemy' ? canton(team, i - 1, j, 3, 3) : ['white', 5]) : [T, 2];
     });
   });
   // Beside it, for a ship left to her captain's discretion, a ship's wheel.

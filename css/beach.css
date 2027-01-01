@@ -1,0 +1,28 @@
+/* When and where the campaign begins (`#onBeach`, game.js), over the sea and sand till the first mate speaks: no panel, only an outline to keep it clear of them. */
+.beach-when {
+  position: absolute;
+  z-index: 21;
+  left: 50%;
+  top: calc(14% + var(--safe-top));
+  width: min(600px, calc(100% - 40px));
+  margin: 0;
+  translate: -50% 0;
+  text-align: center;
+  text-wrap: balance;
+  pointer-events: none;
+  font-size: 26px;
+  font-weight: 800;
+  font-style: italic;
+  line-height: 1.25;
+  color: var(--paper);
+  text-shadow:
+    -2px 0 #04243a, 2px 0 #04243a, 0 -2px #04243a, 0 2px #04243a,
+    -1.5px -1.5px #04243a, 1.5px -1.5px #04243a, -1.5px 1.5px #04243a, 1.5px 1.5px #04243a,
+    0 3px 8px rgba(0, 0, 0, 0.5);
+  animation: beach-when 1.6s ease-out 0.4s backwards;
+  transition: opacity 1.4s ease-in;
+}
+
+.beach-when.over { opacity: 0; }
+@keyframes beach-when { from { opacity: 0; } }
+@media (prefers-reduced-motion: reduce) { .beach-when { animation: none; } }

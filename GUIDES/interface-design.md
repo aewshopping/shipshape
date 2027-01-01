@@ -48,8 +48,8 @@ inventing new ones.
 ## Colours
 
 * `--page` is the page, `--paper` what's chosen, `--gold` the main button, the tab you're on and warnings.
-* Blue (`--player`) is British, red (`--enemy`) French, pale grey (`--neutral`) neutral, everywhere and for nothing else.
-  Port red and starboard green are for the guns.
+* Red (`--player`) is British, blue (`--enemy`) French, as their flags are, pale grey (`--neutral`) neutral, everywhere and for nothing else.
+  Port red (a shade of its own) and starboard green are for the guns.
 * Better and worse than the yardstick are green and orange. Never rely on colour alone: there is a mark, a number or a word too.
 
 ## Sizes

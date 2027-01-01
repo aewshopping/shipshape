@@ -1,5 +1,5 @@
-/* The turn box is only the weather gauge: the balance of the battle, the player's side to port (blue), the
-   enemy's to starboard (red), and no words. Its panel hangs from the top of the screen between the cards, like a
+/* The turn box is only the weather gauge: the balance of the battle, the player's side to port (red), the
+   enemy's to starboard (blue), and no words. Its panel hangs from the top of the screen between the cards, like a
    tab: flush with the top edge, square above and rounded below. */
 #turn-indicator {
   flex: 0 0 auto;

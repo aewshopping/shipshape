@@ -68,7 +68,7 @@ const ON = 'Now for Toulon, and Nelson.';
 
 /** What came of the last turn, in a line or two; before the first, how the story stands. */
 function newsOf({ news, beaten, left, log }) {
-  if (!news) return 'A French sloop has followed the Kestrel to Cyprus.';
+  if (!news) return 'A French sloop has followed the Nimble to Cyprus.';
   const { outcome, met, lost, taken = [], freed, joined = [], joins, down = [] } = news, nameOf = (key) => CAPTAINS[key].name;
   if (outcome === 'again') return 'Beaten off. Your ship is as she was: try again.';
   if (outcome === 'off' && met) return 'You got clear of the Armament, with all your ships.';

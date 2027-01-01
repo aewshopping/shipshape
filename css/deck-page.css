@@ -7,19 +7,86 @@
 .deck-table {
   flex: 1 1 auto;
   min-height: 0;
-  margin-top: 5px; /* clear of the chart's border */
   display: flex;
   flex-direction: column;
   align-items: center;
-  justify-content: center;
-  gap: 6px;
-  padding: 2px 12px 6px;
+  gap: 8px;
+  padding: 8px 12px 10px;
+  overflow: hidden auto; /* (the cards cut short at the foot of it show there's more) */
+  overscroll-behavior: contain;
+  scrollbar-width: none;
+  touch-action: pan-y;
   background: radial-gradient(ellipse at 50% 40%, #1c5a63, #123d4b 75%);
 }
+.deck-table::-webkit-scrollbar { display: none; }
+.deck-table .playing-card { touch-action: none; }
 
-.deck-page .deck-word { margin: 0; min-height: 20px; text-align: center; }
-.deck-spaces { display: flex; gap: 12px; }
-.deck-column { display: flex; flex-direction: column; gap: 8px; }
+.deck-page .deck-word { flex: 0 0 auto; margin: 8px 12px 4px; min-height: 20px; text-align: center; }
+
+/* The first mate, on which ships he'd take. */
+.deck-said { flex: 0 0 auto; display: flex; gap: 10px; width: min(620px, 100%); }
+.deck-face { flex: 0 0 auto; width: 48px; height: 48px; border-radius: 4px; image-rendering: pixelated; }
+.deck-words { margin: 0; min-height: 95px; font-size: 15px; line-height: 19px; }
+.deck-words b { font-weight: inherit; }
+.deck-words u { visibility: hidden; }
+.deck-all { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
+/* A space for a captain, what he's good at, a space for a ship, her crew, and the buttons to add to it. With one ship to sail there's the breadth to lay him beside her. */
+.deck-spaces { flex: 0 0 auto; display: flex; gap: 12px; }
+.deck-column { --side: var(--w); display: flex; flex-direction: column; align-items: center; gap: 8px; width: var(--side); }
+.deck-page[data-spaces="2"] .deck-column { --side: 160px; }
+@media (max-width: 759px) {
+  .deck-page[data-spaces="3"] .deck-spaces { gap: 8px; }
+  .deck-page[data-spaces="3"] .deck-column { --side: min(126px, calc((100vw - 40px) / 3)); } /* (the breadth for the longest of them in two lines) */
+}
+.good-at { width: 100%; min-height: 74px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; line-height: 17px; }
+.good-at p { display: flex; align-items: flex-start; gap: 5px; margin: 0; min-height: 34px; }
+.good-at i { flex: 0 0 auto; padding: 1px; border-radius: 3px; background: #12384f; }
+.good-at svg { display: block; width: 16px; height: 16px; }
+.good-at span { letter-spacing: -0.02em; }
+.deck-page[data-spaces="2"] .good-at { min-height: 55px; gap: 2px; }
+.deck-page[data-spaces="2"] .good-at p { min-height: 18px; }
+.deck-page[data-spaces="1"] .deck-column {
+  display: grid;
+  width: auto;
+  grid-template-columns: 160px 150px;
+  grid-template-areas: 'captain ship' 'skills ship' 'crew crew' 'step step';
+  grid-template-rows: auto 1fr auto auto;
+  justify-items: center;
+}
+.deck-page[data-spaces="1"] .good-at { grid-area: skills; min-height: 0; width: auto; gap: 2px; }
+.deck-page[data-spaces="1"] .good-at p { min-height: 18px; }
+.deck-page[data-spaces="1"] .space[data-kind="captain"] { grid-area: captain; }
+.deck-page[data-spaces="1"] .space[data-kind="ship"] { grid-area: ship; }
+.deck-page[data-spaces="1"] .crew-card { grid-area: crew; height: 92px; }
+.deck-page[data-spaces="1"] .crew-step { grid-area: step; }
+
+/* The sailors, on plain dark (the owner's: no planks), and how many of how many under them. */
+.crew-card, .deck-pool { padding: 0; cursor: pointer; }
+.muster .crew-card { font-size: 15px; line-height: 20px; color: #14283a; }
+.crew-card {
+  width: 100%;
+  height: 128px;
+  display: flex;
+  flex-direction: column;
+  border: 3px solid #efe6cf;
+  border-radius: 9px;
+  overflow: hidden;
+  background: var(--paper);
+  box-shadow: 0 2px 0 rgba(0, 0, 0, 0.35);
+}
+.crew-card:disabled { border-color: transparent; background: rgba(4, 22, 34, 0.28); box-shadow: inset 0 0 0 2px rgba(255, 253, 246, 0.28); cursor: default; }
+.muster .crew-card:disabled { color: var(--ink-dim); }
+.crew-card canvas, .deck-pool canvas { display: block; flex: 1 1 auto; min-height: 0; width: 100%; image-rendering: pixelated; background: #133044; }
+.crew-card:disabled canvas { visibility: hidden; }
+.crew-card b { flex: 0 0 auto; font-weight: 800; }
+.crew-step { width: 100%; max-width: 150px; display: grid; grid-template-columns: 1fr 1fr; gap: 6px; }
+.crew-step .step { width: auto; touch-action: none; }
+/* Everybody else. */
+.muster .deck-pool { font-size: 15px; }
+.deck-pool { display: none; width: 100%; height: calc(var(--tall) + 12px); flex-direction: column; background: none; text-align: left; }
+.deck-pool b { flex: 0 0 auto; padding: 4px 12px; line-height: 19px; }
+.deck-page[data-hand="sailor"] .deck-pool { display: flex; }
 
 .space {
   position: relative;
@@ -34,7 +101,9 @@
   cursor: pointer;
 }
 
-.space[data-kind="captain"] { height: 108px; }
+/* (Clear of the chart's border, under the page's name.) */
+.deck-page .muster-head { margin-bottom: 5px; }
+.space[data-kind="captain"] { height: 86px; }
 .space[data-kind="ship"] { height: var(--tall); }
 .space > span, .space > .playing-card { grid-area: 1 / 1; }
 
@@ -65,7 +134,7 @@
 }
 
 .muster .playing-card { color: #14283a; font: inherit; font-size: 15px; line-height: 1.15; }
-.playing-card.captain { height: 108px; --rim: #2f6dff; }
+.playing-card.captain { height: 86px; --rim: #2f6dff; }
 .playing-card.ship { height: var(--tall); }
 .playing-card[data-rim="wood"] { --rim: #8a5a30; }
 .playing-card[data-rim="bronze"] { --rim: #c98338; }
@@ -76,6 +145,11 @@
 .playing-card .art { display: block; flex: 0 0 auto; overflow: hidden; pointer-events: none; }
 .playing-card.ship .art { position: relative; height: calc((var(--w) - 6px) * 25 / 24); }
 .playing-card.ship .art > img { display: block; width: 100%; image-rendering: pixelated; }
+/* A sailor, held up close. */
+.playing-card.sailor { --rim: #efe6cf; }
+.playing-card.sailor .art { padding: 8px 0; background: #133044; }
+.playing-card.sailor .art img { display: block; width: 120px; height: 120px; margin: 0 auto; image-rendering: pixelated; }
+.muster .look-face .playing-card.sailor b { padding: 4px 6px; white-space: normal; font-size: 18px; }
 /* A captain stands against two shades of a colour of their own (`backdrop`, crewArt.js), its cells the size of the captain's and in line with them. */
 .playing-card.captain .art { height: 54px; background-size: 120px 60px; background-position: calc(50% + 3px) -1px; }
 .playing-card.captain .art img { display: block; width: 48px; height: 48px; margin: 5px auto 0; translate: 3px 0; image-rendering: pixelated; }
@@ -84,16 +158,11 @@
 .playing-card b { margin-top: 3px; font-weight: 800; letter-spacing: -0.02em; }
 .playing-card em { font-style: normal; color: #4c5f6c; letter-spacing: -0.07em; margin: 0 -2px; padding: 0; }
 .playing-card svg { display: block; width: 16px; height: 16px; }
-/* The two things a captain's good at, and how good at each: under his name, side by side. */
-.playing-card .skills { display: flex; justify-content: center; align-items: center; gap: 3px; margin-top: 3px; }
-.playing-card .skills i { padding: 1px; border-radius: 3px; background: #12384f; }
-.playing-card .skills .pips + i { margin-left: 4px; }
+/* The two things a captain's good at, and how good at each: on the card held up close, and as one's to be made better. */
 .pips { display: inline-flex; gap: 2px; vertical-align: 1px; }
 .pips u { width: 9px; height: 9px; border-radius: 50%; border: 2px solid currentColor; opacity: 0.45; }
 .pips u.full { background: #e0941a; border-color: #b8690a; opacity: 1; }
 .pips u.next { border-color: #e0941a; opacity: 1; }
-.playing-card .pips { gap: 1px; }
-.playing-card .pips u { width: 6px; height: 6px; border-width: 1px; }
 /* Her guns and her hands, on a strip of the sea at the foot of her picture. */
 .playing-card .carries { position: absolute; left: 0; right: 0; bottom: 0; display: flex; justify-content: center; gap: 10px; height: 20px; background: rgba(8, 24, 38, 0.66); color: #fff; font-weight: 700; }
 .playing-card .carries > span { display: flex; align-items: center; gap: 3px; }
@@ -121,7 +190,8 @@
 .hand p { margin: auto; font-size: 16px; color: var(--ink-dim); }
 .hand p:empty { display: none; }
 .deck-page[data-hand="ship"] .hand[data-kind="captain"],
-.deck-page[data-hand="captain"] .hand[data-kind="ship"] { display: none; }
+.deck-page[data-hand="captain"] .hand[data-kind="ship"],
+.deck-page[data-hand="sailor"] .hand { display: none; }
 
 @media (hover: hover) {
   .playing-card:hover:not(.held) { translate: 0 -4px; }
@@ -131,15 +201,15 @@
 .deck-look { position: absolute; inset: 0; z-index: 30; display: grid; place-items: center; padding: 14px; background: rgba(4, 18, 28, 0.78); touch-action: auto; }
 .deck-look[hidden] { display: none; }
 .look-card { width: min(330px, 100%); max-height: 100%; overflow-y: auto; padding: 16px; border-radius: 12px; background: var(--page); box-shadow: 0 0 0 2px rgba(239, 230, 207, 0.5), 0 18px 40px rgba(0, 0, 0, 0.5); }
-.look-face { display: flex; justify-content: center; --w: 222px; }
+.look-face { display: flex; justify-content: center; align-items: center; gap: 8px; --w: 222px; }
+.look-face:has(.sailor) { --w: 180px; }
 .look-face .playing-card { cursor: default; pointer-events: none; }
 .look-face .playing-card.ship { --tall: 288px; }
-.look-face .playing-card.captain { height: 172px; }
+.look-face .playing-card.captain { height: 140px; }
 .look-face .playing-card.captain .art { height: 104px; background-size: 240px 120px; background-position: calc(50% + 6px) -4px; }
 .look-face .playing-card.captain .art img { width: 96px; height: 96px; margin-top: 8px; translate: 6px 0; }
 .look-face .playing-card b { font-size: 19px; }
 .look-face .playing-card em { font-size: 16px; }
-.look-face .skills { display: none; }
 .look-words { margin: 12px 0; font-size: 16px; line-height: 1.35; }
 .look-words p { margin: 4px 0; }
 .look-words .skill { display: flex; gap: 10px; align-items: center; margin: 8px 0; }
@@ -147,20 +217,66 @@
 .look-words .skill b { margin-right: 8px; color: var(--gold); }
 .look-words .tale { color: var(--ink-dim); min-height: 22px; }
 .look-foot { display: grid; grid-template-columns: 1fr 2fr; gap: 10px; }
+.look-foot .more { grid-column: 1 / -1; }
 
-/* With the height for it, both halves of the hand; with the width, side by side. */
-@media (min-height: 860px), (min-width: 760px) {
+/* A ship's or a sailor's own page, over everything (`detailsPage.js`): the shipyard's own parts (muster-picker.css), and these. */
+.deck-details { position: absolute; inset: 0; z-index: 40; display: flex; flex-direction: column; padding: var(--safe-top) var(--safe-right) 0 var(--safe-left); background: var(--page); touch-action: auto; }
+.deck-details[hidden] { display: none; }
+.deck-details p { margin: 6px 0; font-size: 16px; line-height: 1.35; }
+.deck-details .pick-cap { white-space: normal; }
+.details-head { margin: 14px 0 4px; font-size: 18px; color: var(--gold); }
+.details-hurt, .gun-sort em { color: #ff9d6e; font-style: normal; font-weight: 700; }
+.gun-sort { padding: 4px 0 8px; border-bottom: 1px solid var(--line); }
+.gun-sort h3 { margin: 4px 0 0; font-size: 16px; }
+.gun-sort p { margin: 2px 0 4px; color: var(--ink-dim); font-size: 15px; }
+.gun-sort .pick-bars { grid-template-columns: 1fr; }
+.gun-sort .pick-bar { grid-template-columns: 6.1em minmax(0, 1fr) 7em; gap: 8px; }
+.sailor-page { display: grid; gap: 14px; }
+.sailor-pic { display: grid; place-items: center; padding: 8px 0; border-radius: 9px; background: #133044; background-size: cover; }
+.sailor-pic img { width: 144px; height: 144px; image-rendering: pixelated; }
+.sailor-page .row { height: 39px; font-size: 16px; }
+.deck-details .sailor-where { margin: 0 0 4px; }
+.deck-details .skill { display: flex; gap: 10px; align-items: center; }
+.deck-details .skill svg { display: block; width: 32px; height: 32px; }
+.deck-details .skill b { color: var(--gold); }
+@media (min-width: 760px) { .sailor-page { grid-template-columns: 300px minmax(0, 1fr); gap: 32px; align-items: start; } }
+
+/* With the height for it, the pool's always there, at the very foot; with more, both halves of the hand; with the width, they're side by side. */
+@media (min-height: 720px), (min-width: 760px) {
+  .hand-tabs [data-hand="sailor"] { display: none; }
+  .deck-page .deck-pool { display: flex; height: 76px; flex-direction: row; align-items: center; margin-top: 4px; }
+  .deck-pool b { flex: 0 0 76px; padding: 0 0 0 12px; }
+  .deck-pool canvas { height: 100%; }
+  .deck-page[data-hand="sailor"] .hand[data-kind="ship"] { display: flex; }
+}
+@media (min-height: 1000px), (min-width: 760px) {
   .hand-tabs { display: none; }
   .deck-page[data-hand] .hand[data-kind] { display: flex; }
-  .hand[data-kind="captain"] { height: 126px; }
+  .hand[data-kind="captain"] { height: 104px; }
 }
 @media (min-width: 760px) {
   .deck-page { --w: 126px; }
   .deck-spaces { gap: 28px; }
+  .deck-words { min-height: 57px; }
   .deck-hand { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); }
-  .deck-page[data-hand] .hand[data-kind] { height: calc(var(--tall) + 24px); }
+  .deck-page[data-hand] .hand[data-kind] { height: calc(var(--tall) + 18px); }
+  .deck-page .deck-pool { grid-column: 1 / -1; height: 56px; }
   .hand + .hand { border-left: 1px solid var(--line); }
 }
-@media (min-width: 760px) and (min-height: 780px) {
-  .deck-page { --w: 150px; }
+/* And with more of that, every captain beside his ship. */
+@media (min-width: 1000px) {
+  .deck-page[data-spaces] .deck-column {
+    display: grid;
+    width: auto;
+    grid-template-columns: 160px 150px;
+    grid-template-areas: 'captain ship' 'skills ship' 'crew crew' 'step step';
+    grid-template-rows: auto 1fr auto auto;
+    justify-items: center;
+  }
+  .deck-page[data-spaces] .good-at { grid-area: skills; min-height: 0; width: auto; gap: 2px; }
+  .deck-page[data-spaces] .good-at p { min-height: 18px; }
+  .deck-page[data-spaces] .space[data-kind="captain"] { grid-area: captain; }
+  .deck-page[data-spaces] .space[data-kind="ship"] { grid-area: ship; }
+  .deck-page[data-spaces] .crew-card { grid-area: crew; height: 74px; }
+  .deck-page[data-spaces] .crew-step { grid-area: step; }
 }

@@ -17,6 +17,7 @@
 // (the captain's coat), w its stripe, t trousers, k shoes, g gold, p a wooden
 // leg, c a blade, i iron, m a musket's stock, r the rammer.
 
+import { CREW } from './config.js';
 import { RAMPS, DAY, word, lightNow, onRelight } from './palette.js';
 import { freshContext, isBlank, paperOf, wanting } from './pixels.js';
 
@@ -91,7 +92,7 @@ export const VIEWS = ['front', 'back', 'right', 'left'];
 const VIEW = Object.fromEntries(VIEWS.map((v, i) => [v, i]));
 // The fallen, lying along the deck (8 by 3), head to the right, or flipped.
 const DEAD = ['....h...', 'kttjwjfh', 'k.tjwjff'];
-const LOOKS = 12;
+const LOOKS = CREW.looks;
 const CAPTAIN = LOOKS; // the last looks of each side: a captain's
 const ADMIRAL = LOOKS + 1; // and her admiral's
 const MATE = LOOKS + 2; // and the campaign's first mate, who's to be known wherever he is
@@ -103,7 +104,7 @@ const ALL_LOOKS = LOOKS + 3;
  */
 const COATS = {
   griet: { j: ['fire', 1], w: ['white', 4], h: ['blue', 0], u: ['fire', 2], a: ['gold', 2], f: ['skin', 4], t: ['blue', 1], back: '#54bcde' },
-  pike: { j: ['red', 1], w: ['white', 5], h: ['ink', 0], u: ['white', 5], a: ['hair', 1], f: ['skin', 3], t: ['white', 4], back: '#279da4' },
+  pike: { j: ['iron', 2], w: ['white', 5], h: ['ink', 0], u: ['white', 5], a: ['hair', 1], f: ['skin', 3], t: ['white', 4], back: '#b35e3b' },
   eleni: { j: ['green', 0], w: ['gold', 3], h: ['jungle', 0], u: ['white', 5], a: ['ink', 0], f: ['skin', 2], t: ['white', 5], back: '#dea2e5' },
   kemal: { j: ['green', 1], w: ['white', 5], h: ['white', 4], u: ['red', 2], a: ['ink', 0], f: ['skin', 1], t: ['red', 2], back: '#a26cb4' },
   ivan: { j: ['white', 4], w: ['blue', 1], h: ['green', 0], u: ['gold', 2], a: ['wood', 4], f: ['skin', 4], t: ['green', 0], back: '#8a3020' },
@@ -117,8 +118,8 @@ const COATS = {
   jordi: { j: ['wood', 2], w: ['canvas', 3], h: ['red', 2], u: ['gold', 3], a: ['ink', 0], f: ['skin', 2], t: ['wood', 0], back: '#55cebb' },
   hawke: { j: ['violet', 1], w: ['white', 5], h: ['violet', 0], u: ['white', 5], a: ['fire', 1], f: ['skin', 4], t: ['white', 4], back: '#718a29' },
 };
-/** The player's own, his coat being blue. */
-const OWN_BACK = '#b35e3b';
+/** The player's own, his coat being red. */
+const OWN_BACK = '#279da4';
 /** A colour made lighter (`by` over 0) or darker, so far toward white or black. */
 const shifted = (hex, by) => `#${[1, 3, 5].map((k) => { const c = parseInt(hex.slice(k, k + 2), 16); return Math.round(by > 0 ? c + (255 - c) * by : c * (1 + by)).toString(16).padStart(2, '0'); }).join('')}`;
 /** What's behind a captain on their card, as a picture for the page's CSS: their colour in two shades, the lighter in the upper right, parted by steps from the upper left to the lower right (the ships' run the other way: the owner's). 20 cells by 10, each as big as one of theirs (the last row like the one above it, as only a sliver of it is seen). */
@@ -130,7 +131,7 @@ export function backdrop({ key }) {
 const CARDED = Object.keys(COATS);
 const WOUNDS = 3;      // none, a wooden leg, two
 const TEAMS = ['player', 'enemy', 'neutral'];
-const TEAM_RAMP = { player: 'blue', enemy: 'red', neutral: 'white' };
+const TEAM_RAMP = { player: 'red', enemy: 'blue', neutral: 'white' };
 
 /** Pad a 5-wide row to the 8-wide cell, the man in its columns 1 to 5. */
 function pad(r) {
@@ -243,8 +244,8 @@ function lookColours(team, look) {
   const T = TEAM_RAMP[team], coat = COATS[CARDED[look - ALL_LOOKS]];
   const base = { w: ['white', 4], k: ['ink', 0], g: ['gold', 2], p: ['wood', 3], c: ['white', 5], i: ['iron', 2], m: ['wood', 2], r: ['wood', 4] };
   if (coat) { const { back, ...worn } = coat; return { ...base, ...worn }; }
-  if (look === MATE) return { ...base, h: ['iron', 1], a: ['hair', 1], f: ['skin', 3], j: [T, 2], w: ['red', 2], t: ['blue', 0] };
-  if (look >= CAPTAIN) return { ...base, h: ['ink', 0], a: ['white', 3], f: ['skin', 3], j: [T, 0], t: ['white', 4] };
+  if (look === MATE) return { ...base, h: ['iron', 1], a: ['hair', 1], f: ['skin', 3], j: [T, 2], w: ['blue', 1], t: ['blue', 0] };
+  if (look >= CAPTAIN) return { ...base, h: ['ink', 0], a: ['white', 3], f: ['skin', 3], j: [T, team === 'player' ? 1 : 0], t: ['white', 4] };
   const skins = [3, 2, 1, 4];
   const hairs = [['ink', 0], ['hair', 0], ['wood', 3], ['hair', 1], ['white', 2], ['wood', 1]];
   const caps = [['blue', 1], ['red', 1], ['gold', 2], ['green', 0], ['white', 4], ['fire', 1]];
@@ -336,8 +337,10 @@ function rowOf(team, look, wounds) {
 
 /** His look's number: one of the campaign's captains' (`c.key`), an admiral's, the first mate's (`c.mate`), the captain's own, or a sailor's from his number. */
 export function lookOf(c) {
-  return COATS[c.key] ? ALL_LOOKS + CARDED.indexOf(c.key) : c.admiral ? ADMIRAL : c.mate ? MATE : c.captain ? CAPTAIN : (c.id * 7 + 3) % LOOKS;
+  return COATS[c.key] ? ALL_LOOKS + CARDED.indexOf(c.key) : c.admiral ? ADMIRAL : c.mate ? MATE : c.captain ? CAPTAIN : sailorLook(c);
 }
+/** ...and a sailor's own: the campaign's keep theirs from battle to battle (`c.look`). */
+export const sailorLook = (c) => c.look ?? (c.id * 7 + 3) % LOOKS;
 
 /** The view nearest to an angle on the screen (0 facing right, π/2 facing down at us), holding `last` until he's turned well past it. */
 export function viewFor(angle, last) {
@@ -385,7 +388,7 @@ export function drawFallen(ctx, c, x, y, d, flip) {
 export function dotColour(c) {
   if (!c.alive) return RAMPS.blood[1];
   if (c.captain) return RAMPS.gold[2];
-  return RAMPS[TEAM_RAMP[c.team] ?? 'blue'][2];
+  return RAMPS[TEAM_RAMP[c.team] ?? 'red'][2];
 }
 
 /** Portraits already made, by side, look and wounds. */

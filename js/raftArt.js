@@ -151,7 +151,7 @@ function drawStanders(ctx, raft, { x, y, s, time, toward = null }, shade = false
       if (d < MEN_AT) {
         const dot = Math.max(1, Math.round(d * 2));
         ctx.fillStyle = dotColour({ ...c, alive: true });
-        // Blue on the blue sea they'd be lost: a dot of his white breeches under the one of his colours.
+        // So small, and blue on the blue sea, they'd be lost: a dot of his white breeches under the one of his colours.
         ctx.fillRect(Math.round(mx - dot / 2), Math.round(my - dot * 2), dot, dot);
         ctx.fillStyle = RAMPS.white[RAMPS.white.length - 1];
         ctx.fillRect(Math.round(mx - dot / 2), Math.round(my - dot), dot, dot);

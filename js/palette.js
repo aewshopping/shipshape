@@ -19,11 +19,11 @@ export const DAY = Object.freeze({
   sea:   ['#0e3a85', '#1560bf', '#1d84d6', '#2ba9ec', '#62cdf6', '#aeeeff'],  // deep water to the brightest crest
   white: ['#5a6178', '#7f88a0', '#a7b0c4', '#cbd2e0', '#e9edf5', '#ffffff'],  // smoke, foam, stripes
   wood:  ['#4a2213', '#71351a', '#9c5226', '#c77b38', '#e6a553', '#f8c96e', '#ffe6a3'], // hull, deck, spars
-  canvas:['#a58c68', '#d2ba8f', '#efdfbd', '#fffaee'],                        // the Kestrel's sails, trousers
-  dusk:  ['#2b283b', '#424058', '#5f5c78', '#827f9c'],                        // the Black Gannet's tarred sails
+  canvas:['#a58c68', '#d2ba8f', '#efdfbd', '#fffaee'],                        // the English ships' sails, trousers
+  dusk:  ['#2b283b', '#424058', '#5f5c78', '#827f9c'],                        // the French ships' tarred sails
   tan:   ['#4c1912', '#7a281b', '#a33e29', '#c75b3a', '#e5845a'],             // a fisherman's tanned sails and nets
-  blue:  ['#13287a', '#1d45bd', '#2f6dff', '#62a0ff', '#a6ccff'],             // the Kestrel, and the player
-  red:   ['#651325', '#a91f2c', '#ea3a2e', '#ff7050', '#ffab8f'],             // the Black Gannet, and port
+  blue:  ['#13287a', '#1d45bd', '#2f6dff', '#62a0ff', '#a6ccff'],             // the French
+  red:   ['#651325', '#a91f2c', '#ea3a2e', '#ff7050', '#ffab8f'],             // the English, and the player; and port
   green: ['#15724a', '#31cf7c', '#a2f5c3'],                                   // starboard
   gold:  ['#8c5a12', '#d99a1c', '#ffd23a', '#fff38a'],                        // braid, warnings, the muzzle flash
   fire:  ['#b9411b', '#ff7c22', '#ffb43c'],                                   // flame and sparks

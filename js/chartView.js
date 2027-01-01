@@ -17,7 +17,7 @@ const MARK = { least: 9, unit: 0.13, line: 1.5 };
 /** What a chart looks like by lamplight: laid over it at night. */
 const LAMPLIGHT = 'rgba(6, 12, 40, 0.5)';
 /** The colours of each side's marks, and of the line round them, to stand out from the sea and the land alike. */
-const COLOURS = { player: ['#12398f', '#ffffff'], enemy: ['#d62f22', '#ffffff'], neutral: ['#f4f7fa', '#08182a'], none: ['#8793a0', '#08182a'] };
+const COLOURS = { player: ['#d62f22', '#ffffff'], enemy: ['#12398f', '#ffffff'], neutral: ['#f4f7fa', '#08182a'], none: ['#8793a0', '#08182a'] };
 
 /** A path about (x, y), her head to `a`: long and pointed for a ship, a block for a battery. */
 function markOf(ctx, x, y, a, long, fort) {

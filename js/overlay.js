@@ -580,8 +580,8 @@ export class PlanOverlay {
 /** How far off her side the line about a ship who may be chosen lies, in world units. */
 const HULL_RING = 1.2;
 
-/** The colours of each side's ring: the cards' blue and red, a shade lighter so they read on a blue sea. */
-const SHOWN_COLORS = { player: '#8fd6ff', enemy: '#ff7a6e', neutral: '#e6edf2' };
+/** The colours of each side's ring: the cards' red and blue, a shade lighter so they read on a blue sea. */
+const SHOWN_COLORS = { player: '#ff8a7c', enemy: '#8fd6ff', neutral: '#e6edf2' };
 
 /**
  * A ring on the water round a ship on show on her side's card, in four arcs

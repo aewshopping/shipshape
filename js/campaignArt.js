@@ -730,25 +730,25 @@ function paintBoat(n) {
   const e = new Easel(SHIP.w, SHIP.h), y = SHIP.line - 1, pull = [0, 1, 2, 1][n];
   for (let x = 7; x < 28; x++) {
     const rise = x < 10 ? 10 - x : x > 25 ? x - 25 : 0;
-    for (let j = 0; j < 5 - (x < 9 || x > 26 ? 2 : 0); j++) e.put(x, y - 3 - rise + j, j === 0 ? col('wood', 5) : j === 1 ? col('blue', 2) : col('wood', j > 3 ? 1 : 3));
+    for (let j = 0; j < 5 - (x < 9 || x > 26 ? 2 : 0); j++) e.put(x, y - 3 - rise + j, j === 0 ? col('wood', 5) : j === 1 ? col('red', 2) : col('wood', j > 3 ? 1 : 3));
   }
   const x = 15 + pull;
-  e.rect(x, y - 9, 4, 6, col('blue', 1));
+  e.rect(x, y - 9, 4, 6, col('red', 1));
   e.rect(x + 1, y - 9, 1, 5, col('white', 4));
   e.rect(x, y - 12, 3, 3, col('beach', 4));
   e.rect(x - 1, y - 13, 6, 1, col('ink', 0));
   e.rect(x, y - 14, 4, 1, col('gold', 2));
-  e.rect(x - 2, y - 7, 2, 1, col('blue', 2));
+  e.rect(x - 2, y - 7, 2, 1, col('red', 2));
   for (let k = 0; k < 9; k++) e.put(x - 2 + k * (0.9 - pull * 0.6), y - 6 + k * 0.8, col('wood', 5));
   e.rect(27, y - 14, 1, 11, col('wood', 1));
-  for (let k = 0; k < 6; k++) { const dip = Math.round(Math.sin((k + n * 2) * 0.8) * 0.8); e.rect(28 + k, y - 14 + dip, 1, 4, col('blue', 2)); e.put(28 + k, y - 12 + dip, col('white', 5)); }
+  for (let k = 0; k < 6; k++) { const dip = Math.round(Math.sin((k + n * 2) * 0.8) * 0.8); e.rect(28 + k, y - 14 + dip, 1, 4, col('red', 2)); e.put(28 + k, y - 12 + dip, col('white', 5)); }
   return canvasOf(e.px, e.w, e.h);
 }
 
 /** The pictures of what moves, made as the page opens (`flags` ways a flag lies, for each ship). */
 export function paintShips() {
   const both = (...look) => [0, 1, 2, 3].map((n) => paintShip(...look, n));
-  return { player: both('canvas', 'blue', 'blue'), boat: [0, 1, 2, 3].map(paintBoat), enemy: both('dusk', 'red', 'red') };
+  return { player: both('canvas', 'red', 'red'), boat: [0, 1, 2, 3].map(paintBoat), enemy: both('dusk', 'blue', 'blue') };
 }
 
 /** Give up the pictures `paintShips` made. */
@@ -872,7 +872,7 @@ export function drawLive(g, { campaign, chosen, ships, sailing, box, time }) {
     }
   }
 
-  // The ways: gold for those open to him now, those he's sailed in blue, white for the rest.
+  // The ways: gold for those open to him now, those he's sailed in red, white for the rest.
   const { ways } = campaign;
   for (const way of WAYS) {
     const mine = campaign.sailed(way), open = ways.includes(way), track = TRACKS.get(way);
@@ -883,7 +883,7 @@ export function drawLive(g, { campaign, chosen, ships, sailing, box, time }) {
       if (!seen(x, y, 4)) continue;
       g.fillStyle = open ? DAY.ink[0] : DAY.sea[0];
       g.fillRect(x - 1, y, size, size);
-      g.fillStyle = picked ? DAY.gold[3] : open ? DAY.gold[2] : mine ? DAY.blue[1] : DAY.canvas[3];
+      g.fillStyle = picked ? DAY.gold[3] : open ? DAY.gold[2] : mine ? DAY.red[1] : DAY.canvas[3];
       g.fillRect(x - 1, y - 1, size, size);
     }
   }
@@ -896,13 +896,13 @@ export function drawLive(g, { campaign, chosen, ships, sailing, box, time }) {
     const won = campaign.holds(key);
     if (next.includes(key) && key === chosen) disc(g, x, y, 10, DAY.canvas[3], DAY.ink[0]); // (a white ring round the one he's bound for)
     if (won) {
-      disc(g, x, y, 4, DAY.blue[2], DAY.ink[0]);
-      if (key !== campaign.at) flagAt(g, x, y, 'blue', time);
+      disc(g, x, y, 4, DAY.red[2], DAY.ink[0]);
+      if (key !== campaign.at) flagAt(g, x, y, 'red', time);
     } else if (next.includes(key)) {
       disc(g, x, y, key === chosen ? 7 : 6 + Math.round(Math.sin(time * 4) * 0.5 + 0.5), DAY.gold[2], DAY.ink[0]);
       disc(g, x, y, 2, DAY.gold[3], DAY.gold[1]);
     } else disc(g, x, y, place.port ? 5 : 4, DAY.canvas[2], DAY.ink[1]);
-    if (key === LAST && !won) flagAt(g, x + 16, y - 26, 'red', time); // (over the arsenal)
+    if (key === LAST && !won) flagAt(g, x + 16, y - 26, 'blue', time); // (over the arsenal)
   }
 
   // The Armament, its flagship and a consort beside her, as far along its road as the turns have brought it, till it's beaten. Nobody knows where it's bound for

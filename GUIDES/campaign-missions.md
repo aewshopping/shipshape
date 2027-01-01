@@ -114,6 +114,7 @@ In `js/story.js`. **Softy tells nearly all of it.** He's dry, fond, and never qu
 * `PLACES_TOLD`: what's said as the battle's laid out. Two to four lines: who's there and why, what we're here to do, and a hint of how. Say the hint sideways (*"Her port guns are gone, so she's turned that side to the shore"*), and leave him to see it.
 * `CUES_TOLD`: said as each cue comes.
 * `WON_TOLD`: over the chart afterwards: what came of it, and any tip about another place. Give one if you can. News is a reward too.
+* `WANTS`, in `js/advice.js`: which ships he'd take, and why, at the head of the card table. What's wanted (`guns`, `hands`, `swift`, `shoal`, `creep`, `shells`) for each ship there's room for, the chief of them first, each with a reason to follow "and". Never anything that's to come as a surprise. The check proves it's there and fits.
 * `CAPTAINS_TOLD`: how a captain came to be there. It must agree with `joins` and with their `tale` (`captains.js`).
 * A line is at most 135 letters, in letters the pixel font has. The check proves both.
 * Another speaker (`SPEAKERS`) only where the story truly needs one: each is heard once or twice in the whole campaign.
@@ -159,8 +160,8 @@ Only add code if the mission needs something no field can say. Then make it a fi
 | Venice Lagoon | Rescue | Our men are at her oars, among sandbanks | Bucentaure | 40 men; Contarini |
 | Gulf of Sirte | Fireship, by night | A ship of the line far too strong to fight | Généreux | 40 men from ashore |
 | Tripoli | Cutting out, by night | A quiet way past six sleeping batteries | Leander taken | A frigate and 50 men; al-Masri |
-| Malta | Duel | Tempt her out from under her batteries | Carthage | A frigate; Fra Matteo |
-| Bay of Naples | A ship to stop | She's packed with soldiers: board with plenty, or sink her | Marie-Galante | News of the bomb ship |
+| Malta | Duel | Tempt her out from under her batteries | Carthaginoise | A frigate; Fra Matteo |
+| Bay of Naples | A ship to stop | She's packed with soldiers: board with plenty, or sink her | Coromandel | News of the bomb ship |
 | Cape Bon | The stronger ship | Three in a line, to be taken one at a time | Sirène | 30 men |
 | Ligurian Sea | A ship to stop | A bomb ship: get in close | Foudre | A bomb ship |
 | Catalonia | Rescue, on passage | A frigate for a guard: lie ahead and wait | Providence | 50 men |

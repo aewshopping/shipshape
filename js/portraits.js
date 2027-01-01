@@ -87,16 +87,16 @@ function head(s, { x = 24, y = 25, wide = 10, long = 12, jaw = 8, lo = 1, hi = 4
 const SITTERS = {
   /** Thomas Softy, first mate: big, ruddy, ginger and easily worried. */
   softy(s, { talk, blink }) {
-    s.ball(24, 52, 25, 14, 'blue', 0, 2); // his jacket
+    s.ball(24, 52, 25, 14, 'red', 0, 2); // his jacket
     s.patch([[17, 38], [31, 38], [28, 48], [20, 48]], 'white', 4); // his shirt, striped
-    for (const y of [42, 44, 46]) s.patch([[17, y], [31, y], [31, y + 1], [17, y + 1]], 'blue', 3);
-    s.pair([[9, 41], [18, 37], [21, 48], [12, 48]], 'blue', 1);
-    s.pair([[17, 37], [19, 38], [22, 48], [20, 48]], 'blue', 3);
+    for (const y of [42, 44, 46]) s.patch([[17, y], [31, y], [31, y + 1], [17, y + 1]], 'red', 2);
+    s.pair([[9, 41], [18, 37], [21, 48], [12, 48]], 'red', 1);
+    s.pair([[17, 37], [19, 38], [22, 48], [20, 48]], 'red', 3);
     head(s, { y: 25, wide: 12, long: 12, jaw: 10.5 });
-    s.ball(18, 40.6, 7, 3, 'red', 1, 3, (x, y) => y < 38 + (x - 14) * 0.3); // the neckerchief
-    s.ball(30, 40.6, 7, 3, 'red', 0, 2, (x, y) => y < 38 + (34 - x) * 0.3);
-    s.ball(24, 42.4, 2.8, 2.4, 'red', 1, 4);
-    s.patch([[23, 44], [27, 44], [30, 48], [25, 48]], 'red', 1);
+    s.ball(18, 40.6, 7, 3, 'blue', 1, 3, (x, y) => y < 38 + (x - 14) * 0.3); // the neckerchief
+    s.ball(30, 40.6, 7, 3, 'blue', 0, 2, (x, y) => y < 38 + (34 - x) * 0.3);
+    s.ball(24, 42.4, 2.8, 2.4, 'blue', 1, 4);
+    s.patch([[23, 44], [27, 44], [30, 48], [25, 48]], 'blue', 1);
     s.rows(12, 39, ['..w..........w....', '................', '...w...w..w...w.w.'], KEY);
     // Whiskers, and hair under the hat.
     for (const [cx, hi] of [[12.6, 1], [35.4, 1]]) s.ball(cx, 26, 2.6, 8, 'hair', 0, hi);

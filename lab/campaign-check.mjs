@@ -15,13 +15,14 @@ import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { CLIMES, CORNERS_OF_MAP, SIDES_OF_MAP, spell, writeChart } from '../js/atlas.js';
+import { ADVICE_MOST, ADVISED, adviceOn, picksFor } from '../js/advice.js';
 import { planEnemyMove, planTransfers } from '../js/ai.js';
 import { ACROSS, ARMAMENT, COMES, Campaign, DOWN, LAST, PLACES, ROCK, START, TILES, WAYS, battleAt, beyond, curveOf, isLand, leastHands, mostAt, mostHands, roadOf, turnsTo } from '../js/campaign.js';
 import { CAPTAINS, LEVEL_MOST, SKILLS_EACH, YOU, joining, raisable } from '../js/captains.js';
 import { AT_SEA, CHALLENGES, TRIAL_SHIPS, challengeName, trialOf } from '../js/challenge.js';
 import { layLand } from '../js/chart.js';
 import { Combat } from '../js/combat.js';
-import { DEPLOY, HULLS, SIDES, SIM_STEP, SKILLS, TURN_TIME } from '../js/config.js';
+import { DEPLOY, HULLS, SIDES, SIM_STEP, SKILLS, TURN_TIME, skillBrief } from '../js/config.js';
 import { afloat, layField, watersOf } from '../js/fleet.js';
 import { printable } from '../js/pixelFont.js';
 import { Ship } from '../js/ship.js';
@@ -33,6 +34,16 @@ import { ALL_HINTS, ALL_TOLD, HINT_MOST, addressed, briefing, cueTold, hintOf } 
 const TURNS = 60;
 /** Letters in the longest name the player may take (`ADMIRAL_MAX`, game.js). */
 const LONGEST = 16;
+/** What's wrong with the ships the first mate would take to a place, if anything: more than there's room for or hands for, one the player hasn't got, his name left out, or too much to say for the room there is. */
+function illAdvised(c, place) {
+  const { name } = c, picks = picksFor(c, place).map((p) => p.ship);
+  c.name = 'W'.repeat(LONGEST);
+  const says = adviceOn(c, place);
+  c.name = name;
+  const wrong = says.length > ADVICE_MOST ? `${says.length} letters` : !says.includes('WWW') ? 'no name' : /undefined|null|#|\bNaN/.test(says) ? 'a hole in it' : picks.length > mostAt(place, c) || picks.some((s) => !c.fleet.includes(s)) ? 'the wrong ships'
+    : picks.some((s) => !says.includes(s.name)) ? 'a ship not named' : picks.reduce((n, s) => n + leastHands(s), 0) > c.hands ? 'too many ships to man' : null;
+  return wrong && `${wrong}: ${says}`;
+}
 /** Campaigns whose battles are laid, to see that all their ships begin afloat. */
 const SEEDS = 4;
 
@@ -241,6 +252,9 @@ if (flag('errand')) {
     if (!says?.includes('{you}') || said.says.length > HINT_MOST) amiss.push(`no hint, or too long a one, or one without his name (${key}, ${said.says.length})`);
   }
   for (const key of Object.keys(PLACES)) { const c = Object.assign(new Campaign({ seed: 5, won: key === START ? [] : [START] }), key === START ? {} : { log: [beyond(WAYS.find((w) => beyond(w, key)), key)] }); if (!hintOf(c, key, battleAt(key, c, false), false)) amiss.push(`Softy has no hint of ${key}`); }
+  // And which ships he'd take there, and why; and a few words for what each skill does, for under a captain's card.
+  for (const key of Object.keys(PLACES)) if (key !== ROCK && !ADVISED.includes(key)) amiss.push(`Softy doesn't know what to take to ${key}`);
+  for (const k of Object.keys(SKILLS)) for (let n = 1; n <= LEVEL_MOST; n++) { const says = skillBrief(k, n); if (!says || says.length > 24 || /#|undefined/.test(says)) amiss.push(`nothing short to say of ${k}: ${says}`); }
   // Every battle there is can be fought by itself, as the campaign has it.
   for (const key of [...Object.keys(PLACES), AT_SEA]) if (CHALLENGES.filter((c) => c.key === key).length !== 1) amiss.push(`${key} isn't among the challenges`);
   const theirs = new Set([...ARMAMENT, ...Object.values(PLACES).flatMap(({ enemy = [], neutral = [], play }) => [...enemy, ...neutral, ...(play?.gift ?? []), ...(play?.escort ?? []), ...(play?.reward ?? []), ...(play?.cues ?? []).flatMap((c) => c.come ?? [])])].map((s) => s.name));
@@ -249,6 +263,8 @@ if (flag('errand')) {
   for (const challenge of CHALLENGES) for (const seed of [3, 88, 5021]) {
     const c = trialOf(challenge, { name: 'Ashby', skills: ['ram', 'guns'] }, seed), t = battleAt(challenge.place, c), met = [AT_SEA, ROCK].includes(challenge.key), own = PLACES[challenge.place];
     if (t.patrol || t.met !== met || c.lost || (!met && (!isDeepStrictEqual(t.goal, own.goal ?? null) || !isDeepStrictEqual(t.play, own.play ?? null) || t.ships.enemy.filter((s) => !HULLS[s.hull].fort).length !== own.enemy?.length && !own.ally))) amiss.push(`the challenge isn't the campaign's own battle: ${challengeName(challenge)}`);
+    const ill = illAdvised(c, challenge.place);
+    if (ill) amiss.push(`bad advice for ${challengeName(challenge)}, ${ill}`);
     if (c.sailing.length !== mostAt(challenge.place, c) || c.sailing.some((s) => !c.captainOf(s) || s.hands !== s.crew)) amiss.push(`the hand laid for a challenge won't do: ${challengeName(challenge)}`);
   }
   // Whatever's to happen in a battle has words to go with it, and is of a ship that's there.
@@ -313,7 +329,9 @@ if (flag('errand')) {
         c.fitTo(most);
         for (const s of c.fleet) if (Math.random() < 0.3) c.turnOut(s, most); else c.crew(s, Math.round(Math.random() * 12 - 6));
         for (const m of c.captains) if (Math.random() < 0.2) c.lift(m); else if (Math.random() < 0.5) c.post(m, Math.floor(Math.random() * most));
-        if (!c.sailing.length) c.muster(most);
+        const ill = !c.sailing.length || place === START ? null : illAdvised(c, place);
+        if (ill) amiss.push(`campaign ${seed}: bad advice at ${place}, ${ill}`);
+        if (!c.sailing.length) c.muster(most, picksFor(c, place).map((p) => p.ship));
         if (c.sailing.length > most) amiss.push(`campaign ${seed}: ${c.sailing.length} ships at ${place}, with room for ${most}`);
         const { ships, men, play, captain } = battleAt(place, c), { player, neutral } = ships, enemy = [...ships.enemy, ...comers({ play })], outcome = pick(['won', 'won', 'won', 'away', 'lost']), turn = c.turn, met = c.meets(place), tells = place === c.at ? 'sure' : c.forecast(place), here = place === c.at, been = c.quiet(place), crew = c.men.length;
         ends.met += met;

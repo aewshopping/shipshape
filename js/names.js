@@ -1,13 +1,59 @@
-// Every man aboard has a name, for the crew lists: the Kestrel's people are
-// British tars, the Black Gannet's French matelots, named as men were in the
+// Every ship has a name that was borne in her own navy by a ship of her kind, or as near as can be found, and every man aboard has one too, for the
+// crew lists: the English ships' people are British tars, the French ones' matelots, named as men were in the
 // age of sail. Some go by the names they were christened with, long or short,
-// some by what their messmates call them, and a few by names that raise a laugh
+// some by what their messmates call them, and a good many by names that raise a laugh
 // on the lower deck. Names are drawn from a shuffled pool for each side, so no
 // two men in a battle share one until the pool runs dry; only then do they come
 // round again. Pure rules, like ship.js: no DOM.
 
-/** A ship's name cut short for a tab or a chip: the Black Gannet is the Gannet, the Lion Battery the Lion. */
-export const shortName = (name) => name.replace(/^Black (?=\w)| Battery$/g, '');
+import { HULLS } from './config.js';
+
+/** A ship's name cut short for a tab or a chip: the Lion Battery is the Lion, the Charles Galley the Charles. */
+export const shortName = (name) => name.replace(/ (Battery|Galley)$/, '');
+
+/**
+ * Each side's ships, by their hulls: a name for each place in a squadron, its flagship first, so however it's made up no two ships of it share one (each name is found only once on a side). Nearly all are the
+ * names of real ships of that navy and about that kind in the wars of 1778 to 1815: what was a cutter is a sloop here, and what was a sloop of war or a corvette a brig. (Nobody named a rowing boat: they go by what they were.)
+ */
+const SHIP_NAMES = {
+  player: {
+    line: ['Victory', 'Bellerophon', 'Agamemnon', 'Goliath', 'Zealous', 'Audacious', 'Theseus', 'Culloden', 'Majestic', 'Orion', 'Defence', 'Minotaur', 'Alexander', 'Captain', 'Temeraire', 'Colossus'],
+    frigate: ['Arethusa', 'Euryalus', 'Amazon', 'Phoebe', 'Boadicea', 'Emerald', 'Terpsichore', 'Seahorse', 'Lively', 'Naiad', 'Pallas', 'Southampton', 'Unicorn', 'Sirius', 'Ethalion', 'Amphion'],
+    brig: ['Pelican', 'Harpy', 'Curlew', 'Raven', 'Childers', 'Scourge', 'Fairy', 'Weazle', 'Racoon', 'Swallow', 'Despatch', 'Hound', 'Ferret', 'Diligence', 'Busy', 'Espoir'],
+    sloop: ['Sprightly', 'Alert', 'Ranger', 'Viper', 'Cockatrice', 'Fox', 'Pigmy', 'Swift', 'Seaflower', 'Trial', 'Rattler', 'Flying Fish', 'Courser', 'Lurcher', 'Griffin', 'Kite'],
+    bomb: ['Terror', 'Aetna', 'Thunder', 'Infernal', 'Explosion', 'Sulphur', 'Volcano', 'Hecla', 'Stromboli', 'Zebra', 'Perseus', 'Tartarus', 'Meteor', 'Fury', 'Blast', 'Firedrake'],
+    gunboat: ['Haughty', 'Pouncer', 'Growler', 'Spiteful', 'Bruiser', 'Biter', 'Boxer', 'Bouncer', 'Tigress', 'Hasty', 'Attack', 'Steady', 'Conquest', 'Defender', 'Grappler', 'Swinger'],
+    galley: ['James Galley', 'Mary Galley', 'Dependence', 'Cornwallis', 'Vindictive', 'Comet', 'Crane', 'Clinton', 'Vaughan', 'Hussar', 'Delaware', 'Arbuthnot', 'Philadelphia', 'Vixen', 'Adder', 'Alligator'],
+    rowboat: ['Longboat', 'Pinnace', 'Captain’s Gig', 'Launch', 'Barge', 'Yawl', 'Cutter', 'Skiff', 'Wherry', 'Dinghy', 'Coble', 'Punt', 'Galliot', 'Bumboat', 'Lighter', 'Cockboat'],
+    trawler: ['Happy Return', 'Two Brothers', 'Endeavour', 'Providence', 'Hopewell', 'Sarah Ann', 'Mary Jane', 'Industry', 'Friendship', 'Boy Thomas', 'Ceres', 'Prosperous', 'Fortitude', 'Young William', 'Betsy', 'Blessing'],
+    whaler: ['Enderby', 'Volunteer', 'Britannia', 'Henrietta', 'Manchester', 'Greenland', 'Royal Bounty', 'Aurora', 'Lively Nancy', 'Cyrus', 'Eliza Swan', 'Baffin', 'Esk', 'Neptune', 'Samuel', 'Phoenix'],
+    fluyt: ['Hindostan', 'Halsewell', 'Royal Charlotte', 'Earl Camden', 'Lord Nelson', 'Kent', 'Bounty', 'Mayflower', 'Susan Constant', 'Godspeed', 'Coutts', 'Wexford', 'Ganges', 'Exeter', 'Cumberland', 'Dorsetshire'],
+  },
+  enemy: {
+    line: ['Redoutable', 'Bucentaure', 'Formidable', 'Indomptable', 'Heureux', 'Aquilon', 'Conquérant', 'Spartiate', 'Mercure', 'Timoléon', 'Achille', 'Fougueux', 'Héros', 'Intrépide', 'Guillaume Tell', 'Duguay-Trouin'],
+    frigate: ['Belle Poule', 'Pomone', 'Virginie', 'Cornélie', 'Hortense', 'Forte', 'Prudente', 'Vertu', 'Régénérée', 'Incorruptible', 'Immortalité', 'Bellone', 'Romaine', 'Résolue', 'Sibylle', 'Loire'],
+    brig: ['Curieux', 'Palinure', 'Éveillé', 'Observateur', 'Épervier', 'Colibri', 'Papillon', 'Requin', 'Abeille', 'Faune', 'Pandour', 'Sylphe', 'Diligent', 'Lynx', 'Voltigeur', 'Entreprenant'],
+    sloop: ['Cerf', 'Espion', 'Vautour', 'Malin', 'Serpent', 'Hirondelle', 'Tartare', 'Surveillant', 'Clairvoyant', 'Pilote', 'Éclair', 'Courrier', 'Fouine', 'Moucheron', 'Lézard', 'Écureuil'],
+    bomb: ['Salamandre', 'Foudroyante', 'Ardente', 'Tempête', 'Etna', 'Vésuve', 'Fulminante', 'Cruelle', 'Menaçante', 'Brûlante', 'Bombarde', 'Furieuse', 'Terrible', 'Tonnante', 'Belliqueuse', 'Éclatante'],
+    gunboat: ['Tapageuse', 'Protectrice', 'Enflammée', 'Méchante', 'Étonnante', 'Turbulente', 'Violente', 'Chiffonne', 'Téméraire', 'Batave', 'Crâne', 'Volage', 'Mordante', 'Dangereuse', 'Importune', 'Mutine'],
+    galley: ['Réale', 'Patronne', 'Dauphine', 'Superbe', 'Ferme', 'Favorite', 'Brave', 'Duchesse', 'Hardie', 'Invincible', 'Magnifique', 'Princesse', 'Valeur', 'Couronne', 'Fière', 'Conquérante'],
+    rowboat: ['Chaloupe', 'Grand Canot', 'Petit Canot', 'Yole', 'Youyou', 'Baleinière', 'Pinasse', 'Felouque', 'Nacelle', 'Esquif', 'Bachot', 'Doris', 'Barque', 'Pirogue', 'Annexe', 'Batelet'],
+    trawler: ['Marie-Jeanne', 'Deux Frères', 'Bonne Mère', 'Sainte-Anne', 'Saint-Pierre', 'Jeune Adèle', 'Petite Louise', 'Notre-Dame', 'Belle Hélène', 'Bon Pasteur', 'Bonne Aventure', 'Saint-Nicolas', 'Jeune Henri', 'Marie-Louise', 'Trois Amis', 'Étoile de Mer'],
+    whaler: ['Harponneur', 'Cachalot', 'Canton', 'Penn', 'Necker', 'Océan', 'Lafayette', 'Dauphin', 'Amitié', 'Bon Accord', 'Nouvelle Anne', 'Constance', 'Dunkerquoise', 'Lorientaise', 'Triton', 'Union'],
+    fluyt: ['Gros Ventre', 'Normande', 'Dromadaire', 'Boussole', 'Astrolabe', 'Recherche', 'Naturaliste', 'Ménagère', 'Barbue', 'Girafe', 'Nécessaire', 'Bergère', 'Étoile', 'Seine', 'Éléphant', 'Chameau'],
+  },
+  neutral: ['Goede Hoop', 'Vrouw Maria', 'Zeemeeuw', 'Noordster', 'Halve Maan', 'Jonge Pieter', 'Dolfijn', 'Morgenster',
+    'Witte Zwaan', 'Eendracht', 'Twee Gebroeders', 'Zilveren Haring', 'Vliegend Hert', 'Roode Leeuw', 'Zeepaard', 'Vergulde Vis'],
+};
+/** ...and its gun batteries: the French ones' are those of the siege of Toulon, as the Republic named them. */
+const FORT_NAMES = {
+  player: ['King’s Battery', 'Queen’s Battery', 'Prince’s Battery', 'Castle Battery', 'Signal Battery', 'Chapel Battery', 'Mill Battery',
+    'Lion Battery', 'Anchor Battery', 'Crown Battery', 'Rose Battery', 'Oak Battery', 'Bell Battery', 'Thistle Battery', 'Harp Battery', 'Star Battery'],
+  enemy: ['Convention Battery', 'Montagne Battery', 'Jacobins Battery', 'Sablettes Battery', 'Farinière Battery', 'Poudrière Battery', 'Brégaillon Battery',
+    'Chasse-Coquins Battery', 'Petite Rade Battery', 'Grande Rade Battery', 'Faron Battery', 'République Battery', 'Liberté Battery', 'Égalité Battery', 'Fraternité Battery', 'Marine Battery'],
+};
+/** What the `k`th place in a side's squadron is called, with a ship (or a battery) of `hull` in it. */
+export const nameFor = (team, k, hull) => (hull in HULLS && HULLS[hull].fort ? FORT_NAMES[team]?.[k] : null) ?? (SHIP_NAMES[team][hull] ?? SHIP_NAMES[team].frigate ?? SHIP_NAMES[team])[k];
 
 /** Whole names for the British side: English, Welsh, Scots and Irish tars, sailors' nicknames, and a few jokers. */
 const BRITISH = [
@@ -30,16 +76,23 @@ const BRITISH = [
   'Percy Pickles', 'Dandy Dick Daintree', 'Mungo Grogblossom', 'Sir Reginald Soggybottom', 'Lubber Larkin',
   'Admiral Nobody', 'Bartholomew Bumfrey', 'Cuthbert Cutlass-Smythe', 'Ned Noggin', 'Davy Jones', 'Jack Tar',
   'Tom Bowline', 'Sam Scupper', 'Kit Halyard', 'Jim Capstan', 'Joe Grog', 'Hob Hardtack', 'Ollie Oakum',
+  'Archibald Bilge', 'Rusty Cutlass', 'Walter Logged', 'Cap’n Nearly', 'Unable Seaman Lunt', 'Billy Bunkmate', 'Ray Ling', 'Bea Calmed', 'Anne Chovy', 'Barney Cull',
+  'Spider Webb', 'Cobb Webb', 'Nora Starboard', 'Wilf Sinkwell', 'Not-Me Norris', 'Two-Pints Trevor', 'Half-Mast Harry', 'Overboard Oswald', 'Port-Side Stan', 'Seaweed Steve', 'Roger Jolly',
+  'Mal de Mer Malcolm', 'Phil McHammock', 'Gus Ting-Gale', 'Lee Shore', 'Cliff Ahead', 'Eddy Whirlpool', 'Doc Side', 'Sandy Banks', 'Marina Berth', 'Rhoda Boat', 'Hugh Jammock',
+  'Nobby Knotts', 'Granny Knott', 'Reef Knott', 'Ivor Plank', 'Hardtack Hettie', 'Weevil Wendell', 'Soggy Biscuit', 'Limey Lime-Juice', 'Scurvy Scott', 'Crispin Mainbrace',
+  'Lord Nelson’s Cousin', 'Ferdinand Puddle', 'Mildred Mizzen', 'Mister Fidget', 'Parrotless Pete', 'Wrong-Boot Wally', 'Nine-Toes Nigel', 'Ten-Thumbs Tarquin', 'Gullible Travers',
+  'Blind Drunk Duncan', 'Sleepy Hollis', 'Fishcake Fred', 'Turnip Jones', 'Bosun’s Nephew', 'Duckfoot Dudley', 'Plank Walker', 'Cabin Fever Kev', 'The Other John Smith', 'Algernon Webb',
 ];
 const BRITISH_FIRST = [
   'Tom', 'Jack', 'Will', 'Ned', 'Sam', 'Joe', 'Ben', 'Dan', 'Jem', 'Kit', 'Hal', 'Bob', 'Alf', 'Abe', 'Zeb', 'Nat',
   'Horatio', 'Jeremiah', 'Obadiah', 'Ebenezer', 'Josiah', 'Ezekiel', 'Silas', 'Amos', 'Elijah', 'Thaddeus', 'Barnaby',
-  'Septimus', 'Bartholomew', 'Cuthbert', 'Erasmus', 'Jethro', 'Gideon', 'Ambrose', 'Lemuel', 'Tobias',
+  'Septimus', 'Bartholomew', 'Cuthbert', 'Erasmus', 'Jethro', 'Gideon', 'Ambrose', 'Lemuel', 'Tobias', 'Salty', 'Soggy', 'Wobbly', 'Lanky', 'Grumpy', 'Lucky', 'Unlucky', 'Mungo', 'Algernon', 'Percy', 'Crusty', 'Squinty',
 ];
 const BRITISH_LAST = [
   'Brown', 'Green', 'Hill', 'Wood', 'Lane', 'Shaw', 'Gale', 'Frost', 'Holt', 'Marsh', 'Cribb', 'Tate', 'Rook', 'Hobbs',
   'Penn', 'Crane', 'Dyer', 'Finch', 'Bunce', 'Thackeray', 'Fairweather', 'Grimshaw', 'Trelawny', 'Quarles',
-  'Penhaligon', 'Blackwood', 'Stubbs', 'Tallow', 'Mudge', 'Coombe', 'Wickham', 'Pennyfeather', 'Ashdown', 'Kettlewell',
+  'Penhaligon', 'Blackwood', 'Stubbs', 'Tallow', 'Mudge', 'Coombe', 'Wickham', 'Pennyfeather', 'Ashdown', 'Kettlewell', 'Webb', 'Bottomley', 'Scuttle', 'Grogan', 'Puddle', 'Sprat', 'Haddock', 'Winkle', 'Whelk',
+  'Bumfrey', 'Crumpet', 'Dumpling', 'Gristle', 'Noggin', 'Barnacle', 'Codswallop', 'Ramsbottom', 'Snodgrass', 'Pickles', 'Wigglesworth',
 ];
 const BRITISH_CAPTAINS = [
   'Harding', 'Crowe', 'Fanshawe', 'Marlowe', 'Thursby', 'Pym', 'Ashcombe', 'Penrose', 'Kettering', 'Blandford',
@@ -67,6 +120,10 @@ const FRENCH = [
   'Barnabé Bouchon', 'Maxime Pétoche', 'Théodule Ratatouille', 'Eugène Escargot', 'Valentin Vinaigre',
   'Jean Bart', 'Marin Lamer', 'Yann Écume', 'Jo Hauban', 'Jules Cabestan', 'Hervé Bâbord', 'Tanguy Tribord',
   'Gaspard Vergue', 'Malo Brise', 'Ange Misaine', 'Jojo Grappin',
+  'Aubin Oignon', 'Camembert Coulant', 'Roquefort le Fort', 'Clovis Cassoulet', 'Firmin Foie-Gras', 'Honoré Haricot', 'Théo Thon', 'Maurice Moule', 'Hubert Huître', 'Gédéon Grenouille',
+  'Odilon Omelette', 'Pacôme Pamplemousse', 'Quentin Quiche', 'Séraphin Soufflé', 'Ulysse Ultramarin', 'Victor Vol-au-Vent', 'Wilfrid Waterzooi', 'Zéphirin Zut', 'Pas-Moi Pascal',
+  'Triple-Menton', 'Trois-Poils', 'Pied-Presque-Marin', 'Jean Peuplu', 'Jean Némar', 'Alain Térieur', 'Alex Térieur', 'Guy Tare', 'Yves Rogne', 'Sacha Lut', 'Marc Assin', 'Tonton Tangage',
+  'Roland Roulis', 'Le Petit Gros', 'Le Grand Petit', 'Sans-Chaussettes', 'Encore Lui', 'L’Autre Jean Martin', 'Monsieur Bof', 'Ventre-à-Terre', 'Dédé la Gaffe',
 ];
 const FRENCH_FIRST = [
   'Jean', 'Paul', 'Luc', 'Marc', 'Yann', 'René', 'Guy', 'Noël', 'Jules', 'Loïc', 'Malo', 'Gilles', 'Rémi', 'Félix',
@@ -76,7 +133,7 @@ const FRENCH_FIRST = [
 const FRENCH_LAST = [
   'Durand', 'Petit', 'Moreau', 'Simon', 'Laurent', 'Garnier', 'Faure', 'Mercier', 'Blanc', 'Guérin', 'Boyer', 'Lucas',
   'Joly', 'Gautier', 'Perrot', 'Riou', 'Le Gall', 'Tanguy', 'Caradec', 'Nédélec', 'Le Bihan', 'Kervella', 'Abgrall',
-  'Larrieu', 'Daubenton', 'Toullec', 'Quéré', 'Vasseur', 'Bonifay', 'Audibert', 'Le Goff', 'Kerjean',
+  'Larrieu', 'Daubenton', 'Toullec', 'Quéré', 'Vasseur', 'Bonifay', 'Audibert', 'Le Goff', 'Kerjean', 'Fromage', 'Cornichon', 'Saucisson', 'Bigorneau', 'Radis', 'Croûton', 'Merluchon', 'Patate', 'Grosbidon', 'Poireau',
 ];
 const FRENCH_CAPTAINS = [
   'Duval', 'Lacroix', 'Rochefort', 'Kergariou', 'Villiers', 'Daubigny', 'Lemaître', 'Saint-Aubin', 'Kervéguen',
@@ -88,7 +145,7 @@ const NEUTRAL = [
   'Jan de Boer', 'Piet Hein', 'Klaas Visser', 'Dirk van Dam', 'Hendrik Mulder', 'Joost Bakker', 'Maarten Smit', 'Cornelis Kuiper',
   'Willem de Zwijger', 'Gerrit Brouwer', 'Teunis Schaap', 'Pauwels Kaas', 'Adriaen Haring', 'Lubbert Zoutman', 'Krijn Kabeljauw',
   'Evert Stuurman', 'Harmen Poffertjes', 'Jacob Snoek', 'Wobbe Zeeziek', 'Kees Klompen', 'Hans Brinker', 'Barend Botter', 'Sjaak Schol',
-  'Gijs Garnaal', 'Oude Piet', 'Lange Jan', 'Dikke Daan', 'Rode Rutger', 'Stille Willem',
+  'Gijs Garnaal', 'Piet Pannenkoek', 'Klaas Vaak', 'Joris Zonderboot', 'Bram Badwater', 'Dirk Drijfhout', 'Oude Piet', 'Lange Jan', 'Dikke Daan', 'Rode Rutger', 'Stille Willem',
 ];
 const NEUTRAL_FIRST = ['Jan', 'Piet', 'Klaas', 'Dirk', 'Joost', 'Maarten', 'Gerrit', 'Teunis', 'Huib', 'Wouter', 'Bram', 'Hendrik', 'Cornelis', 'Pieter', 'Jurriaan'];
 const NEUTRAL_LAST = ['de Vries', 'Jansen', 'van Dijk', 'Bakker', 'Visser', 'de Groot', 'Mulder', 'Dekker', 'van Leeuwen', 'Kok', 'van den Berg', 'Meijer', 'Hoekstra', 'Dijkstra'];
@@ -122,7 +179,7 @@ function shuffled(list) {
   return a;
 }
 
-/** The next name from a pool: the whole names first, then first names and surnames put together. */
+/** The next name from a pool. */
 function draw(key, fill) {
   let pool = pools.get(key);
   if (!pool?.length) {
@@ -144,11 +201,20 @@ export function nameCrew(crew, team) {
     } else {
       c.name = draw(team, () => {
         const combos = side.first.flatMap((f) => side.last.map((l) => `${f} ${l}`));
-        // Popped from the end: the whole names come first.
-        return [...shuffled(combos), ...shuffled(side.names)];
+        // Popped from the end: the whole names first, and as many put together mixed in with them, so there's no telling which sort a man will have.
+        const made = shuffled(combos), many = side.names.length;
+        return [...made.slice(many), ...shuffled([...side.names, ...made.slice(0, many)])];
       });
     }
   }
+}
+
+/** Any one of a side's hands, with a name nobody among `taken` (a Set, and his is added to it) goes by already, if there's one to be had. */
+export function sailorName(team, taken) {
+  const man = {};
+  for (let tries = 0; !man.name || (taken.has(man.name) && tries < 400); tries++) nameCrew([man], team);
+  taken.add(man.name);
+  return man.name;
 }
 
 /** A man made captain, by his rank and surname: "Ned Ruddock" is "Capt. Ruddock" from now on. */
