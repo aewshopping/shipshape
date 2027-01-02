@@ -617,6 +617,26 @@ export const HAND = paint(16, 16, rows([
   '.ooooooooooooooo',
 ], GEAR_KEY));
 
+/** One of the boats a ship carries, seen from her side, with an oar out. */
+export const BOAT = paint(16, 16, rows([
+  '................',
+  '................',
+  '.............oo.',
+  '............oLo.',
+  '...........oLo..',
+  '..........oLo...',
+  'oo.......oLo..oo',
+  'oWooooooooooooWo',
+  'oLWWWWWLWWWWWWLo',
+  '.owwwwLowwwwwwo.',
+  '.oLLLLoLLLLLLLo.',
+  '..oowLowwwwwoo..',
+  '....oLooooooo...',
+  '...oLo..........',
+  '..oLLo..........',
+  '..ooo...........',
+], GEAR_KEY));
+
 /** A plank laid over a charred gap: her carpenters relaying the deck. */
 export const PLANK = paint(16, 16, rows([
   '................',

@@ -26,7 +26,7 @@ import { DEPLOY, HULLS, SIDES, SIM_STEP, SKILLS, TURN_TIME, skillBrief } from '.
 import { afloat, layField, watersOf } from '../js/fleet.js';
 import { printable } from '../js/pixelFont.js';
 import { Ship } from '../js/ship.js';
-import { shipOptions } from '../js/shipyard.js';
+import { boatsFor, shipOptions } from '../js/shipyard.js';
 import { lullAll, sendOut } from '../js/errand.js';
 import { Staged, goalMet, layAt } from '../js/staged.js';
 import { ALL_HINTS, ALL_TOLD, HINT_MOST, addressed, briefing, cueTold, hintOf } from '../js/story.js';
@@ -307,7 +307,7 @@ if (flag('errand')) {
   for (let seed = 1; seed <= 400; seed++) {
     let c = new Campaign({ seed, skills: ['guns', 'ram'] });
     const pick = (list) => list[Math.floor(Math.random() * list.length)];
-    const hurt = (d) => ({ guns: Array.from({ length: d.guns ?? 0 }, (_, i) => i).filter(() => Math.random() < 0.2), masts: HULLS[d.hull].masts?.length && Math.random() < 0.3 ? [0] : [] });
+    const hurt = (d) => ({ guns: Array.from({ length: d.guns ?? 0 }, (_, i) => i).filter(() => Math.random() < 0.2), masts: HULLS[d.hull].masts?.length && Math.random() < 0.3 ? [0] : [], boats: Math.random() < 0.2 ? Math.min(1, boatsFor(d)) : 0 });
     for (let n = 0; n < 4000 && !c.over && !c.lost; n++) {
       let did = 'waiting';
       // Those who've earned it are brought on, one thing each.
@@ -320,7 +320,7 @@ if (flag('errand')) {
       else if (c.mendable && Math.random() < 0.25) {
         did = 'repairs';
         c.repair();
-        if (c.hurt.guns + c.hurt.masts) amiss.push(`campaign ${seed}: a ship isn't repaired`);
+        if (c.hurt.guns + c.hurt.masts + c.hurt.boats) amiss.push(`campaign ${seed}: a ship isn't repaired`);
       } else {
         const place = c.facing ? c.at : pick(c.next);
         did = place;

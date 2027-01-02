@@ -176,9 +176,8 @@ flies over, and can be hit back along the same flight. High and low can't hit ea
 **Its people.** A ship may send hands to it freely. Out of it (`maySendTo`; all the owner's rules):
 
 * **To another battery, if there's a way to it by land** (`walk`, `afoot.js`), and they go by that way, on foot (an op whose `mode` is `foot`). One in the sea, as every battery is for now off a port, has none, and its people stay.
-* **To the ship a man came from, always**, and to no other. He signs on with the battery as with any ship, but it's kept in `c.ship` what ship he was off (`#signOn`), however many batteries he goes through, till he's aboard her again. Each such ship still fighting is a target, and
-  `transferTerms` and `send` count and send only her own men. They've berths in her, whoever else has come aboard. They go down to the water by the way the battery is stormed by (`Approach`), and by boat from there (`op.shore`; `mayPullTo` lets that boat be sent on to a battery or to that ship, `#haven` brings it back to a battery).
-* **The battery's own people never go to a ship.**
+* **To any friendly ship that has a boat aboard and two hands to row it** (`mode` `fetch`, `#fetch`). Her boats (`BOATS`) come for them, two rowers in each, to where the way the battery is stormed by (`Approach`) meets the water; its people walk down and get in, and the boats make as many trips as it
+  takes. It makes no difference what ship a man was off before. One standing in the sea is left by its open back. She takes no more than she has berths for.
 * A party on foot whose goal is lost on the way turns back for the battery it left, or the nearest of its side it can walk to (`#marching`).
 
 **Nobody need be in it.** `minCrewOf` is 0 and `needOf` too: it never strikes for want of hands, whether they were sent away or killed. Left empty it's still its side's, fires nothing, and may be manned again. The first enemy inside has it (`entered`; irons alone don't take it). It doesn't keep its side in the battle (`#inTheFight`), and its panel says it's empty.
@@ -249,7 +248,7 @@ way, helm, hold, masts and bottom it makes these:
 | F1 | It never stirs, whatever runs into it, and takes in no water |
 | F2 | Its walls stop shot: through every embrasure as drawn, on any slant, and nowhere else in stone; nearly all by the open side; a section hammered long enough comes down, timber far sooner than stone, and then stops nothing |
 | F3 | It fires hot shot with a furnace, and cold when the furnace is down |
-| F4 | Its last gun gone, its people walk to another battery on the same shore, never to one across water nor to a ship, and it strikes; emptied to the last man, it doesn't strike, and fires nothing |
+| F4 | Its last gun gone, its people walk to another battery on the same shore, never to one across water, or are fetched by a friendly ship's boats, and it strikes; emptied to the last man, it doesn't strike, and fires nothing |
 | F5 | Ordered blown up, it goes in the third turn, with nine in ten of its people clear |
 | F6 | Its own shot: at every number of guns, each gun fires clear of its walls right across its arc, and can be fired on along the same lines; further round the wall stops it, unless it's down. In a battle, laid as far round as it goes, hardly any round shot hits its own wall, and some of its grape does |
 
@@ -298,7 +297,7 @@ F2 aims by the shape, so a new shape needs its own version, as `bastionWalls` is
 * No walls inside it. Several stairs up to its platform.
 * The magazine is underground: steps down, stone or wooden as it is.
 * The furnace shows each ball heating as it rolls through. The shot is a pyramid, a layer higher than a gun's pile. Up to two carriers a gun, and one stands by it with the next red-hot ball, never waiting for it to fire before he sets off.
-* Its people may be sent only to another battery, and only if they can walk to it. Those who came from a ship may always go back to her, by the shore and a boat, but to no other. A ship may send hands to it.
+* Its people may be sent to another battery they can walk to, or to any friendly ship with boats aboard, which row in and fetch them (until ships carried boats of their own, only men who'd come off a ship could leave by water). A ship may send hands to it.
 * No least number of hands: it may be emptied, and is still its side's, but does nothing.
 * On high ground it fires over rocks and further (125, 160 and 200 units, round shot alone), can be hit in return, and is blind close under a cliff, in a small patch only.
 * Silenced, it's beaten, but its spare people may get away before it strikes.

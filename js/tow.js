@@ -21,8 +21,8 @@ import { speedAt } from './movement.js';
 
 const clamp = (x, most) => Math.max(-most, Math.min(most, x));
 
-/** Her weight on a line: her mass, but aground she's held as fast as if she were part of the bottom. */
-const weightOf = (s) => s.mass * (s.ground ? TOW.aground : 1);
+/** Her weight on a line: her mass, but aground or at anchor she's held as fast as if she were part of the bottom. */
+const weightOf = (s) => s.mass * (s.held ? TOW.aground : 1);
 
 /** A place on ship `s` (in her frame) in the world, as an arm from her middle, and how fast it's moving. */
 function placeOn(s, p) {
@@ -46,9 +46,9 @@ function yieldsTo(s, nx, ny, rx, ry, side) {
   return { along, across, turn, give: along * along + (across * across) / side + turn * arm };
 }
 
-/** Put a pull of `k` into ship `s`'s way. Aground, she doesn't stir for it. */
+/** Put a pull of `k` into ship `s`'s way. Aground or at anchor, she doesn't stir for it. */
 function feel(s, y, k) {
-  if (s.ground) return;
+  if (s.held) return;
   const f = s.forward;
   s.drawn += y.along * k;
   s.push.x -= f.y * y.across * k;
@@ -280,10 +280,10 @@ export class Tow {
 
 /**
  * What a line has given or taken of her way dies away: her own sails gather what they lost, and the water stops the
- * rest, or the bottom, all of it at once. Dragged stern first, her broad transom and her rudder hold her back far harder than her bow does.
+ * rest, or the bottom or her anchors, all of it at once. Dragged stern first, her broad transom and her rudder hold her back far harder than her bow does.
  */
 export function easeTow(s, dt) {
-  if (s.ground) {
+  if (s.held) {
     s.drawn = s.slew = 0;
     return;
   }
@@ -295,7 +295,7 @@ export function easeTow(s, dt) {
 }
 
 /** Drawn along by a line, she carries the way she has, whatever her canvas would lose her: only the water takes it off (`v`, her speed by her order). */
-export const carried = (s, v, dt) => (s.drawn > 0.05 && !s.ground ? Math.max(v, s.speed * Math.exp(-TOW.water * dt)) : v);
+export const carried = (s, v, dt) => (s.drawn > 0.05 && !s.ground && !s.anchored ? Math.max(v, s.speed * Math.exp(-TOW.water * dt)) : v);
 
 /** As her captain plans again, whatever the line has given or taken is simply the way she has: her next order starts from it. */
 export function settleWay(s) {
@@ -307,7 +307,7 @@ export function settleWay(s) {
 /** A ship reckoned ahead on paper: only what the line and her order need to know of her. */
 class Reckoned {
   constructor(s) {
-    Object.assign(this, { x: s.x, y: s.y, heading: s.heading, plan: s.plan, mass: s.mass, ground: s.ground, settled: s.settled,
+    Object.assign(this, { x: s.x, y: s.y, heading: s.heading, plan: s.plan, mass: s.mass, ground: s.ground, anchored: !!s.orders.anchor, held: !!s.ground || (s.atAnchor && s.orders.anchor), settled: s.settled,
       speed: s.speed, drawn: s.drawn, slew: s.slew, push: { ...s.push }, turnRate: 0, cmd: s.command });
   }
 

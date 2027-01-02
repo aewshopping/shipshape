@@ -254,7 +254,7 @@ export class ShipView {
   /** Whether she's stamped from her far-off picture this frame, and that picture made ready. (Not going down, when all of her changes, nor with no canvas memory for one.) */
   #fromFar(ctx, time) {
     const pr = Math.abs(ctx.getTransform().a) || 1;
-    if ((this.place.s * pr) / ART_UNIT >= MEN_AT || this.ship.sinking) return false;
+    if ((this.place.s * pr) / ART_UNIT >= MEN_AT || this.ship.sinking || this.ship.isBoat) return false; // (a boat's soon drawn, and not for long)
     return this.far.ready(this.art, this.place, pr, time);
   }
 
@@ -282,7 +282,7 @@ export class ShipView {
       this.art.drawMark(ctx, this.ship, { ...at, auto: this.auto });
     } else {
       this.far.rest(time);
-      this.art.draw(ctx, this.ship, { ...at, time, dt, auto: this.auto });
+      this.art.draw(ctx, this.ship, { ...at, time, dt, auto: this.auto, mark: !this.ship.isBoat });
     }
     this.place = null;
   }
@@ -333,7 +333,7 @@ export class ShipView {
     const s = this.ship;
     const c = Math.cos(s.heading);
     const sn = Math.sin(s.heading);
-    const speed = moving ? Math.max(0, s.speed + s.drawn) : 0;
+    const speed = moving ? Math.max(0, s.speed + (s.drawn ?? 0)) : 0;
 
     if (speed > 0.5 && !s.sinking) {
       const way = Math.min(1, speed / SHIP.maxSpeed);

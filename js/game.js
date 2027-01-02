@@ -1,10 +1,10 @@
 // Ties everything together: the battle map's canvas, turn phases and the main loop.
 
-import { TURN_TIME, SIM_STEP, WIND, AMMO, SIDES, BOW, BATTERIES, GUNS, HOLD, GRAPPLE, CREW, TRANSFER, HULLS, GUN_WEIGHTS, MORTARS, knotsOf, MAP, SQUADRON_MAX, servesFor } from './config.js';
+import { TURN_TIME, SIM_STEP, WIND, AMMO, SIDES, BOW, BATTERIES, GUNS, HOLD, GRAPPLE, CREW, HULLS, GUN_WEIGHTS, MORTARS, knotsOf, MAP, SQUADRON_MAX, servesFor } from './config.js';
 import { Ship, arcTarget, balance } from './ship.js';
 import { levelName, reachOf } from './bluffs.js';
 import { Combat, bears } from './combat.js';
-import { planEnemyMove, planPrize, planTransfers, planBoats, planDeployment, placeNeutrals } from './ai.js';
+import { planEnemyMove, planPrize, planTransfers, planDeployment, placeNeutrals } from './ai.js';
 import { designOf, fit, shipOptions } from './shipyard.js';
 import { Line, garrisoned, layField, layAstern, inZone, clearOf, afloat, fitLine, watersOf } from './fleet.js';
 import { canReceive, heldAgainst, matesOf, mayPullTo, maySendTo, steepTo, throwOf } from './boarding.js';
@@ -13,11 +13,11 @@ import { legsOf } from './shipboard.js';
 import { commandToward, commandFromUV, holdSpeedU, poseAt } from './movement.js';
 import { foresee, settleWay } from './tow.js';
 import { Parted, drawForeseen, drawTow } from './towArt.js';
+import { Anchors } from './anchorArt.js';
 import { hullGap, hullsApart, nearestOnHull } from './hitbox.js';
 import { Sea } from './sea.js';
 import { ShipView, drawLamp } from './shipView.js';
 import { drawRaft, drawSlain, shadeRaft } from './raftArt.js';
-import { drawBoat, shadeBoat } from './boatArt.js';
 import { RAMPS, lightNow, relight } from './palette.js';
 import { ropeSag } from './shipArt.js';
 import { Ashore, NOISES } from './ashore.js';
@@ -237,10 +237,11 @@ const ARC_AHEAD = 0.5;
 // How far from her middle anything of a raft (her timbers, jury mast and people) or a boat (her oars and pennant) is
 // drawn, in world units, and then screen pixels (her people standing up): one further off the screen isn't drawn.
 const RAFT_SIGHT = 40; // (men running clear of a battery are this far from where they'll gather)
-const BOAT_SIGHT = 12;
 const SIGHT_PAD = 60;
 /** Seconds a ring takes to close in on a ship just put on show. */
 const RING_CLOSE = 0.35;
+/** Units beyond her own length a ship's cables may be seen. */
+const ANCHOR_SIGHT = 20;
 
 export class Game {
   constructor(canvas) {
@@ -259,6 +260,7 @@ export class Game {
     this.effects = new Effects();
     this.fireworks = new Fireworks(this.effects); // burning ships and explosions, and the men leaping off them, as they're seen
     this.overboard = new Overboard(this.effects);
+    this.anchors = new Anchors(); // each ship's, as they go down and come up (anchorArt.js)
     this.parted = []; // tow lines that have parted, their ends flying back (towArt.js)
     this.combat = new Combat();
     // A planning overlay for each ship (made with the ships): each captain plots each of his own.
@@ -266,6 +268,7 @@ export class Game {
 
     this.ships = [];
     this.views = [];
+    this.boatViews = new Map(); // each ship's boat in the water, and her picture
     this.arcs = [];
     this.showArcs = loadArcs(); // the settings menu's Firing arcs, one of `ARCS_SHOWN`
     this.showWater = loadShown(WATER_KEY); // and its Water bars: off, none float over the ships
@@ -425,6 +428,7 @@ export class Game {
     this.ui.onFire(() => this.toggleFire());
     this.ui.onGrapple(() => this.toggleOrder('grapple'));
     this.ui.onTow(() => this.toggleTow());
+    this.ui.onAnchor(() => this.toggleAnchor());
     this.ui.onBoard(() => this.toggleOrder('board'));
     this.ui.onSurrender(() => this.askEnding());
     this.ui.onTransfer(() => this.startTransfer());
@@ -483,6 +487,8 @@ export class Game {
         this.toggleOrder('grapple');
       } else if (e.key === 'w' || e.key === 'W') {
         this.toggleTow();
+      } else if (e.key === 'h' || e.key === 'H') {
+        this.toggleAnchor();
       } else if (e.key === 'b' || e.key === 'B') {
         this.toggleOrder('board');
       } else if ((e.key === 'o' || e.key === 'O') && this.phase !== 'title') {
@@ -692,8 +698,8 @@ export class Game {
     this.campaign.settle(this.bout.place, {
       outcome: this.bout.ended, men,
       lost: this.ships.filter((s) => own(s) && !kept.includes(s)).map((s) => s.name),
-      hurts: Object.fromEntries(kept.filter(own).map((s) => [s.name, s.board.hurts])),
-      taken: kept.filter((s) => !own(s)).map((s) => ({ ...s.design, name: s.name, hurt: s.board.hurts, french: s.origin === 'enemy' })),
+      hurts: Object.fromEntries(kept.filter(own).map((s) => [s.name, s.hurts])),
+      taken: kept.filter((s) => !own(s)).map((s) => ({ ...s.design, name: s.name, hurt: s.hurts, french: s.origin === 'enemy' })),
       beat: this.ships.filter((s) => s.origin === 'enemy' && !s.escaped && (s.sinking || s.exploded || s.struck || kept.includes(s))).map((s) => s.name),
       reward: this.bout.ended === 'won' && thanked ? play?.reward : undefined,
     });
@@ -991,6 +997,16 @@ export class Game {
     return this.fleetOf(team).find((x) => x.alive) ?? this.fleetOf(team)[0] ?? this.squadron(team)[0];
   }
 
+  /** Keep a picture for each of the `boats` in the water, and put away those of the rest. */
+  #furlBoats(boats = []) {
+    for (const [b, v] of this.boatViews) {
+      if (boats.includes(b)) continue;
+      v.art.furl();
+      this.boatViews.delete(b);
+    }
+    for (const b of boats) if (!this.boatViews.has(b)) this.boatViews.set(b, new ShipView(b));
+  }
+
   /** The raft in the water with a ship's people on it, once she has gone down, if any. */
   #raftOf(ship) {
     return this.combat.boarding.rafts.find((r) => r.from === ship) ?? null;
@@ -1049,6 +1065,7 @@ export class Game {
     this.fireworks.clear();
     this.overboard.clear();
     this.parted = [];
+    this.anchors = new Anchors();
     this.combat.reset();
     this.pendingDamage.clear();
     this.tallies = new Map();
@@ -1129,6 +1146,7 @@ export class Game {
     this.selected = { player: this.player, enemy: this.enemy.awaited ? null : this.enemy, neutral: neutrals[0] ?? null };
     this.waterMarks = new Map();
     this.views = this.ships.map((s) => new ShipView(s));
+    this.#furlBoats();
     this.overboard.ships = this.ships;
     this.overlays = new Map(this.ships.map((s) => [s, new PlanOverlay(s.team)]));
     // Each ship's arcs come in two colourings: port and starboard for the captain
@@ -1845,7 +1863,6 @@ export class Game {
         this.#announceAmmo(e, this.enemyAmmo.get(e));
         this.enemyAmmo.set(e, { ...e.ammo });
       }
-      planBoats('enemy', this.ships, this.combat.boarding);
       this.#startCaptain('player');
       return;
     }
@@ -1881,6 +1898,7 @@ export class Game {
       ending: endingOf(ship),
       transfers: [...ship.orders.transfers],
       heave: [...ship.orders.heave],
+      anchor: ship.orders.anchor,
       robot: ship.robot,
     };
   }
@@ -1891,6 +1909,7 @@ export class Game {
     for (const way of ENDINGS) ship.orders[way] = way === snap.ending;
     ship.orders.transfers = [...snap.transfers];
     ship.orders.heave = [...snap.heave];
+    ship.orders.anchor = snap.anchor;
     ship.robot = snap.robot;
     ship.board.guns.forEach((g, i) => {
       g.loaded = snap.guns[i].loaded;
@@ -2080,15 +2099,10 @@ export class Game {
       return true;
     }
     // One of his own boats under way: what she's about, and the order to send her elsewhere.
-    if (this.phase === 'planning') {
-      const boatReach = Math.max(5, 22 * this.rig.worldPerPixel());
-      for (const boat of this.combat.boarding.boats) {
-        if (boat.team !== this.planTeam || !boat.alive) continue;
-        if (Math.hypot(boat.x - w.x, boat.y - w.y) < boatReach) {
-          this.#openBoat(boat);
-          return true;
-        }
-      }
+    const boat = this.phase === 'planning' ? this.#boatAt(w) : null;
+    if (boat) {
+      this.#openBoat(boat);
+      return true;
     }
     let hit = null;
     let best = Infinity;
@@ -2229,7 +2243,7 @@ export class Game {
       // show his ships as they were, so the next captain can't read them off them; it's all applied as they sail.
       for (const p of this.fleetOf(this.planTeam)) {
         if (!p.alive && !p.surrendered) continue;
-        this.plans.set(p, { ammo: { ...p.ammo }, duties: [...p.board.duties], ending: endingOf(p), transfers: [...p.orders.transfers], heave: [...p.orders.heave], robot: p.robot, pressing: p.pressing });
+        this.plans.set(p, { ammo: { ...p.ammo }, duties: [...p.board.duties], ending: endingOf(p), transfers: [...p.orders.transfers], heave: [...p.orders.heave], anchor: p.orders.anchor, robot: p.robot, pressing: p.pressing });
         if (this.planQueue.length) {
           this.#restore(p, this.turnStart.get(p));
           p.pressing = false; // nor which ships crowd on sail to take their stations
@@ -2249,6 +2263,7 @@ export class Game {
         for (const way of ENDINGS) ship.orders[way] = way === plan.ending;
         ship.orders.transfers = plan.transfers;
         ship.orders.heave = plan.heave;
+        ship.orders.anchor = plan.anchor;
         ship.robot = plan.robot;
         ship.pressing = plan.pressing;
         if (this.turn === 1) for (const side of ship.board.batteries) if (plan.ammo[side] !== before.ammo[side]) ship.board.rearm(side);
@@ -2543,9 +2558,20 @@ export class Game {
     return p;
   }
 
+  /** The planning captain's boat nearest a point of the sea, within a finger's breadth of it, or null. */
+  #boatAt(w) {
+    let best = null, near = Math.max(5, 22 * this.rig.worldPerPixel());
+    for (const b of this.combat?.boarding.boats ?? []) {
+      const d = Math.hypot(b.x - w.x, b.y - w.y);
+      if (b.team === this.planTeam && b.alive && d < near) { near = d; best = b; }
+    }
+    return best;
+  }
+
   /**
    * What is under the pointer: the ghost of the ship in hand, the ghost of
    * another of the admiral's ships (pressing on it takes her in hand), or open sea.
+   * A boat of his within the ring, as they are on leaving her, may still be tapped: a press on one that never moves is a tap (`taps`).
    */
   #grab(px, py, world) {
     if (this.phase === 'deploy') return this.#deployGrabAt(px, py, world) ?? (this.planner.posted ? null : { kind: 'sea' }); // (a port's battery stays at its post, so a drag carries the glass)
@@ -2560,8 +2586,10 @@ export class Game {
       const c = this.#project(e.x, 0, e.y);
       const r = ship === helm ? o.ringOn(this.rig) + 16 : o.ringOn(this.rig) * 0.7 + 10;
       if (Math.hypot(px - c.x, py - c.y) > r) continue;
+      const taps = !!world && !!this.#boatAt(world);
+      if (taps && ship !== helm) continue;
       if (world && ship !== helm) this.#take(ship);
-      return { kind: 'ghost', offset: world ? { x: e.x - world.x, y: e.y - world.y } : null };
+      return { kind: 'ghost', taps, offset: world ? { x: e.x - world.x, y: e.y - world.y } : null };
     }
     return { kind: 'sea' };
   }
@@ -2583,6 +2611,11 @@ export class Game {
   #dragTo(p) {
     const helm = this.#helmFor(this.planner);
     if (!helm?.alive) return;
+    if (helm.orders.anchor) {
+      const at = this.#project(helm.x, 0, helm.y);
+      if (this.#throttle('anchored', 2)) this.ui.notice('At anchor: weigh anchor to sail her', at.x, Math.max(130, at.y - 60), 'word');
+      return;
+    }
     helm.command = commandToward(helm, p.x, p.y);
     this.#refreshPlan();
   }
@@ -2652,6 +2685,20 @@ export class Game {
     if (key === 'board' && !this.#grappled(this.planner)) return;
     if (key === 'grapple') this.#toggleGrapple(this.planner);
     else this.planner.orders[key] = !this.planner.orders[key];
+  }
+
+  /**
+   * Drop anchor, or weigh: with the order given the ship in hand (never her fleet) comes to a stop, and lies held at bow and stern till
+   * it's taken back, whatever she'd do with her oars or her sails.
+   */
+  toggleAnchor() {
+    const ship = this.planner;
+    if (this.phase !== 'planning' || this.curtain || !ship?.alive || ship.robot || ship.fort) return;
+    if (this.picking) this.#stopPicking();
+    this.#closeSheet();
+    ship.orders.anchor = !ship.orders.anchor;
+    ship.command = commandFromUV(holdSpeedU(ship), 0, ship);
+    this.#refreshPlan();
   }
 
   /**
@@ -2871,7 +2918,7 @@ export class Game {
    * to join her, one that has struck to take her, an enemy to board her), then
    * choose how many on the sheet. Pressed again while
    * choosing, it's put off. A ship that has struck may send everyone she has, but only to a friend still fighting;
-   * a battery's people go only to another battery they can walk to, or back to the ship they came from (or, if she's lost, to any friend).
+   * a battery's people go to another battery they can walk to, or to any friendly ship with boats aboard to fetch them.
    */
   startTransfer() {
     if (this.phase !== 'planning' || this.curtain || !this.#maySend(this.planner)) return;
@@ -2880,10 +2927,12 @@ export class Game {
     if (was) return;
     this.#closeSheet();
     const from = this.planner;
-    const targets = this.ships.filter((s) => maySendTo(from, s) && !this.views[this.ships.indexOf(s)]?.gone);
+    const some = this.ships.filter((s) => maySendTo(from, s) && !this.views[this.ships.indexOf(s)]?.gone);
+    // (Only those there are boats for, or near enough to need none.)
+    const targets = some.filter((s) => this.#terms(from, s).why !== 'boats');
     if (!targets.length) {
       const p = this.#project(from.x, 0, from.y);
-      this.ui.notice(from.fort ? 'No way on foot to any other battery' : 'No ship to send hands to', p.x, p.y - 40, 'sails');
+      this.ui.notice(!some.length ? (from.fort ? 'No ship or battery for them to go to' : 'No ship to send hands to') : from.fort ? 'No ship has boats aboard to fetch them' : from.stats.boats ? 'No boats left aboard' : 'She carries no boats', p.x, p.y - 40, 'sails');
       return;
     }
     this.deck.close();
@@ -2892,7 +2941,20 @@ export class Game {
     this.idle = Infinity;
   }
 
-  /** Whether the Transfer button is any use to `ship`: she's the planning captain's to order (not left to her own captain while she fights). */
+  /** What `from` may send to `to` (`Boarding.transferTerms`), with all her side's other orders this turn reckoned in: the hands told off already, and the boats they'll take. */
+  #terms(from, to) {
+    const { boarding } = this.combat;
+    let hands = 0, boats = 0;
+    for (const s of this.fleetOf(from.team).concat(from.alive ? [] : [from])) for (const t of s.orders.transfers ?? []) {
+      if (s === from && t.to === to) continue;
+      const by = boarding.transferTerms(s, t.to);
+      if (s === from) hands += t.n + by.rowers(t.n);
+      if ((by.mode === 'fetch' ? t.to : s) === (from.fort ? to : from)) boats += by.need(t.n);
+    }
+    return boarding.transferTerms(from, to, hands, boats);
+  }
+
+  /** Whether the Launch boats button is any use to `ship`: she's the planning captain's to order (not left to her own captain while she fights). */
   #maySend(ship) {
     return !!ship && this.#commands(ship) && !(ship.alive && ship.robot);
   }
@@ -2916,32 +2978,31 @@ export class Game {
     const team = from.team;
     const order = from.orders.transfers.find((t) => t.to === to);
     const others = from.orders.transfers.filter((t) => t.to !== to);
-    const boarding = this.combat.boarding;
-    // Boats the rest of her side's orders this turn will take (one for each party too far off to cross by lines).
-    const boats = this.fleetOf(team).reduce((k, s) => k + s.orders.transfers
-      .filter((t) => (s !== from || t.to !== to) && boarding.transferTerms(s, t.to, 0, 0, 0, this.ships).by(t.n) === 'boat').length, 0);
-    const terms = boarding.transferTerms(from, to, others.reduce((k, t) => k + t.n, 0), others.length, boats, this.ships);
+    const terms = this.#terms(from, to);
     if (terms.why) {
       const at = this.#project(to.x, 0, to.y);
       const why = {
         target: 'Not that ship',
-        ops: `${TRANSFER.maxOps} parties away already`,
-        boats: `No boat free: ${terms.boats === 1 ? 'one' : terms.boats} away, one a ship`,
+        boats: from.fort ? `No boats aboard the ${to.name}` : 'No boats left aboard',
+        rowers: 'No hands to spare to row her boats',
+        berths: 'No berths free aboard her',
         hands: terms.max < 1 ? 'No hands to spare' : `She needs ${terms.min}: you can spare ${terms.max}`,
       }[terms.why];
       this.ui.notice(why, at.x, at.y - 40, 'sails');
       return;
     }
-    const n = Math.max(terms.min, Math.min(terms.max, order?.n ?? (!from.alive ? Math.min(terms.max, terms.room) : to.alive ? Math.min(5, terms.max) : terms.min)));
-    const { warn, theirs } = this.#errand(to, team, terms.by(1), from);
-    // Those she has no berths for stay in the boat beside her.
-    const stay = (k) => Math.max(0, k - terms.room);
+    const n = Math.max(terms.min, Math.min(terms.max, order?.n ?? (!from.alive ? terms.max : to.alive ? Math.min(5, terms.max) : terms.min)));
+    const { warn, theirs } = this.#errand(to, team, terms.mode, from);
+    // The boats it takes, with the hands to bring them back again; or how many times those fetching a battery's people will have to come.
+    const many = (k) => (k === 1 ? '1 boat' : `${k} boats`);
+    const boats = (k) => (terms.mode === 'boat' ? ` ${many(terms.need(k))}${terms.rowers(k) ? `, with ${terms.rowers(k)} more hands to row back` : ''}.`
+      : terms.mode === 'fetch' ? ` ${many(terms.need(k))} will come for them${terms.trips(k) > 1 ? `, ${terms.trips(k)} times` : ''}.` : '');
     const close = () => this.#closeSheet();
     this.#openSheet([from, to], {
       question: `Send hands to the ${to.name}`,
-      counts: (k) => [terms.fromCount - k, terms.hostile ? [terms.toCount + k, theirs] : terms.toCount + k - stay(k)],
+      counts: (k) => [terms.fromCount - k, terms.hostile ? [terms.toCount + k, theirs] : terms.toCount + k],
       n, min: terms.min, max: terms.max,
-      note: (k) => this.#errand(to, team, terms.by(k), from).note + (stay(k) ? ` She has berths for ${k - stay(k)}: ${stay(k)} stay in the boat.` : ''),
+      note: (k) => this.#errand(to, team, terms.mode, from).note + boats(k),
       warn,
       buttons: [
         { label: order ? 'Remove' : 'Cancel', cls: 'alt', act: () => {
@@ -2965,44 +3026,46 @@ export class Game {
   #errand(to, team, mode, from = null) {
     const hostile = heldAgainst(to, team) && !to.neutral, her = to.fort ? 'its' : 'her', on = to.fort ? 'it' : 'her';
     const turns = mode === 'foot' ? Math.ceil(walk(from, to).seconds / TURN_TIME) : 0;
-    const how = mode === 'foot' ? `On foot, about ${turns} turns` : mode === 'over' ? 'Crossing by rope' : 'By boat';
+    const how = mode === 'foot' ? `On foot, about ${turns} turns` : mode === 'over' ? 'Crossing by rope' : mode === 'fetch' ? 'By her boats' : 'By boat';
     let what;
     if (to.neutral) what = 'to take her: her crew won’t fight, but sign on with you';
     else if (hostile) what = to.fort ? 'to storm it' : to.alive ? 'to board her and fight for her' : 'to fight her prize crew for her';
-    else if (to.alive) what = from?.fort && !to.fort && from.board.crew.some((c) => c.ship === to && c.alive) ? 'back to their own ship' : `to join ${her} crew`;
+    else if (to.alive) what = `to join ${her} crew`;
     else what = `to take ${on}: ${her} people ${to.fort ? 'are prisoners' : 'go below'}`;
     // Against a ship that fights back: her guns and muskets play on them all the way.
-    const warn = hostile ? (mode === 'boat' ? ` ${to.fort ? 'Its' : 'Her'} guns will fire on the boat.` : '') + ' Too few, and they must yield.' : '';
+    const warn = hostile ? (mode === 'boat' ? ` ${to.fort ? 'Its' : 'Her'} guns will fire on them.` : '') + ' Too few, and they must yield.' : '';
     const theirs = to.board.onDeck().filter((c) => c.alive && !c.prisoner && c.team === to.side).length;
     return { note: `${how}, ${what}.${warn}`, warn: !!warn, theirs };
   }
 
   /**
-   * A boat of the planning captain's, tapped: where she's bound, and the order to send her to another ship (or keep
-   * on). One lying to, bound nowhere, stays where she is until he sends her.
+   * A boat of the planning captain's, tapped: where she's bound, with all those sent off with her, how she is, and the orders to send them all to another ship or battery, or back to their own
+   * (or keep on). One with nobody but her rowers in her, or off to fetch a battery's people, goes nowhere else.
    */
   #openBoat(boat) {
-    const op = boat.op;
-    const k = boat.men.filter((c) => c.alive).length;
-    const close = () => this.#closeSheet();
-    const bound = boat.returning ? 'pulling back' : op.to ? `bound for the ${op.to.name}` : 'lying to';
-    const next = boat.orders.to;
+    const op = boat.op, all = this.combat.boarding.companyOf(boat), many = all.length > 1, k = all.reduce((n, b) => n + b.party.length, 0);
+    const close = () => this.#closeSheet(), may = (s) => mayPullTo(boat, s), send = (to) => { for (const b of all) b.orders.to = to; close(); };
+    const they = many ? 'they make' : 'she makes', she = many ? 'This one’s' : 'She’s';
+    const bound = boat.returning ? 'pulling back' : op.fetch ? `off to fetch hands from ${op.to.name}` : `bound for the ${op.to.name}`;
+    const next = boat.orders.to, wet = Math.round(boat.floodFrac * 100), leaks = boat.board.holes.some((h) => h.leak > 0);
+    const state = leaks ? ` ${she} holed, and ${wet}% full of water.` : wet > 4 ? ` ${she} ${wet}% full of water.` : '';
+    const shut = { label: 'Close', cls: 'alt', act: close };
     this.#openSheet(null, {
-      question: `Boat ${bound} · ${k} hands`,
-      note: () => (next ? `As the ships sail she makes for the ${next.name} instead.` : op.to ? '' : `She waits here until you send her to a ${op.shore ? 'battery' : 'ship'}.`),
+      question: `${many ? `${all.length} boats` : 'Boat'} ${bound} · ${k} hands`,
+      note: () => (next ? `As the ships sail ${they} for the ${next.name} instead.` : `${many ? 'They’re' : 'She’s'} from the ${boat.mother.name}.`) + state,
       buttons: [
-        next ? { label: op.to ? 'Keep course' : 'Stay here', cls: 'alt', act: () => { boat.orders.to = null; close(); } }
-          : { label: 'Close', cls: 'alt', act: close },
-        { label: '🧭 New target', act: () => this.#pickFor(boat) },
+        next ? { label: 'Keep course', cls: 'alt', act: () => send(null) } : shut,
+        ...(may(boat.mother) && next !== boat.mother ? [{ label: 'Recall', cls: 'alt', act: () => send(boat.mother) }] : []),
+        ...(this.ships.some((s) => s !== boat.mother && may(s)) ? [{ label: 'New target', act: () => this.#pickFor(boat) }] : []),
       ],
     }, boat);
   }
 
-  /** Choose another ship for a boat to make for: any ship afloat but the one she's bound for now. */
+  /** Choose another ship or battery for a boat, and those with her, to make for: any but the one she's bound for now, her own ship too. */
   #pickFor(boat) {
     this.#closeSheet();
     const op = boat.op;
-    const targets = this.ships.filter((s) => mayPullTo(boat, s) && (boat.returning || s !== op.to)
+    const targets = this.ships.filter((s) => mayPullTo(boat, s) && (s !== op.to || boat.returning)
       && !this.views[this.ships.indexOf(s)]?.gone);
     if (!targets.length) return;
     this.picking = { from: op.from, targets, boat };
@@ -3011,30 +3074,33 @@ export class Game {
   }
 
   /**
-   * The sheet for sending a boat on to `to`: every man in her goes (nobody
-   * can stay in the boat), so there's no choosing how many, only whether.
+   * The sheet for sending a boat on to `to`, and all those with her: all their party go (all in them but the two who row each back), so there's no
+   * choosing how many, only whether. A friend may have no room for the boats themselves: he's warned of it, and asked twice.
    */
   #openRedirect(boat, to) {
-    const team = boat.team;
-    const k = boat.men.filter((c) => c.alive).length;
-    const hostile = heldAgainst(to, team);
-    const ours = this.combat.boarding.handsOf(to, team);
-    const { note, warn, theirs } = this.#errand(to, team, 'boat');
-    // A consort takes only those she has berths for (her own people have theirs): the rest stay in the boat.
-    const men = boat.men.filter((c) => c.alive);
-    const stay = hostile || !to.alive ? 0 : Math.max(0, men.filter((c) => c.home !== to).length - this.combat.boarding.berthsFree(to));
-    const close = () => this.#closeSheet();
+    const team = boat.team, { boarding } = this.combat, all = boarding.companyOf(boat), n = all.length, home = to === boat.mother;
+    const { hands: k, back, kept, rows } = boarding.redirectTerms(all, to);
+    const hostile = heldAgainst(to, team), friend = !hostile && to.alive && !to.fort;
+    const ours = boarding.handsOf(to, team);
+    const { note, warn: fight, theirs } = this.#errand(to, team, 'boat');
+    const boats = n > 1 ? 'the boats' : 'the boat', them = n > 1 ? 'them' : 'her', own = boat.mother.name;
+    // A consort takes only those she has berths for: the rest come back with the boats. And only as many boats as she has lost: the rest pull back to their own ship.
+    const over = friend && !home ? n - kept : 0, left = kept ? `${over} of the ${n} boats` : n > 1 ? `these ${n} boats` : 'this boat';
+    const room = !friend || home ? '' : !over ? ` She has room for ${boats} too, and will keep ${them}.`
+      : ` No room aboard her for ${left}: ${rows ? `${over > 1 ? 'they row' : 'it rows'} back to the ${own}` : 'cast adrift'}.`;
+    const short = back ? ` She has berths for only ${k}: ${back} ${rows ? 'go back too' : 'are left afloat'}.` : '';
+    const warn = fight || over > 0 || back > 0;
     this.#openSheet([boat, to], {
-      question: `Send the boat to the ${to.name}`,
-      counts: () => [0, hostile ? [ours + k, theirs] : ours + k - stay],
+      question: home ? `Recall ${boats} to the ${to.name}` : `Send ${n > 1 ? `${n} boats` : boats} to the ${to.name}`,
+      counts: () => [back, hostile ? [ours + k, theirs] : ours + k],
       n: k, min: k, max: k, step: false,
-      note: () => (stay ? `${note} She has berths for ${k - stay}: ${stay} stay in the boat.` : `${note} All ${k} go.`),
+      note: () => (home ? 'Everyone comes back aboard, and the boats are hoisted in.' : note + room + short),
       warn,
       buttons: [
-        { label: 'Cancel', cls: 'alt', act: close },
-        { label: 'Send her', confirm: warn ? () => '⚠ Sure? Send her' : null, act: () => {
-          boat.orders.to = to;
-          close();
+        { label: 'Cancel', cls: 'alt', act: () => this.#closeSheet() },
+        { label: home ? 'Recall' : `Send ${them}`, confirm: warn ? () => `⚠ Sure? Send ${them}` : null, act: () => {
+          for (const b of all) b.orders.to = to;
+          this.#closeSheet();
         } },
       ],
     });
@@ -3048,9 +3114,10 @@ export class Game {
   #openSheet(ships, opts, boat = null) {
     this.picking = null;
     this.sheetOf = { ships: ships ?? [], boat };
+    const boats = ships?.[0].isBoat ? this.combat.boarding.companyOf(ships[0]).length : 0;
     // A boat's chip opens nothing: she has no condition panel.
     const chips = ships?.map((ship, i) => ({
-      name: ship.isBoat ? 'Boat' : ship.name, team: ship.team, zoom: ship.isBoat ? null : () => this.#zoom(ship, i),
+      name: ship.isBoat ? (boats > 1 ? `${boats} boats` : 'Boat') : ship.name, team: ship.team, zoom: ship.isBoat ? null : () => this.#zoom(ship, i),
     }));
     this.ui.showSheet({ ...opts, ships: chips ?? null });
     this.idle = Infinity;
@@ -3206,6 +3273,7 @@ export class Game {
       towable: this.#consorts(p).length > 0, tow: !!this.picking?.tow || !!orders.tow, towing: orders.tow?.name ?? null, towedBy: planning ? this.#towerOf(p)?.name ?? null : null, board: !!orders.board, ending: planning ? endingOf(p) : null, enabled: can, sends: planning && this.#maySend(p), grappled: this.#grappled(p),
       transfers: planning ? p.orders.transfers.reduce((k, t) => k + t.n, 0) : 0, picking: (this.picking?.send || this.picking?.boat) && (p.fort ? 'fort' : 'ship'),
       markable: this.#mayMark(p), marking: !!this.picking?.mark, marked: orders.target?.name ?? null,
+      anchor: !!orders.anchor && !robot, floats: !p.fort,
     });
   }
 
@@ -3763,6 +3831,9 @@ export class Game {
           this.ui.popup(e.fast ? 'Made fast!' : 'Grappled!', p.x, p.y - 30, 'big');
           break;
         }
+        case 'anchor':
+          this.audio.splash(e.down ? 0.6 : 0.3); // (its splash is the picture's to make: `Anchors`)
+          break;
         case 'tow': {
           this.audio.splash(0.4);
           this.effects.splash(e.x, e.y, false);
@@ -3869,8 +3940,12 @@ export class Game {
           setTimeout(() => this.ui.popup(`${e.count} ${e.raft.ashore ? 'got clear' : 'on a raft'}`, p.x, p.y - 20, 'sails'), 900);
           break;
         }
-        case 'boatAway': {
+        case 'boatLowered': {
           this.audio.splash(0.3);
+          this.effects.splash(e.x, e.y);
+          break;
+        }
+        case 'boatAway': {
           const p = this.#project(e.x, 0, e.y);
           this.ui.popup(`Boat away: ${e.count} hands`, p.x, p.y - 20, 'sails');
           break;
@@ -3878,9 +3953,9 @@ export class Game {
         case 'boatHit': {
           this.effects.hit({ ...e, h: Math.max(0.5, e.h) }, e.ammo === 'grape');
           if (e.ammo !== 'grape') this.audio.crack(0.6);
-          if (e.killed && !e.sunk) {
+          if ((e.killed || e.leak) && !e.sunk) {
             const p = this.#project(e.x, 0, e.y);
-            this.ui.popup(`${e.killed} killed in the boat`, p.x, p.y - 20, e.boat.team === 'player' ? 'on-player' : 'on-enemy');
+            this.ui.popup(e.killed ? `${e.killed} killed in the boat` : 'Boat holed!', p.x, p.y - 20, e.boat.team === 'player' ? 'on-player' : 'on-enemy');
           }
           break;
         }
@@ -3898,7 +3973,7 @@ export class Game {
         }
         case 'noBoat': {
           const p = this.#project(e.x, 0, e.y);
-          this.ui.popup('No boat free: they stay', p.x, p.y - 30, 'sails');
+          this.ui.popup('No boat for them: they stay', p.x, p.y - 30, 'sails');
           break;
         }
         case 'boatTurned': {
@@ -3913,7 +3988,7 @@ export class Game {
         }
         case 'boatHome': {
           const p = this.#project(e.x, 0, e.y);
-          this.ui.popup(`${e.count} back aboard`, p.x, p.y - 20, 'sails');
+          this.ui.popup(e.hoisted ? 'Boat hoisted in' : 'Boat’s crew ashore', p.x, p.y - 20, 'sails');
           break;
         }
         case 'transferred': {
@@ -3928,13 +4003,13 @@ export class Game {
           const p = this.#project(e.x, 0, e.y);
           const saved = e.own + (e.joined ?? 0);
           let text = e.prisoners ? `${e.prisoners} taken prisoner` : e.joined && !e.own ? `${e.joined} join her crew` : `${saved} picked up`;
-          if (e.boat) text = saved ? `${saved} picked up, ${e.boat} to a boat` : `No berths: ${e.boat} to a boat`;
+          if (e.left) text = saved ? `${saved} picked up, no berths for ${e.left}` : `No berths for ${e.left} on the raft`;
           this.ui.popup(text, p.x, p.y - 20, 'sails');
           break;
         }
         case 'noBerths': {
           const p = this.#project(e.x, 0, e.y);
-          this.ui.popup(`No berths: ${e.count} stay in the boat`, p.x, p.y - 20, 'sails');
+          this.ui.popup(`No berths: ${e.count} go back`, p.x, p.y - 20, 'sails');
           break;
         }
         default:
@@ -3976,7 +4051,7 @@ export class Game {
       || Math.max(...Object.values(this.ringAt)) > this.time - RING_CLOSE
       || !!this.picking
       || !!this.land?.busy || (this.rig.charting && !!this.chartView?.busy)
-      || this.fireworks.busy || this.overboard.busy || this.parted.length > 0 || this.ships.some((s) => s.board.blaze?.alight && !s.sinking && !s.escaped);
+      || this.fireworks.busy || this.overboard.busy || this.parted.length > 0 || this.anchors.busy || this.ships.some((s) => s.board.blaze?.alight && !s.sinking && !s.escaped);
   }
 
   frame(dt) {
@@ -4007,9 +4082,12 @@ export class Game {
     this.#flushPopups(sdt);
     this.rig.update(dt);
     this.views.forEach((v) => v.update(sdt, this.time, moving, this.effects));
+    this.#furlBoats(this.combat.boarding.boats);
+    for (const v of this.boatViews.values()) v.update(sdt, this.time, moving, this.effects);
     this.effects.syncBalls(this.combat.balls);
     this.effects.update(sdt);
     for (const q of this.parted) q.update(sdt);
+    this.anchors.update(sdt, this.ships, this.effects);
     if (this.parted.length) this.parted = this.parted.filter((q) => !q.done);
     this.fireworks.step(sdt, this.ships.filter((s) => !s.escaped), (s) => !this.#unseen(s));
     if (!moving) this.combat.boarding.swimOn(sdt); // those in the water swim on while the captains plan
@@ -4026,7 +4104,7 @@ export class Game {
       const e = this.overlay.endPose;
       const c = this.#project(e.x, 0, e.y);
       const r = this.overlay.ringOn(this.rig) * 1.1;
-      this.ui.showSpeedTag(c.x, c.y + r + 6, knotsOf(p.speed), knotsOf(p.command.v1), !p.dismasted);
+      this.ui.showSpeedTag(c.x, c.y + r + 6, knotsOf(p.speed), knotsOf(p.command.v1), !p.dismasted, p.orders.anchor);
     } else if (this.phase === 'deploy' && !this.curtain && this.planner?.team === this.planTeam && !this.planner.fort) {
       // The way she'll start with, as her knob sets it.
       const p = this.planner;
@@ -4197,6 +4275,8 @@ export class Game {
         if (!r.foul) rope(r.ship, r.x, r.y, r.other, r.ox, r.oy);
       }
     }
+    // (A boat's one line, from her bow.)
+    for (const { iron } of this.combat.boarding.boats) if (iron) rope(iron.a, iron.la.x, iron.la.y, iron.b, iron.lb.x, iron.lb.y);
     for (const t of this.combat.tows) drawTow(ctx, cam, t, this.ships, this.time);
     for (const q of this.parted) q.draw(ctx, cam);
     // A line thrown over for hands sent across, or one the grapplers have let go, while there's a man on it.
@@ -4346,34 +4426,36 @@ export class Game {
     const boarding = this.combat.boarding;
     // It's the way from where she'll be when the boat's put over, by the course she has plotted.
     const landing = (from, fort, text, others = false) => {
-      const way = boarding.wayTo(fort, from.isBoat || !from.command ? from : poseAt(from.pose, from.command, TRANSFER.muster)), on = ({ x, y }) => cam.toScreen(x, y);
+      const way = boarding.wayTo(fort, from.isBoat || !from.command ? from : poseAt(from.pose, from.command, TURN_TIME)), on = ({ x, y }) => cam.toScreen(x, y);
       if (others) for (const w of way.others) drawWayAshore(ctx, { path: w.path.map(on), faint: true });
       const first = way.course[0] ?? way, off = from.isBoat ? from : nearestOnHull(from, first.x, first.y);
       drawWayAshore(ctx, { course: [off, ...way.course, way].map(on), path: way.path?.map(on) ?? [on(way), on(nearestOnHull(fort, way.x, way.y))] });
       const at = on(way);
       if (text) beside(text, at.x, at.y + 26);
     };
-    const byBoat = (from, to, n = 1) => to.fort && (from.isBoat || (!from.fort && boarding.transferTerms(from, to, 0, 0, 0, this.ships).by(n) === 'boat'));
+    const byBoat = (from, to) => to.fort && (from.isBoat || (!from.fort && boarding.transferTerms(from, to).mode === 'boat'));
     if (this.phase === 'planning') {
-      // Choosing whom to send hands to: the way a boat would take to each battery he may choose (a battery's a frame, as working it out the first time takes a
-      // moment); and, with one chosen, to that, and, faint, by wherever else there's a way up to it.
-      const { send, boat: pulled, from: sender, targets: mayGo = [] } = this.picking ?? {};
-      const giver = pulled ?? (send ? sender : null), [one, other] = this.sheetOf && !this.sheetOf.tow ? this.sheetOf.ships : [];
-      if (giver) {
-        let fresh = 0;
-        for (const s of mayGo) if (byBoat(giver, s) && (boarding.knowsWay(s) || !fresh++)) landing(giver, s, null);
-      } else if (other && byBoat(one, other)) landing(one, other, 'Landing', true);
-      const shown = (from, to) => (giver === from && mayGo.includes(to)) || (one === from && other === to);
+      // A battery chosen to send hands to: the way the boats would take to it, and, faint, by wherever else there's a way up to it. (Till he's chosen one, no way is
+      // shown to any.)
+      const [one, other] = this.sheetOf && !this.sheetOf.tow ? this.sheetOf.ships : [];
+      if (other && byBoat(one, other)) landing(one, other, 'Landing', true);
+      const shown = (from, to) => one === from && other === to;
       for (const ship of this.fleetOf(this.planTeam ?? 'player')) {
         for (const t of ship.orders.transfers ?? []) {
-          const ashore = byBoat(ship, t.to, t.n);
+          const ashore = byBoat(ship, t.to);
           if (ashore && shown(ship, t.to)) continue;
           (ashore ? landing : ship.fort && t.to.fort ? trail : line)(ship, t.to, `👤 ${t.n}`);
         }
       }
+      // (Boats going along together have one line between them, from the foremost.)
+      const told = new Set();
       for (const boat of boarding.boats) {
-        if (boat.team !== this.planTeam || !boat.orders.to || shown(boat, boat.orders.to)) continue;
-        (boat.orders.to.fort ? landing : line)(boat, boat.orders.to, `👤 ${boat.men.filter((c) => c.alive).length}`);
+        const { to } = boat.orders;
+        if (boat.team !== this.planTeam || !to || told.has(boat)) continue;
+        const all = boarding.companyOf(boat).filter((b) => b.orders.to === to), off = (b) => Math.hypot(b.x - to.x, b.y - to.y);
+        all.forEach((b) => told.add(b));
+        if (all.some((b) => shown(b, to))) continue;
+        (to.fort ? landing : line)(all.reduce((a, b) => (off(b) < off(a) ? b : a)), to, `👤 ${all.reduce((n, b) => n + b.party.length, 0)}`);
       }
       // Tow lines ordered: a line to the ship it's for till it's made fast, and, for the ship in hand alone (with a
       // fleet's the map is too crowded to read), what will come of it this turn. They stay while he chooses a ship for another
@@ -4403,7 +4485,7 @@ export class Game {
       // Choosing whom to throw it to: only the colour of the line about each hull says whether it would reach her.
       if (this.picking?.mark) label(`Tap ${this.picking.targets.some((s) => s.seemsNeutral) ? 'a ship' : 'an enemy'} to fire on first`, this.viewport.w / 2, 100);
       if (this.picking?.send) label(!this.picking.from.fort ? 'Tap a ship to send hands to' : this.picking.targets.some((s) => !s.fort) ? 'Tap a battery, or a ship outlined' : 'Tap a battery to send hands to', this.viewport.w / 2, 100);
-      if (this.picking?.boat) label('Tap her new ship', this.viewport.w / 2, 100);
+      if (this.picking?.boat) label(this.picking.targets.some((s) => s.fort) ? 'Tap a ship or battery' : 'Tap a ship: their own takes them back', this.viewport.w / 2, 100);
       if (this.picking?.tow || this.picking?.grapple) {
         label(this.picking.tow ? `Tap a ship for the ${this.picking.from.name} to tow` : 'Tap a ship, or the sea for any in reach', this.viewport.w / 2, 100);
         for (const s of this.picking.targets) {
@@ -4439,7 +4521,7 @@ export class Game {
     const seen = this.views.filter((v) => !v.gone && !v.hidden).map((v) => v.ship).filter((s) => !s.sinking);
     this.chartView?.drawShips(ctx, cam, seen, this.combat.boarding.boats);
     if (this.#choosing) this.#drawTransfers(ctx, cam);
-    for (const v of this.views) v.keep(cam, this.time, dt);
+    for (const v of [...this.views, ...this.boatViews.values()]) v.keep(cam, this.time, dt);
   }
 
   /**
@@ -4470,13 +4552,13 @@ export class Game {
     const choosing = this.#choosing;
     const overlays = choosing ? [] : [...this.overlays.values()].filter((o) => o.visible);
     ctx.imageSmoothingEnabled = false;
-    const { rafts, boats } = this.combat.boarding;
+    const { rafts } = this.combat.boarding;
     const spot = (o, reach) => cam.inSight(o.x, o.y, reach, SIGHT_PAD) && { ...cam.toScreen(o.x, o.y), s: cam.scale, time: this.time };
     layShadows(ctx, (g) => {
       // Those going down first: their shadows are paled on the layer, which mustn't touch another's (`ShipArt.drawShadow`).
       for (const down of [true, false]) for (const v of this.views) if (Boolean(v.ship.sinking) === down) v.drawShadow(g, cam, this.time);
       for (const r of rafts) { const at = spot(r, RAFT_SIGHT); if (at) shadeRaft(g, r, at); }
-      for (const b of boats) { const at = spot(b, BOAT_SIGHT); if (at) shadeBoat(g, b, at); }
+      for (const v of this.boatViews.values()) v.drawShadow(g, cam);
       this.fireworks.drawShadows(g, cam, pr);
     });
     for (const o of overlays) o.drawFans(ctx, cam);
@@ -4507,10 +4589,8 @@ export class Game {
       }
       drawRaft(ctx, r, { ...at, toward, coming: (c) => this.overboard.has(c) });
     }
-    for (const boat of boats) {
-      const at = spot(boat, BOAT_SIGHT);
-      if (at) drawBoat(ctx, boat, at);
-    }
+    this.anchors.draw(ctx, cam, this.ships.filter((s) => cam.inSight(s.x, s.y, s.plan.length + ANCHOR_SIGHT) && !this.#unseen(s)));
+    for (const v of this.boatViews.values()) v.draw(ctx, cam, this.time, dt);
     this.overboard.drawLow(glass);
     for (const v of this.views) v.draw(ctx, cam, this.time, dt);
     const night = lightNow() === 'night';
@@ -4521,6 +4601,7 @@ export class Game {
       for (const lamp of this.land?.lamps ?? []) drawLamp(ctx, cam, this.time, lamp);
       this.effects.drawGlow(ctx, cam);
     }
+    for (const v of this.boatViews.values()) v.drawCrossing(ctx);
     for (const v of this.views) v.drawCrossing(ctx);
     this.ashore?.drawHigh(ctx, cam, pr);
     this.overboard.drawHigh(glass);

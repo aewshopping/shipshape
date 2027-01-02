@@ -89,6 +89,7 @@ export function sendOut(ships, errand, zone, others = [], land = null, night = f
     s.errand = { kind: s.moored ? 'anchor' : kind === 'passage' && s !== lead ? 'escort' : s === lead ? kind : kind === 'cruise' ? 'escort' : kind, lead, station: stationOf(k), ground, mark: s === lead ? mark : null, spot: null, turns: 0 };
     s.inLine = false;
     s.speed = s.ownSpeed = s.errand.kind === 'anchor' ? 0 : ERRAND.pace * Math.min(s.topSpeedAt(s.heading), lead.topSpeedAt(lead.heading));
+    if (s.errand.kind === 'anchor') s.lieAtAnchor();
     s.command = commandFromUV(holdSpeedU(s), 0, s);
   }
   return watch;
@@ -108,6 +109,7 @@ function post(ships, stations, watch, others, land) {
     s.errand = { kind: s.moored || (stations[s.name] && !route) ? 'anchor' : route ? 'route' : 'escort', lead, station: stationOf(k), route, out, leg: 0, mark: null };
     s.inLine = false;
     s.speed = s.ownSpeed = s.errand.kind === 'anchor' ? 0 : ERRAND.pace * s.topSpeedAt(s.heading);
+    if (s.errand.kind === 'anchor') s.lieAtAnchor();
     s.command = commandFromUV(holdSpeedU(s), 0, s);
   }
   return watch;

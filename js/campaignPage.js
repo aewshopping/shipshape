@@ -61,7 +61,7 @@ export function voyageWords(campaign) {
 export const pageWords = ({ word, goal }) => [word, goal && !goal.away ? `To win: ${goalWords(goal).replace(/^./, (c) => c.toLowerCase())}.` : ''].filter(Boolean).join(' ');
 
 /** What's to be replaced in the fleet, in words: "3 guns, 1 mast", or nothing. */
-const hurtWords = ({ guns, masts }) => [guns ? plural(guns, 'gun') : '', masts ? plural(masts, 'mast') : ''].filter(Boolean).join(', ');
+const hurtWords = ({ guns, masts, boats }) => [guns ? plural(guns, 'gun') : '', masts ? plural(masts, 'mast') : '', boats ? plural(boats, 'boat') : ''].filter(Boolean).join(', ');
 
 /** Where to go once the Armament's beaten. */
 const ON = 'Now for Toulon, and Nelson.';

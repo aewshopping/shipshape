@@ -66,10 +66,10 @@ export function shipDetails(root, s, back) {
   const d = fit(designOf(s.hull, { ...s, crew: s.hands || fullHands(s) })), st = deriveStats(d), h = HULLS[s.hull];
   const ship = new Ship({ name: s.name, team: 'player', x: 0, y: 0, heading: 0, ...shipOptions(d) });
   if (s.hurt) ship.comeHurt(s.hurt);
-  const sorts = sortsOf(ship, d), masts = s.hurt?.masts.length ?? 0;
+  const sorts = sortsOf(ship, d), masts = s.hurt?.masts.length ?? 0, boats = s.hurt?.boats ?? 0;
   page(root, s.name, `<div class="pick-ship">
     <div class="half"><canvas class="pick-pic"></canvas><p class="hint pick-cap">${h.name}: ${formOf(st, h)}</p><div class="pick-bars" role="img"></div><p class="hint pick-key">The marks show a frigate as built.</p>
-      <p class="details-crew">Full crew ${fullHands(s)}, room for ${mostHands(s)}. She can’t sail with fewer than ${leastHands(s)}.</p>${masts ? `<p class="details-hurt">${plural(masts, 'mast')} lost, with only a jury rig in ${masts > 1 ? 'their' : 'its'} place.</p>` : ''}</div>
+      <p class="details-crew">Full crew ${fullHands(s)}, room for ${mostHands(s)}. She can’t sail with fewer than ${leastHands(s)}.</p>${masts ? `<p class="details-hurt">${plural(masts, 'mast')} lost, with only a jury rig in ${masts > 1 ? 'their' : 'its'} place.</p>` : ''}${boats ? `<p class="details-hurt">${plural(boats, 'boat')} lost, of ${st.boats}.</p>` : ''}</div>
     <div class="half"><h3 class="details-head">Her guns</h3>${sorts.length ? `${sorts.map(gunRow).join('')}<p class="hint">The marks show a frigate’s 12-pounder. ${reachOf(sorts)}</p>` : '<p>None. She can ram, grapple and board, or run.</p>'}
       <h3 class="details-head">How she handles</h3><p class="hint pick-note">${notes(d, st, true)}</p></div></div>`, back);
   showBars(root.querySelector('.pick-bars'), st, d);

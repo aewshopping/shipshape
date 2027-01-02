@@ -845,7 +845,7 @@ const CHECKS = {
     return bad;
   },
 
-  /** Its last gun gone, its people get away to another battery if they can walk to one, never by water nor to a ship that isn't theirs, and then it strikes; and it's no matter how few they are till then. */
+  /** Its last gun gone, its people get away to another battery if they can walk to one, never by water, or to a friendly ship whose boats come for them, and then it strikes; and it's no matter how few they are till then. */
   'F4 silenced, it gives up': (hull, d) => {
     const bad = [];
     const flat = { dx: 0, dy: 0, height: () => 5, rise: () => 0, survey: { works: [], bluffs: [], town: null, stony: () => false, chart: { at: () => 5 } } }; // (all of it dry land)
@@ -864,7 +864,7 @@ const CHECKS = {
       if (!s.struck) bad.push(friend ? `with a friendly ${by} by, it never struck` : 'alone, it never struck');
       if (shore && o.board.crewAlive <= had) bad.push('nobody got away to the other battery');
       if (friend === 'battery' && !shore && o.board.crewAlive > had) bad.push('its people went to a battery they can\'t walk to');
-      if (friend === 'frigate' && o.board.crewAlive > had) bad.push('its people got away to a ship');
+      if (friend === 'frigate' && o.board.crewAlive <= had) bad.push('no boat took its people off to the ship');
     }
     // Emptied to the last man, its colours still fly, and it fires nothing.
     const s = build(d), o = build(designOf('frigate'), { team: 'enemy', x: 60, idBase: 200 });

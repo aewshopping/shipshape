@@ -26,7 +26,7 @@ import { DUTIES, FIRE, FURNACE, HOLD, SURGEON, SKILLS, skillDoes, servesFor, TUR
 import { fitness, legsOf, workLeft, driveOf } from './shipboard.js';
 import { fightStrength, handsAtHome, crewByDuty, muster, outnumbered } from './boarding.js';
 import { portrait } from './crewArt.js';
-import { DISMOUNTED, LEAK, LEAKS, PUMP, WALL, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, FLAME, HEAVE, OVERBOARD, AXE, JURY_MAST, PLANK, DUTY_ICONS, HAND, SKILL_ICONS, TRUMPET } from './icons.js';
+import { DISMOUNTED, LEAK, LEAKS, PUMP, WALL, SAIL, SHOT_ICONS, UNKNOWN, WHEEL, FLEET_ICON, SHIP_ICON, FLAME, HEAVE, OVERBOARD, AXE, JURY_MAST, PLANK, DUTY_ICONS, BOAT, HAND, SKILL_ICONS, TRUMPET } from './icons.js';
 
 /** Which part of her a spot on deck is, by its distance along her (local x): her bow and quarter are a quarter of her length from her middle. */
 function partOf(x, plan) {
@@ -137,6 +137,7 @@ export class DeckView {
       bar: this.panel.querySelector('.burn'),
     };
     this.lift = null;        // a duty being dragged to a new place (`#liftDuty`)
+    this.boats = this.panel.querySelector('.ds-boats');
     this.gauge = { fill: this.panel.querySelector('.gauge-fill'), mark: this.panel.querySelector('.gauge-mark') };
     this.gunTiles = [];      // a tile for each gun, port then starboard, aft to bow
     this.mastKey = '';       // likewise the masts
@@ -172,7 +173,7 @@ export class DeckView {
     this.command = { can: () => null, robot: () => {}, fleets: () => null, move: () => '', dissolve: () => {}, add: () => '' };
     this.robotBtn = this.panel.querySelector('.deck-robot');
     this.fleetBtn = this.panel.querySelector('.deck-fleets');
-    const pictures = { LEAK, PUMP, WALL, FLAME, HAND, SAIL, TRUMPET, FURNACE: DUTY_ICONS.stokers };
+    const pictures = { LEAK, PUMP, WALL, FLAME, HAND, SAIL, TRUMPET, BOAT, FURNACE: DUTY_ICONS.stokers };
     for (const el of this.panel.querySelectorAll('[data-pix]')) el.innerHTML = pictures[el.dataset.pix];
     this.steps = [...this.panel.querySelectorAll('.deck-step')];
     // Set by the game: turn the panel to the ship before (-1) or after (1) the one on show.
@@ -329,6 +330,12 @@ export class DeckView {
     // Gone down: how many of her people are out there on a raft.
     const adrift = ship.sinking || ship.exploded ? this.adrift(ship) : 0;
     this.#set('crew', adrift ? `${adrift} ${ship.fort ? 'got clear' : 'on a raft'}` : against ? `${hands} v ${all.foes}` : joined ? `${crew} of ${hands}` : `${crew}`, adrift ? 'bad' : crewCls);
+    // Her boats aboard, of those she sailed with.
+    const carries = ship.stats.boats ?? 0, gone = ship.sinking || ship.exploded;
+    this.boats.classList.toggle('hidden', !carries || gone);
+    this.#set('boats', ship.boats < carries ? `${ship.boats}/${carries}` : `${carries}`, ship.boatsLost ? 'bad' : ship.boats < carries ? 'warn' : '');
+    const said = `Her boats: ${ship.boats} of ${carries} aboard${ship.boatsLost ? `, ${ship.boatsLost} lost` : ''}`;
+    if (this.boats.title !== said) this.boats.title = said;
     style(this.gauge.fill, 'width', pct((adrift || hands) / full));
     style(this.gauge.mark, 'left', pct(least / full));
     this.#cls(this.gauge.fill, adrift ? 'bad' : crewCls);

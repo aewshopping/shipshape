@@ -28,7 +28,7 @@
 // Coordinates are the ship's local frame: x forward (bow +17.5, stern -16.5),
 // y to starboard (port is negative y). Pure logic: no rendering.
 
-import { GUNS, GUN_WEIGHTS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDES, BOW, BATTERIES, DUTIES, CARPENTRY, GRAPPLE, MELEE, SURGEON, HEAVE, CUT_AWAY, JURY, BAIL, HELM, FIRE, SCUTTLE, MORTAR, FURNACE, FORT, SKILLS, SKILL_LEVELS, isRound, servesFor } from './config.js';
+import { GUNS, GUN_WEIGHTS, AMMO, CREW, HOLD, RIG, SHOT, MUSKET, TURN_TIME, SIDES, BOW, BATTERIES, DUTIES, CARPENTRY, GRAPPLE, MELEE, SURGEON, HEAVE, CUT_AWAY, JURY, BAIL, HELM, FIRE, SCUTTLE, MORTAR, FURNACE, FORT, TRANSFER, SKILLS, SKILL_LEVELS, isRound, servesFor } from './config.js';
 import { FRIGATE_PLAN } from './deckPlan.js';
 import { behind } from './fortPlan.js';
 import { Blaze, STUCK, damped, kindled } from './fire.js';
@@ -261,6 +261,7 @@ export class Shipboard {
     this.captainMourned = false; // set once his fall has been reported
     this.dogged = false;         // a rowing boat's people: the last of them goes for the enemy himself, captain or no
     this.guests = new Set();     // the men of other ships now reckoned aboard her, boarders and prisoners (kept by `Hand`)
+    this.boat = null;            // the ship's boat this is the deck of, if it's one's (`Boat`, boats.js): her people are all some ship's crew, lent to her
     this.others = [];            // every other ship's deck plan in the fight: their boarders may stand on ours
     this.duties = [...DUTIES];   // the captain's order of jobs for the hands, most urgent first
     this.assignTimer = 0;
@@ -278,8 +279,8 @@ export class Shipboard {
    * wheel, or failing any aboard her, one away boarding, who makes for home (boarding.js). He keeps it, too, should the first be brought round, who's then the one standing ready.
    */
   succeed() {
-    const here = (c) => c.alive && !c.prisoner && !c.raft && this.crew.includes(c);
-    if (this.plan.fort || here(this.captain)) return;
+    const here = (c) => c.alive && !c.prisoner && !this.adrift(c) && this.crew.includes(c);
+    if (this.plan.fort || this.boat || here(this.captain)) return;
     const off = (c) => (c.crossing || c.aboard ? 1e3 : 0) + Math.hypot(c.x - this.helm.x, c.y);
     const next = this.crew.filter((c) => c !== this.captain && c.captain && c.team === this.captain.team && here(c)).sort((a, b) => off(a) - off(b))[0];
     if (!next) return;
@@ -290,6 +291,11 @@ export class Shipboard {
 
   // ------------------------------------------------------------- queries
 
+  /** Whether one of her crew is off her in a boat, on a raft or on foot ashore (in a boat's own people, only one who isn't in her). */
+  adrift(c) {
+    return !!c.raft && c.raft !== this.boat;
+  }
+
   /** The side whose people work her: her captain's, or in a battery, which has none, its own (`team`, kept by `Ship`: once it's taken, its old people are still among its crew, below). */
   get mannedBy() {
     return this.captain?.team ?? this.team;
@@ -298,7 +304,7 @@ export class Shipboard {
   /** What her captain's good at (`SKILLS`), each by its key with its level: nothing, with none in command of her, or him down. */
   get skills() {
     const c = this.captain;
-    return c?.skills && c.alive && !c.prisoner && !c.raft ? c.skills : NO_SKILLS;
+    return c?.skills && c.alive && !c.prisoner && !this.adrift(c) ? c.skills : NO_SKILLS;
   }
 
   /** How many times over a thing's done aboard her for having the captain she has: 1, but for what he's good at. */
@@ -311,7 +317,7 @@ export class Shipboard {
   /** Her hands still in the fight: alive, not taken prisoner, not cast adrift. */
   get crewAlive() {
     let n = 0;
-    for (const c of this.crew) if (c.alive && !c.prisoner && !c.raft) n++;
+    for (const c of this.crew) if (c.alive && !c.prisoner && !this.adrift(c)) n++;
     return n;
   }
 
@@ -331,7 +337,7 @@ export class Shipboard {
    */
   onDeck() {
     const here = [];
-    for (const c of this.crew) if (!c.aboard && !c.prisoner && !c.raft) here.push(c);
+    for (const c of this.crew) if (!c.aboard && !c.prisoner && !this.adrift(c)) here.push(c);
     for (const c of this.#strangers()) if (!c.prisoner && !c.raft) here.push(c);
     return here;
   }
@@ -388,7 +394,7 @@ export class Shipboard {
 
   /** Water per second her bailers are throwing out with buckets right now. */
   get bailing() {
-    return this.bailers * BAIL.rate;
+    return this.bailers * BAIL.rate * (this.plan.open ? BAIL.open : 1);
   }
 
   get workingPumps() {
@@ -414,7 +420,7 @@ export class Shipboard {
   /** What her men at the oars pull together now: each at his bench, by his `fitness`. */
   get rowing() {
     let f = 0;
-    for (const c of this.crew) if (c.alive && c.job === 'rower' && c.atPost && !c.aboard && !c.crossing) f += fitness(c);
+    for (const c of this.crew) if (c.alive && c.job === 'rower' && c.atPost && !c.aboard && !c.crossing && !this.adrift(c)) f += fitness(c);
     return f;
   }
 
@@ -719,6 +725,7 @@ export class Shipboard {
 
   /** The ball's work on her (`shotHit`). */
   #shot({ lx, ly, h, dx, dy, ammo, rangeFrac, from = null, bore = 1, hit = 1, clean = false }) {
+    const { plan } = this;
     const kind = AMMO[ammo];
     const mult = rangeMult(rangeFrac);
     const res = { leak: 0, killed: 0, gunsLost: 0, pumpsLost: 0, helmLost: false, mastsDown: [] };
@@ -892,7 +899,7 @@ export class Shipboard {
    * the marksman, if he's on this deck himself.
    */
   musketHit({ ox, oy, dx, dy, dist, level = true, by = null }) {
-    const end = dist + 4;
+    const end = dist + MUSKET.past;
     if (this.plan.fort && !(by && this.onDeck().includes(by))) {
       const at = this.plan.entry(ox, oy, dx, dy);
       if (at.face !== 'deck' && this.wallMet(at.x, at.y, dx, dy)) level = false; // into the wall
@@ -918,6 +925,20 @@ export class Shipboard {
       killed = 1;
     }
     return { killed, hit: !!hit };
+  }
+
+  /**
+   * Whether a marksman of `team` at local (ox, oy) has a clear shot at a man `dist` off along (dx, dy): none of his own side on this
+   * deck in the way, nor close beyond, where a ball that missed would strike him. `by` is the marksman himself.
+   */
+  clearShot({ ox, oy, dx, dy, dist, team, sway, by }) {
+    for (const c of this.onDeck()) {
+      if (c.team !== team || !c.alive || c.crossing || c === by) continue;
+      const t = (c.x - ox) * dx + (c.y - oy) * dy;
+      if (t < 0 || t > dist + MUSKET.past) continue;
+      if (Math.abs((c.x - ox) * dy - (c.y - oy) * dx) < MUSKET.clear + sway * t) return false;
+    }
+    return true;
   }
 
   /** Marksmen at the rail, or standing to repel boarders, with a loaded musket. */
@@ -981,7 +1002,7 @@ export class Shipboard {
     const ty = t.y + (c.nudge?.y ?? 0);
     // A man on a wooden leg stumps along behind; and on charred deck they all tread with care.
     c.careful = !!deck.blaze && !c.crossing && deck.blaze.cellAt(c.x, c.y).burnt;
-    const step = CREW.runSpeed * (c.careful ? FIRE.careful : c.job === 'firefighter' ? FIRE.run : c.job === 'flee' ? FORT.run / CREW.runSpeed : 1) * fitness(c) * dt;
+    const step = CREW.runSpeed * (c.careful ? FIRE.careful : c.job === 'firefighter' ? FIRE.run : c.job === 'flee' ? FORT.run / CREW.runSpeed : c.transfer && c.job === 'transfer' ? TRANSFER.hurry : 1) * fitness(c) * dt;
     // Up or down between her decks, by a ladder; and round any fire aboard, and what it has burnt through.
     const via = c.crossing ? null : deck.blaze ? deck.blaze.via(c, tx, ty, c.job === 'firefighter' || c.job === 'flee') : deck.plan.viaLadder(c.x, c.y, tx, ty);
     if (via === STUCK) {
@@ -1023,6 +1044,7 @@ export class Shipboard {
    */
   updateAway(dt) {
     for (const c of this.crew) {
+      if (c.raft?.board) continue; // off in a boat, he's her board's to see to
       if (!c.alive) {
         c.deadFor += dt;
         continue;
@@ -1061,10 +1083,11 @@ export class Shipboard {
     }
     this.helm.hand = null;
     for (const c of this.crew) {
+      if (c.raft?.board && c.raft !== this.boat) continue; // off in a boat, he's her board's to see to
       if (!c.alive) c.deadFor += dt;
       else c.firedAge += dt;
       // Prisoners and men adrift do nothing; a man fighting hand to hand stands his ground.
-      if (!c.alive || c.prisoner || c.raft || c.fight || c.crossing) continue;
+      if (!c.alive || c.prisoner || this.adrift(c) || c.fight || c.crossing) continue;
       if (c.job === 'firefighter' && c.task) this.#bucket(c);
       if (c.job === 'stoker' && c.task) this.#carry(c);
       const t = this.#walk(c, dt);
@@ -1298,7 +1321,7 @@ export class Shipboard {
           break;
         }
         const h = t.target;
-        h.leak = Math.max(0, h.leak - (HOLD.plugRate + HOLD.plugFrac * h.leak) * dt * pace * this.boon('plug'));
+        h.leak = Math.max(0, h.leak - (HOLD.plugRate + HOLD.plugFrac * h.leak) * dt * pace * this.boon('plug') * (this.plan.open ? HOLD.openPlug : 1));
         if (h.leak <= 0) h.patched = true;
         break;
       }
@@ -1351,7 +1374,7 @@ export class Shipboard {
     // The hands to share out, the captain among them: men who have boarded the
     // enemy, been taken or are fighting hand to hand aren't to be had. Men told
     // off to cross to another ship are hers no longer, to be had for anything else.
-    const alive = this.crew.filter((c) => c.alive && !c.aboard && !c.prisoner && !c.raft && !c.fight && !c.crossing && !c.transfer);
+    const alive = this.crew.filter((c) => c.alive && !c.aboard && !c.prisoner && !this.adrift(c) && !c.fight && !c.crossing && (!c.transfer || this.boat));
     // A battery about to be blown up: every man of them makes for the open back of it, and out (`#runClear` in boarding.js).
     if (this.fleeing) {
       for (const c of alive) {
@@ -1587,7 +1610,7 @@ export class Shipboard {
     // Rowers to the benches, the middle pair first (where an oar pulls best), a pair at a time so she pulls even;
     // an odd man pulls the one oar he can, her captain too. A man alone in a boat sits amidships with one in each hand.
     // Struck, she lies still: nobody pulls an oar.
-    const alone = !!this.plan.scull && this.crew.filter((c) => c.alive && !c.aboard && !c.prisoner && !c.raft).length === 1;
+    const alone = !!this.plan.scull && this.crew.filter((c) => c.alive && !c.aboard && !c.prisoner && !this.adrift(c)).length === 1;
     if (alone && !struck) addSome(rank('oars'), slot('scull', 'rower', this.plan.scull.x, this.plan.scull.y, this.plan.scull, 'oars'));
     const benches = struck || alone ? [] : this.plan.benches;
     for (let i = 0; i + 1 < benches.length; i += 2) {
@@ -1601,7 +1624,7 @@ export class Shipboard {
     // rail and over the side. Her own come first.
     let k = 0;
     for (const d of this.onDeck()) {
-      if (d.alive || d.gone || d.crossing || d.prisoner || d.raft) continue;
+      if (d.alive || d.gone || d.crossing || d.prisoner || this.adrift(d)) continue;
       const drag = d.care?.drag ?? this.pastSaving(d);
       const p = this.#surgeonSpot(d);
       add(rank('surgeon') + (drag ? 0.3 : 0) + (k++) * 1e-4, slot(`sg${d.team}${d.id}`, 'surgeon', p.x, p.y, d, 'surgeon'));

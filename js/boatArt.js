@@ -1,22 +1,21 @@
-// A ship's boat pulling across between ships, in pixel art: a clinker-built
+// The little boat on the beach where a campaign begins (`beach.js`; the boats ships carry are rowing boats like any, drawn by `ShipArt`), in pixel art: a clinker-built
 // hull seen from above, pointed at the bow and square at the transom, her
 // thwarts across her, a coxswain in the stern sheets facing forward and the
 // hands at the oars facing aft, every man drawn upright on the screen as he
 // is on a deck, in his own ship's colours. The oars swing through their
 // stroke as the boat goes, and her side's pennant streams from her transom.
 //
-// Only draws: where she's bound and who is in her are boarding.js's business.
+// Only draws: where she's bound and who is in her are beach.js's business.
 
 import { RAMPS, SHADE, word, onRelight } from './palette.js';
 import { ART_UNIT as U, MEN_AT, canvasOf } from './pixels.js';
 import { ART, bake, BOAT_PENNANT, TEAM_RAMP } from './sprites.js';
 import { drawMan, dotColour, viewFor } from './crewArt.js';
 import { fallOf, shaded } from './shadows.js';
-import { TRANSFER } from './config.js';
 
 const R = RAMPS;
-const L = TRANSFER.boatLength;
-const W = TRANSFER.boatBeam;
+const L = 7;   // her length...
+const W = 2.6; // ...and beam, in units
 /** The thwarts the rowers sit on, from forward aft (units along her from her middle), and the coxswain's seat. */
 const THWARTS = [2.1, 0.8, -0.5, -1.8];
 const COX = -2.85;
