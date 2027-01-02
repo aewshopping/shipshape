@@ -1,0 +1,25 @@
+/* A scene played out on the map with nothing else to look at: everything of the page's but whoever's speaking is put away, and the picture drawn in between two dark bands. */
+.cut-scene #hud,
+.cut-scene #controls,
+.cut-scene #labels,
+.cut-scene #speed-tag,
+.cut-scene #sheet,
+.cut-scene #deck-panel,
+.cut-scene #stage-frame,
+.cut-scene #map-progress { visibility: hidden; }
+.cut-scene #app::before,
+.cut-scene #app::after {
+  content: '';
+  position: absolute;
+  z-index: 3;
+  left: 0;
+  right: 0;
+  height: 9vh;
+  background: #04121c;
+  pointer-events: none;
+  animation: band 0.5s ease-out;
+}
+.cut-scene #app::before { top: 0; }
+.cut-scene #app::after { bottom: 0; }
+@keyframes band { from { height: 0; } }
+@media (prefers-reduced-motion: reduce) { .cut-scene #app::before, .cut-scene #app::after { animation: none; } }

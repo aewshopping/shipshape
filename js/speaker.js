@@ -27,6 +27,7 @@ export const SPEAKERS = {
   softy: 'Thomas Softy, first mate',
   bouillabaisse: 'Amiral Bouillabaisse',
   nelson: 'Rear-Admiral Nelson',
+  hands: 'All hands',
   governor: 'The Governor of Gibraltar',
   bey: 'Selim Bey, of the batteries',
 };

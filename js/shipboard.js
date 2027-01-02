@@ -1594,7 +1594,7 @@ export class Shipboard {
     // time, up to six about it (fewer take longer); then repair the canvas on
     // masts that are still standing.
     for (const m of this.masts) {
-      if (m.up || m.jury) continue;
+      if (m.up || m.jury || this.laidUp) continue;
       addSome(carpentry('sails') + m.id * 1e-3, ...Array.from({ length: JURY.crew }, (_, k) => {
         const at = this.#juryRiggerSpot(m, k);
         return slot(`j${m.id}.${k}`, 'rigger', at.x, at.y, m, 'carpenters');
@@ -2359,14 +2359,18 @@ export class Shipboard {
     return { guns: this.guns.filter((g) => !g.working).map((g) => g.id), masts: this.masts.filter((m) => !m.up || m.jury).map((m) => m.id) };
   }
 
-  /** Begin a battle with what the last one did (`hurts`) not made good: those guns gone from her deck, and jury rigs for those masts. */
-  comeHurt({ guns, masts }) {
+  /** Begin a battle with what the last one did (`hurts`) not made good: those guns gone from her deck, and jury rigs for those masts. Or `bare`: every mast out of her, and nobody in any haste to step others while she's `laidUp` at her moorings in her own side's hands; whoever takes her must rig what they can. */
+  comeHurt({ guns, masts }, bare = false) {
     for (const g of this.guns) {
       if (!guns.includes(g.id)) continue;
       Object.assign(g, { working: false, over: true });
       this.overboard++;
     }
     for (const m of this.masts) if (masts.includes(m.id)) Object.assign(m, { jury: true, raising: 1 });
+    if (bare) {
+      for (const m of this.masts) Object.assign(m, { up: false, bare: true, hp: 0, cloth: 0 });
+      this.laidUp = true;
+    }
   }
 
   /**
@@ -2400,7 +2404,7 @@ export class Shipboard {
     if (m.up || m.jury) return;
     m.raising = Math.min(1, m.raising + work / m.raiseWork);
     if (m.raising < 1) return;
-    Object.assign(m, { up: true, jury: true, hp: 1, cloth: 1, charred: false });
+    Object.assign(m, { up: true, jury: true, hp: 1, cloth: 1, charred: false, bare: false });
     this.notices.push({ type: 'jury', mast: m, x: m.x, y: 0 });
   }
 

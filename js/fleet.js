@@ -727,8 +727,9 @@ function layHarbour({ neutral, ...sides }, chart) {
   zones[holder].open = true;
   layDefault(attack, usual);
   laid.push(...attack);
-  moor(ships, port.moorings);
-  moor(neutral, port.traders);
+  moor(ships, [...(chart.berths ?? []), ...port.moorings]);
+  if (chart.sally) for (const s of ships) s.riding = false; // (they've been waiting for him)
+  moor(neutral, [...(chart.traders ?? []), ...port.traders]);
   if (neutral.length) zones.neutral = zones[holder];
   return zones;
 }

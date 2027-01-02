@@ -299,6 +299,7 @@ export class Combat {
     this.tows = []; // tow lines between ships of one side (`Tow`, tow.js)
     this.heaving = new Map(); // ship id -> her hand about to throw one: seconds he's stood ready (`t`), and where he judges she'll meet her consort (`at`, `age` seconds ago)
     this.land = null; // the island lying off the battle (`Island`, chart.js), if there is one
+    this.way = null;  // the one way the player may leave it by, in a battle of the campaign that has one (`WayOut`, wayout.js)
   }
 
   reset() {
@@ -312,6 +313,7 @@ export class Combat {
     this.beside.clear();
     this.tows.length = 0;
     this.heaving.clear();
+    this.way = null;
     this.boarding.reset();
   }
 
@@ -416,7 +418,7 @@ export class Combat {
     const boats = this.boarding.boats;
     for (const ship of ships) {
       if (!ship.alive) continue;
-      const enemyBoats = ship.neutral ? [] : boats.filter((b) => b.alive && b.side !== ship.side && !b.guise);
+      const enemyBoats = ship.neutral || ship.unaware ? [] : boats.filter((b) => b.alive && b.state !== 'ashore' && b.side !== ship.side && !b.guise);
       if (!ship.foes?.length && !enemyBoats.length) continue;
       // Ships not to be fired on: friends, neutrals (or any who passes for one), and any ship out of the fight that isn't going down.
       const blockers = ships.filter((o) => o !== ship && o.sinkTime < 3 && !(o.alive && ship.knowsFoe(o)));
@@ -1050,7 +1052,7 @@ export class Combat {
   }
 
   /**
-   * Whether she gets clear away this step: her middle off the edge of the map (any edge), no line holding her,
+   * Whether she gets clear away this step: her middle off the edge of the map (any edge, unless there's only the one way out for her side, `way`), no line holding her,
    * no enemy standing on her deck, and none of her people crossing between ships or on another deck (she waits for them).
    * A boat of hers already away doesn't keep her: its men pull on for wherever they were sent, and a boat that
    * was making for her turns back for a friend (`#haven` in boarding.js). On a tow line she waits over the edge for
@@ -1063,7 +1065,7 @@ export class Combat {
 
   /** Whether nothing of the fight or her people's comings and goings keeps her on the map. */
   #mayLeave(s) {
-    if (s.lash) return false;
+    if (s.lash || (this.way && s.team === 'player' && !this.way.off(s))) return false;
     for (const c of s.board.onDeck()) if (c.alive && !c.prisoner && c.team !== s.team) return false;
     return !s.board.crew.some((c) => c.alive && !c.prisoner && !c.raft && (c.crossing || (c.aboard && c.aboard !== s.board)));
   }

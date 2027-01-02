@@ -5,7 +5,7 @@
 
 import { adviceOn, picksFor } from './advice.js';
 import { HULLS, SKILLS, skillBrief, skillDoes } from './config.js';
-import { SPACES, called, fullHands, leastHands, mostAt, mostHands } from './campaign.js';
+import { SPACES, allSail, called, floatsAt, fullHands, leastHands, mostAt, mostHands } from './campaign.js';
 import { CAPTAINS } from './captains.js';
 import { shipCard } from './cardArt.js';
 import { backdrop, portrait } from './crewArt.js';
@@ -62,9 +62,10 @@ export function faceOf(card, item, name) {
  */
 export function showDeck(root, campaign, place, { title = '', word = '', onChange, onFight, onBack, sound = () => {} }) {
   const most = place ? mostAt(place, campaign) : SPACES, name = campaign.name ?? 'The Admiral';
-  if (campaign.deck.some((d, k) => k >= most && (d.ship || d.captain))) { campaign.fitTo(most); onChange(); }
+  const deep = (ship) => !!place && !floatsAt(ship, place, campaign); // (there isn't the water for her there)
+  if (campaign.deck.length < most || campaign.deck.some((d, k) => (k >= most && (d.ship || d.captain)) || (d.ship && deep(campaign.fleet.find((s) => s.name === d.ship))))) { campaign.fitTo(most, place); onChange(); }
   root.innerHTML = `
-    <div class="muster deck-page" data-hand="ship" data-spaces="${most}">
+    <div class="muster deck-page" data-hand="ship" data-spaces="${most > SPACES ? 'many' : most}">
       <header class="muster-head"><h2></h2></header>
       <p class="hint deck-word"></p>
       <main class="deck-table"><div class="deck-said"><p class="deck-words" aria-hidden="true"><b></b><u></u></p><p class="deck-all"></p></div><div class="deck-spaces">${Array.from({ length: most }, (_, k) => `
@@ -119,7 +120,7 @@ export function showDeck(root, campaign, place, { title = '', word = '', onChang
       list.forEach((item, k) => { const c = cardFor(item); if (el.children[k] !== c) el.insertBefore(c, el.children[k] ?? null); });
       el.querySelector('p').textContent = list.length ? '' : kind === 'ship' ? 'Every ship you have is on the table.' : 'Every captain you have is on the table.';
     }
-    for (const [id, b] of cards) if (itemOf(id)) b.classList.toggle('out', spaceOf(itemOf(id)) >= 0);
+    for (const [id, b] of cards) if (itemOf(id)) { b.classList.toggle('out', spaceOf(itemOf(id)) >= 0); b.classList.toggle('deep', !itemOf(id).key && deep(itemOf(id))); }
     man();
     if (!still()) for (const [id, b] of cards) {
       const now = b.getBoundingClientRect(), then = was.get(id);
@@ -162,7 +163,7 @@ export function showDeck(root, campaign, place, { title = '', word = '', onChang
     $('.hand-tabs [data-hand=ship]').textContent = `Ships ${inHand(campaign.fleet)}`;
     $('.hand-tabs [data-hand=captain]').textContent = `Captains ${inHand(campaign.captains)}`;
     for (const t of page.querySelectorAll('.hand-tabs button')) t.setAttribute('aria-selected', String(t.dataset.hand === page.dataset.hand));
-    $('.deck-word').textContent = !sailing.length ? 'Drag a ship to a space.' : say || word || `Room for ${plural(most, 'ship')}. You have ${plural(campaign.hands, 'sailor')}.`;
+    $('.deck-word').textContent = !sailing.length ? 'Drag a ship to a space.' : say || word || `Room for ${place && allSail(place, campaign) ? 'every ship' : plural(most, 'ship')}. You have ${plural(campaign.hands, 'sailor')}.`;
     const go = $('.go');
     if (go) go.disabled = !sailing.length;
   };
@@ -180,6 +181,7 @@ export function showDeck(root, campaign, place, { title = '', word = '', onChang
     let done = true;
     if (space === null) campaign.lift(item);
     else if (item.key) campaign.post(item, space);
+    else if (deep(item)) { done = false; say = `The ${item.name} draws too much water for this place.`; }
     else {
       const out = campaign.fleet.find((s) => s.name === campaign.deck[space].ship);
       done = campaign.lay(item, space);
@@ -260,9 +262,9 @@ export function showDeck(root, campaign, place, { title = '', word = '', onChang
   /** Hold a card up close, with all there is to know of it, and the button that lays it or takes it back. */
   const holdUp = (item) => {
     const kind = kindOf(item), at = spaceOf(item), free = campaign.deck.findIndex((d, k) => k < most && !d[kind]);
-    const lacks = kind === 'ship' && at < 0 ? campaign.short(item) : 0;
-    const act = at >= 0 ? 'Take back' : lacks ? `${plural(lacks, 'sailor')} short` : free < 0 ? 'No space free' : kind === 'ship' ? 'Sail' : 'Take command';
-    look.innerHTML = `<div class="look-card" role="dialog" aria-modal="true"><div class="look-face"></div><div class="look-words"></div><div class="look-foot"><button class="key shut" type="button">Close</button><button class="key main act" type="button"${at < 0 && (free < 0 || lacks) ? ' disabled' : ''}>${act}</button><button class="key more" type="button">View details</button></div></div>`;
+    const sunk = kind === 'ship' && at < 0 && deep(item), lacks = kind === 'ship' && at < 0 && !sunk ? campaign.short(item) : 0;
+    const act = at >= 0 ? 'Take back' : sunk ? 'Too deep for here' : lacks ? `${plural(lacks, 'sailor')} short` : free < 0 ? 'No space free' : kind === 'ship' ? 'Sail' : 'Take command';
+    look.innerHTML = `<div class="look-card" role="dialog" aria-modal="true"><div class="look-face"></div><div class="look-words"></div><div class="look-foot"><button class="key shut" type="button">Close</button><button class="key main act" type="button"${at < 0 && (free < 0 || lacks || sunk) ? ' disabled' : ''}>${act}</button><button class="key more" type="button">View details</button></div></div>`;
     const face = cardFor(item).cloneNode(true), words = look.querySelector('.look-words');
     face.classList.remove('out');
     face.tabIndex = -1;
@@ -379,7 +381,7 @@ export function showDeck(root, campaign, place, { title = '', word = '', onChang
     else if (tab) show(tab.dataset.hand);
     else if (space) show(space.dataset.kind); // (what might go there)
   });
-  $('.best')?.addEventListener('click', () => { say = ''; campaign.muster(most, place ? picksFor(campaign, place).map((p) => p.ship) : []); onChange(); sound('lay'); deal(); });
+  $('.best')?.addEventListener('click', () => { say = ''; campaign.muster(most, place ? picksFor(campaign, place).map((p) => p.ship) : [], place); onChange(); sound('lay'); deal(); });
   $('.back')?.addEventListener('click', () => leave(onBack), { once: true });
   $('.go')?.addEventListener('click', () => leave(onFight), { once: true });
   // Whatever's in his hand and could go in an empty space is what he's shown first.

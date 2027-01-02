@@ -82,6 +82,7 @@
 /* Whoever tells the story of the campaign, over a battle or a page */
 @import url("css/speaker.css");
 @import url("css/beach.css");
+@import url("css/cut-scene.css");
 
 /* Between turns, and after the battle */
 @import url("css/panel.css");

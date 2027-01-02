@@ -1,6 +1,6 @@
 // Game-logic state of a single ship. Rendering lives in shipView.js.
 
-import { ANCHOR, SHIP, GUNS, BOW, facingOf, arcOf, nearestOf, MORTAR, CREW, MUSKET, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE, RAM, GROUND } from './config.js';
+import { ANCHOR, SHIP, GUNS, BOW, facingOf, arcOf, nearestOf, MORTAR, CREW, MUSKET, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE, RAM, GROUND, TOUCH } from './config.js';
 import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor, followTurn, pathPose, pivots, windKept } from './movement.js';
 import { NO_SKILLS, Shipboard } from './shipboard.js';
 import { handled, lightened } from './shipyard.js';
@@ -27,6 +27,8 @@ export class Ship {
     this.team = team; // 'player' | 'enemy' | 'neutral': who commands her now (her captor's, once she sails as his prize)
     this.guise = false; // a neutral whose crew have come over to a side, and who hasn't shown it yet: she still passes for one
     this.shown = false; // set as her people do something hostile: her guise ends that step (`Boarding.unmask`)
+    this.inspired = false; // whether Nelson's been among her people (`inspire`)
+    this.owes = null;      // another ship's people aboard her, to be sent back at the alarm: { to, n } (`planTransfers`)
     this.watch = null;     // the lookout she keeps with her consorts, in a battle where they don't know at first that he's there (`errand.js`)...
     this.errand = null;    // ...and what she's about till they do
     this.wary = new Set(); // as a neutral, the sides that have done her harm: she runs from them
@@ -243,7 +245,14 @@ export class Ship {
     this.lightenedBy = this.board.overboard;
     this.sailedBy = this.board.skills;
     const b = this.board, trim = lightened(this.built, b.guns.filter((g) => g.over), b.masts.filter((m) => m.cut));
-    this.stats = handled(trim, b.boon('sail'), b.boon('oar'), b.boon('turn'));
+    const pace = this.inspired ? TOUCH.pace : 1;
+    this.stats = handled(trim, b.boon('sail') * pace, b.boon('oar') * pace, b.boon('turn'));
+  }
+
+  /** Nelson has been among her people (`TOUCH`): she's the faster, and they the fiercer, for the rest of the battle. */
+  inspire() {
+    this.inspired = true;
+    this.#lighten();
   }
 
   /** She sails as whoever has her can make her (`SKILLS`): asked at the end of every step, so with her captain down what he was good at is gone from her that instant, and before her next move is planned. */
@@ -257,8 +266,8 @@ export class Ship {
   }
 
   /** Begin a battle with the last one's damage still in her (`Shipboard.comeHurt`), and trim her for the guns she hasn't got. */
-  comeHurt(hurts) {
-    this.board.comeHurt(hurts);
+  comeHurt(hurts, bare = false) {
+    this.board.comeHurt(hurts, bare);
     this.boatsLost = Math.min(this.stats.boats ?? 0, hurts.boats ?? 0);
     this.boats = (this.stats.boats ?? 0) - this.boatsLost;
     this.#lighten();
@@ -780,6 +789,9 @@ export class Ship {
     this.speed = this.ownSpeed = way * this.topSpeedAt(this.heading);
   }
 
+  /** Whether she's fighting on his side under officers of her own: a third party to it, never the player's to command or to be shown among his ships. */
+  get allied() { return this.ally && this.team === 'player'; }
+
   /** Those who work her throw out those who had charge of her, and she's `team`'s from now on, guns and all. */
   goOver(team) {
     for (const c of this.board.crew) c.team = team;
@@ -817,6 +829,7 @@ export class Ship {
    */
   commission(team) {
     this.team = this.board.team = team;
+    this.board.laidUp = false;
     this.board.newHands();
     this.board.belayHeave();
     this.board.fightFire();

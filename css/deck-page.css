@@ -39,13 +39,17 @@
   .deck-page[data-spaces="3"] .deck-spaces { gap: 8px; }
   .deck-page[data-spaces="3"] .deck-column { --side: min(126px, calc((100vw - 40px) / 3)); } /* (the breadth for the longest of them in two lines) */
 }
+/* With four of them or more, two and two on a phone, and as many to a row as there's the breadth for on anything wider. */
+.deck-page[data-spaces="4"] .deck-spaces, .deck-page[data-spaces="many"] .deck-spaces { flex-wrap: wrap; justify-content: center; gap: 18px 12px; max-width: 100%; }
+.deck-page[data-spaces="4"] .deck-column, .deck-page[data-spaces="many"] .deck-column { --side: 160px; }
+.deck-page[data-spaces="4"] .crew-card, .deck-page[data-spaces="many"] .crew-card { height: 92px; }
 .good-at { width: 100%; min-height: 74px; display: flex; flex-direction: column; gap: 6px; font-size: 15px; line-height: 17px; }
 .good-at p { display: flex; align-items: flex-start; gap: 5px; margin: 0; min-height: 34px; }
 .good-at i { flex: 0 0 auto; padding: 1px; border-radius: 3px; background: #12384f; }
 .good-at svg { display: block; width: 16px; height: 16px; }
 .good-at span { letter-spacing: -0.02em; }
-.deck-page[data-spaces="2"] .good-at { min-height: 55px; gap: 2px; }
-.deck-page[data-spaces="2"] .good-at p { min-height: 18px; }
+.deck-page:is([data-spaces="2"], [data-spaces="4"], [data-spaces="many"]) .good-at { min-height: 55px; gap: 2px; }
+.deck-page:is([data-spaces="2"], [data-spaces="4"], [data-spaces="many"]) .good-at p { min-height: 18px; }
 .deck-page[data-spaces="1"] .deck-column {
   display: grid;
   width: auto;
@@ -168,6 +172,9 @@
 .playing-card .carries > span { display: flex; align-items: center; gap: 3px; }
 .playing-card .carries img { width: 16px; height: 16px; image-rendering: pixelated; }
 .playing-card.hurt .art::after { content: 'Hurt'; position: absolute; top: 4px; left: 4px; padding: 0 5px; border-radius: 4px; background: #c8202c; color: #fff; font-weight: 700; }
+/* One there isn't the water for where he's bound. */
+.playing-card.deep .art { filter: grayscale(1) brightness(0.75); }
+.playing-card.deep .art::before { content: 'Too deep'; position: absolute; z-index: 1; bottom: 24px; left: 4px; padding: 0 5px; border-radius: 4px; background: #04243a; color: #fff; font-weight: 700; }
 .playing-card.held { z-index: 20; cursor: grabbing; pointer-events: none; box-shadow: 0 14px 24px rgba(0, 0, 0, 0.45); transition: none; }
 
 /* His hand: the ships and the captains, one of them at a time where there isn't the height for both. */

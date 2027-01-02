@@ -15,7 +15,7 @@ export class Watch {
     this.warned = false;
   }
 
-  /** Any of `ships` that she'd sight: another side's, showing it, and no mere merchantman under his wing, who's nothing to be alarmed at. */
+  /** Any of `ships` that she'd sight: another side's, showing it, and no mere merchantman under his wing, nor one of his that passes for something else, who's nothing to be alarmed at. */
   static sights(s, o) {
     return o.alive && o.side && o.side !== s.side && !o.seemsNeutral && !o.neutral && !o.ally;
   }
@@ -86,7 +86,7 @@ export function sendOut(ships, errand, zone, others = [], land = null, night = f
   }
   for (const [k, s] of order.entries()) {
     s.watch = watch;
-    s.errand = { kind: s.moored ? 'anchor' : kind === 'passage' && s !== lead ? 'escort' : s === lead ? kind : kind === 'cruise' ? 'escort' : kind, lead, station: stationOf(k), ground, mark: s === lead ? mark : null, spot: null, turns: 0 };
+    s.errand = { kind: s.moored ? 'anchor' : kind === 'passage' && s !== lead ? 'escort' : s === lead ? kind : kind === 'cruise' ? 'escort' : kind, lead, station: stationOf(k), ground, mark: s === lead || (charge && s.stats.hull?.role) ? mark : null, spot: null, turns: 0 };
     s.inLine = false;
     s.speed = s.ownSpeed = s.errand.kind === 'anchor' ? 0 : ERRAND.pace * Math.min(s.topSpeedAt(s.heading), lead.topSpeedAt(lead.heading));
     if (s.errand.kind === 'anchor') s.lieAtAnchor();
@@ -125,6 +125,12 @@ export function lullAll(ships, sees) {
 /** Where the `k`th of them keeps about their leader: how far round from right ahead of her, radians, and how far off. */
 const stationOf = (k) => [[0, 0], [0.9, ERRAND.apart], [-0.9, ERRAND.apart], [2.5, ERRAND.apart], [-2.5, ERRAND.apart]][Math.min(k, 4)];
 
+/** Where `me` steers for who's to leave the map at `mark`, on its edge: there, and once she's near, on over it and away. */
+export function overEdge(me, mark) {
+  const on = Math.hypot(mark.x - me.x, mark.y - me.y) < ERRAND.over ? 200 : 0, past = (v) => v + (Math.abs(v) >= MAP.half - 5 ? Math.sign(v) * on : 0);
+  return { x: past(mark.x), y: past(mark.y) };
+}
+
 /** Where a ship on an errand is making for this turn (`planned`: those of her side whose moves are settled already), and the pace she'd keep (`v`, null for whatever gets her there), or null if she's only to lie still. */
 export function boundFor(me, planned) {
   const e = me.errand, lead = e.lead;
@@ -143,8 +149,7 @@ export function boundFor(me, planned) {
     e.mark = { x: tx, y: ty }; // (the last of it is where she leaves the map)
   }
   if (e.mark) {
-    const near = Math.hypot(e.mark.x - me.x, e.mark.y - me.y) < 120; // (and so over the edge, and away)
-    return { x: e.mark.x + (near && Math.abs(e.mark.x) >= MAP.half - 5 ? Math.sign(e.mark.x) * 200 : 0), y: e.mark.y + (near && Math.abs(e.mark.y) >= MAP.half - 5 ? Math.sign(e.mark.y) * 200 : 0), v: me.watch?.warned ? me.topSpeedAt(me.heading) : pace, out: true };
+    return { ...overEdge(me, e.mark), v: me.watch?.warned ? me.topSpeedAt(me.heading) : pace, out: true };
   }
   // Up and down the water she began in: somewhere new in it once she's near the last, or has been long enough about it.
   if (!e.spot || Math.hypot(e.spot.x - me.x, e.spot.y - me.y) < ERRAND.near || ++e.turns > ERRAND.turns) {
