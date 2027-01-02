@@ -141,7 +141,7 @@ Every battle of the campaign, for the owner to play and pass. Each can be fought
   - *The Armament comes in against you under the Rock, with its batteries on your side.*
   - *Won by:* take or sink the ships of the line
   - Notes: this is a good battle but needs a larger Armament to be more of a challenge, as per other notes. If they have bomber ships this will be a big help to the French as well. Suggest four ship slots for the English
-  - **Done:** four spaces, against the full Armament of twelve, bomb ships and all, less any you've dealt with on the way. Win, and the Governor finds a full crew for every ship you have, and the *Victory*, a ship of the line just in from England, is yours to command.
+  - **Done:** four spaces, against the full Armament of twelve, bomb ships and all, less any you've dealt with on the way. You fight it with only what you've gathered on the way. Win, and the Governor finds a full crew for every ship you have, and the *Victory*, a ship of the line, and the *Vesuvius*, a bomb ship, are just in from England and yours to command. The same goes if you beat the Armament anywhere else.
 
 - [ ] **Toulon** · up to 4 ships · dealt: ship of the line, frigate, brig, bomb ship
   - *The last battle: eight batteries, Nelson on the quay, and the way out again.*

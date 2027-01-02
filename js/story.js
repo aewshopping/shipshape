@@ -300,12 +300,17 @@ const WON_TOLD = {
 /** ...and of stealing out of the Nile with the Armament in it. */
 const LAIR_WON = softy('Out from under the noses of the whole Armament, {you}! I waved. It seemed only polite.', 'That’s one they’ll be without at Gibraltar. And there they still lie, for a turn or two yet.');
 
-/** ...and of winning at the Rock: what the Governor has for him, and what's come from England (the owner's). */
-const RELIEF = [
-  ...said('governor', 'You’ve done it, {you}! I watched the whole thing over breakfast. I have never enjoyed an egg so much.', 'Half the town wants to sail with you. I’ve let them. You’ve a full crew now for every ship you have.',
-    'And look what’s just come in from England. The Victory, a ship of the line. A little late, but she’s yours to command.'),
+/** ...and of beating the Armament, at the Rock or before it ever got there: what the Governor has for him, and what's come from England (the owner's). */
+const REWARD = [
+  ...said('governor', 'Half the town wants to sail with you. I’ve let them. You’ve a full crew now for every ship you have.',
+    'And look what’s just come out from England: the Victory, a ship of the line, and the Vesuvius, a bomb ship.', 'A little late for the battle, I grant you. But they’re yours to command.'),
   ...softy('A ship of the line, {you}. Ours. I’m going to go and stand on it.'),
 ];
+const RELIEVED = {
+  rock: [...said('governor', 'You’ve done it, {you}! I watched the whole thing over breakfast. I have never enjoyed an egg so much.'), ...REWARD],
+  sea: [...softy('Two sails coming up, {you}, and they’re ours! And there’s a letter from the Governor of Gibraltar.'),
+    ...said('governor', 'You’ve done it, {you}! The whole Armament, and it never got within sight of me. I had sharpened a sword and everything.'), ...REWARD],
+};
 
 /** What's to be said over the campaign's chart, the first of them that's due (`when`) and hasn't been. */
 const CHART_TOLD = [
@@ -352,11 +357,11 @@ export function newsTold(campaign) {
   const told = [];
   if (outcome === 'won' && lair) told.push({ key: 'won lair', lines: LAIR_WON });
   else if (outcome === 'won' && !met && WON_TOLD[place]) told.push({ key: `won ${place}`, lines: WON_TOLD[place] });
-  if (campaign.news?.relief?.length) told.push({ key: 'relief', lines: RELIEF });
+  if (campaign.news?.relief?.length) told.push({ key: 'relief', lines: RELIEVED[place === ROCK ? 'rock' : 'sea'] });
   if (joins && CAPTAINS_TOLD[joins]) told.push({ key: `captain ${joins}`, lines: CAPTAINS_TOLD[joins] });
   const all = [...told.filter(({ key }) => fresh(key)), ...(due ? [due] : [])];
   return all.length ? { key: all[0].key, lines: all.flatMap((t) => t.lines), also: all.slice(1).map((t) => t.key) } : null;
 }
 
 /** Everything there is to be said, for `lab/campaign-check.mjs`: each lot of lines by its key. */
-export const ALL_TOLD = { beach: BEACH, unseen: UNSEEN, seen: SEEN, fetched: FETCHED, passed: PASSED, cheers: CHEERS, lair: LAIR_TOLD, 'won lair': LAIR_WON, relief: RELIEF, ...PLACES_TOLD, ...CUES_TOLD, ...TOULON, ...ARMAMENT_TOLD, ...Object.fromEntries(PATROLS_TOLD.map((l, n) => [`patrol ${n}`, l])), ...Object.fromEntries(Object.entries(CAPTAINS_TOLD).map(([k, l]) => [`captain ${k}`, l])), ...Object.fromEntries(Object.entries(WON_TOLD).map(([k, l]) => [`won ${k}`, l])), ...Object.fromEntries(CHART_TOLD.map(({ key, lines }) => [`chart: ${key}`, lines])) };
+export const ALL_TOLD = { beach: BEACH, unseen: UNSEEN, seen: SEEN, fetched: FETCHED, passed: PASSED, cheers: CHEERS, lair: LAIR_TOLD, 'won lair': LAIR_WON, 'relief at the Rock': RELIEVED.rock, 'relief at sea': RELIEVED.sea, ...PLACES_TOLD, ...CUES_TOLD, ...TOULON, ...ARMAMENT_TOLD, ...Object.fromEntries(PATROLS_TOLD.map((l, n) => [`patrol ${n}`, l])), ...Object.fromEntries(Object.entries(CAPTAINS_TOLD).map(([k, l]) => [`captain ${k}`, l])), ...Object.fromEntries(Object.entries(WON_TOLD).map(([k, l]) => [`won ${k}`, l])), ...Object.fromEntries(CHART_TOLD.map(({ key, lines }) => [`chart: ${key}`, lines])) };
