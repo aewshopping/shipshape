@@ -33,13 +33,13 @@ Controls work with touch, mouse or pen.
   shown before. Tap **Turn-based Sailing** to stop for orders again at the end of the turn.
 * **Crew orders:** the speaking trumpet beside the guns shows or hides them, and they're put away as the ships sail. For the **fight**:
   **Target** (with more than one enemy, or a neutral, to choose from), **Grapple** and **Board** (while grappled to an enemy). For the **ship** and her people:
-  **Tow** (with another ship on your side), **Transfer** and **Strike**. One that's no use just now is dimmed. A gold dot on the trumpet means an order is given.
+  **Tow** (with another ship on your side), **Launch boats**, **Drop anchor** and **Strike**. One that's no use just now is dimmed. A gold dot on the trumpet means an order is given.
 * **Heave a gun over the side:** tap the gun on your ship's condition panel while you plan, then **Yes**.
 * **Deploy:** before the first turn, drag your ships about your zone, and turn the one in hand by the gold knob
   ahead of her bow (a tap on the sea moves her there). Draw the knob in toward her to start her slower, out along its
   dotted track to start her faster: all the way in she lies stopped, all the way out she's at full speed.
 * **Keys:** **Enter**/**Space** set sail (or ready, while deploying), **F** (or **Q**/**E**) fire as she bears on or off, **A**/**D** change
-  port/starboard shot, **O** crew orders, **G** grapple, **W** tow, **B** board or defend (only while grappled), **X** transfer, **M** target,
+  port/starboard shot, **O** crew orders, **G** grapple, **W** tow, **B** board or defend (only while grappled), **X** launch boats, **H** drop or weigh anchor, **M** target,
   **N** next of your ships, **S** condition panel, **T** watch speed, **Escape** close the panel.
 * **Settings:** the cogwheel opens them: **Sound**, **Firing arcs** (each tap goes on to the next: those of the ships **Chosen**, **All**, or **None**), **Water bars** and **Full screen** (where the browser offers it;
   on a phone **To Battle** turns it on). Under them is what the map has asked of your device: the time to work it out and to
@@ -91,6 +91,9 @@ Controls work with touch, mouse or pen.
   than the slowest of her fleet can. Each ship keeps her own
   guns, shot and crew orders. **Dissolve the fleet** sends them sailing alone again. If the flagship is lost, the
   next ship astern leads. A fleet's tabs on the card stand side by side, flagship first, outlined in gold.
+* **Drop anchor** (**H**) takes all the way off the ship in hand and lets go an anchor at her bow and another at her stern. She stops within the turn
+  and lies there, turning neither way, whatever her oars, a tow line or another ship would do to her, and fights as before. The order stands till you tap the button again,
+  now **Weigh anchor**, and then she sails as you plot. In a fleet, the ships astern of one at anchor wait behind her.
 * **Left to her captain.** The ship's-wheel button beside **Crew orders** on a ship's condition panel leaves her to her
   captain's discretion: the computer sails and fights her for you, deciding as you set sail, once you've given your
   other ships their orders, and knowing only what you know. She has no gold ring and no orders to give ("Captain has
@@ -131,7 +134,7 @@ Drag the map to look about, and pinch or turn the wheel to zoom; tap a place, an
 * **Turns.** To sail to the next place and fight there takes a turn, win or lose. The Armament lies at the Nile for four turns, repairing, and then goes a place
   a turn, as you do. You can see where the Armament lies, but not which way it will go: that differs from one campaign to the next. The page warns you of any
   place it may be at next turn.
-* **Repair.** Hulls, decks and sails are made good after every battle. Guns and masts stay lost (a mast is replaced by a shorter one) in your ships and in those you take. **Repair** replaces them all, throughout
+* **Repair.** Hulls, decks and sails are made good after every battle. Guns, masts and boats stay lost (a mast is replaced by a shorter one) in your ships and in those you take. **Repair** replaces them all, throughout
   the fleet, and takes a turn. Or sail on as you are.
 * **Ships** come to you in more ways than one. Some places have a story to them: a convoy to be seen clear, whose owners pay with a brig; a crew who'll take their ship back from the French if you give them time; a present from the Sultan, if you
   can get her away. Things change as those battles go on, so listen to Softy. Then every ship you hold when a battle is won is yours to keep, and so is every Frenchman that has struck her colours. The
@@ -278,11 +281,13 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   fall now. A shell on deck kills the men about it, may smash a gun, a pump or the wheel, and **sets her alight**. In
   the sea it only throws up water. Against a battery there's one place to hit: **the steps down to its magazine**, which her crew aim for.
   If any part of a shell lands on them it doesn't burst, but bounces down the steps, and the whole battery blows up. It hurts whoever it lands on, so her crew hold their fire with a friend close by the mark.
+* **Boats.** Each ship carries rowing boats by the size of her deck, from one on the shortest sloop to five on the longest ship of the line (gunboats, rowing boats and batteries carry none).
+  Her **Boats** bar says how many. They take her hands to other ships and ashore (see **Sending hands across**).
 * **Crew.** Up to her berths. Too few for her guns, sails, pumps and helm and some guns go unmanned; on a galley or
   gunboat the oars get whoever is left.
 * **Oars.** A galley, gunboat or rowing boat is rowed by her hands at the oars: the fewer rowers, the slower she goes. With a
   quarter of them pulling she can turn on the spot, even lying still: drag her ring to one side and she swings to
-  face it.
+  face it. To keep her from turning at all, drop anchor.
 * **The rowing boat** is steered by her oars, so she needs nobody at a helm, and has no pump: as soon as she ships
   water her bailers can bail with buckets, which keeps down a small leak but not a shot hole. The oars come first
   in her crew orders, so put the bailers above them if she's filling. Her crew never strike: they fight on until the last
@@ -299,10 +304,10 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
   the heaviest ships. With its section down a gun has no shelter. Its weak spot is the steps down to its magazine: a bomb ship's shell on them blows the whole battery up (see **Mortar**). It's
   grappled, boarded and carried as a ship is. Ships can send hands to it. Nobody climbs a wall that's standing, nor a cliff: a boat goes round to its open back, or to a section that's down, and if it's ashore her men land where there's a
   way up to it (a beach, or the steps of a quay) and go on foot, however far round that is, by paths, ramps and gates. They go in a huddle, and each man attacks as he gets there. Its people turn and fire their muskets at any coming to storm it.
-  Its own people can go only to another battery they can walk to, never to a ship; but men you sent there from a ship can always go back to her (see **Sending hands across**).
+  Its people can go on foot to another battery, or be fetched by the boats of any ship of yours (see **Sending hands across**).
   It never strikes for want of hands: you may empty it, and it's still yours, but it does nothing, and the first enemy inside has it.
-  With its last gun gone it's beaten, but its people have up to three turns to get away to another battery of yours by **Transfer** before it strikes. **Strike** offers **Blow it up** in place
-  of burning: its people drop everything and run clear, out by the back, and it goes up in the third turn with anyone still inside, leaving a ruin no ship can sail through. With the enemy already in it they stay and fight. One you've carried you may hold, or spike its guns so they never fire again. Either way your men stay in it, with its people their prisoners, till you send them on: to another battery, or back to their ship.
+  With its last gun gone it's beaten, but its people have a few turns to get away by **Launch boats**, to another battery or a ship of yours, before it strikes. **Strike** offers **Blow it up** in place
+  of burning: its people drop everything and run clear, out by the back, and it goes up in the third turn with anyone still inside, leaving a ruin no ship can sail through. With the enemy already in it they stay and fight. One you've carried you may hold, or spike its guns so they never fire again. Either way your men stay in it, with its people their prisoners, till you send them on.
 
   A **bastion battery** is a triangle. Its guns stand along two walls that meet at a rounded point, as many on each, and the third side is open, with no wall at all.
   Each wall is a side of its own, with its own shot button and arc: together they cover everything ahead and out to either beam.
@@ -318,7 +323,7 @@ bow guns) and what she carries change as you go. **Make every ship like her** co
 **One Player** sails the English squadron against the computer's French. **Two Players** share one screen:
 
 * **Secret orders.** Each captain in turn gives his orders behind a handover screen that hides the sea. Nothing he
-  changes (course, shot, crew orders, strike, hands sent across, a boat sent elsewhere, fleets, ships left to their captains) is
+  changes (course, shot, crew orders, strike, anchors, hands sent across, a boat sent elsewhere, fleets, ships left to their captains) is
   shown to the other before the ships sail, nor where he deploys. The English captain always plans first.
 * **Watch together.** Both squadrons sail at once, each plotted course shown. When the turn has played out the ships
   wait while you look over the damage; **Next Turn** (or Enter) brings up the next handover.
@@ -535,7 +540,7 @@ for a few seconds: men killed, guns dismounted, holes opened and the share of he
   alight, then what's sound. The mark on it is where she blows up (or, with no powder, burns through). A battery has no hold: its panel and card show
   its **Walls** instead, a bar for each section of the front and narrower ones at either end for the sides, each falling as its section is worn away and empty once it's down.
 * **Crew**: the hands fit to fight on her deck, and a bar of them against her complement; the gold mark is where she
-  strikes.
+  strikes. Beside it is how many boats she has aboard, and of how many if any are away or lost.
 * **Guns**: one for each gun on a plan of a ship, port (red) above starboard (green), bow to the right, and any guns
   in her bow (white) in the bow of it: the shot it's loaded with in a full
   ring, or, while it loads, the shot going in (dim) with the seconds left, its ring filling as it goes (gold while
@@ -697,8 +702,7 @@ afloat, wherever she lies.
   into her hold. A raft can't be shot. A side with only a raft left has lost.
 * **Berths.** A ship takes aboard men of her side from rafts, boats and other ships only while she has berths free
   (shown in the shipyard; her own people always have theirs, and prisoners are crammed into the hold). Castaways
-  beyond her berths go into a boat that lies to where she picked them up. Tap the boat and **New target** to send
-  her to a ship (as below), or leave her lying there for a later turn.
+  beyond her berths stay on their raft.
 * **The computer** grapples only with half as many hands again as you, boards only with a fifth more, and otherwise
   stands to repel. It strikes when lashed to you and badly outnumbered on its own deck. With every gun gone it runs you
   aboard if it has a tenth more hands, and otherwise runs for the edge of the map. It never grapples its own ships together.
@@ -714,7 +718,7 @@ Civilian trawlers, whalers and fluyts, neither blue nor red, that you can add fr
 zone of their own to one side of the battle and are always sailed by the computer, fishing or on passage across the field. Tap one for a word about her, and again for her condition panel. They play no part in who wins.
 
 * **They never fight.** No guns, no muskets, no repelling boarders. A neutral only runs from a side that has harmed her.
-* **Take one** by boarding: **Grapple** (tap her, or leave the irons for any ship in reach), then **Board**, or send hands with **Transfer**. As soon as one man of
+* **Take one** by boarding: **Grapple** (tap her, or leave the irons for any ship in reach), then **Board**, or send hands with **Launch boats**. As soon as one man of
   yours stands on her deck, however many her crew, she gives up, and **her crew join your side**: she's another ship of yours, her
   own people working her. A whaler brings the most hands.
 * **In disguise.** She still flies her neutral flag, and the enemy takes her for a neutral and lets her be, until she
@@ -745,39 +749,38 @@ zone of their own to one side of the battle and are always sailed by the compute
 
 ### Sending hands across
 
-* **Transfer** (**X**), then tap any other ship: one of yours, an enemy that has struck, or an enemy. Not one of yours
+* **Launch boats** (**X**), then tap any other ship: one of yours, an enemy that has struck, or an enemy. Not one of yours
   that has struck: she has given her word, and can't be manned again until the enemy takes her. The sheet shows both
   ships' hands as they'd stand; choose how many go with − and +, and tap a ship there to see her condition. Each ship
   keeps at least 5 hands, or one more than she'd strike at if that's more (one you've ordered burnt, only her
   captain; a rowing boat, one man; a battery, nobody). A ship of yours that has struck can send everyone, her captain too, but only to a friend still
-  fighting, never to board anyone. Once aboard they're her crew like any others. A struck ship needs as many aboard to be taken, and your men already aboard her, or held in her hold,
-  count. The order is carried out when you set sail; tap the same ship again to change or remove it. A ship can have
-  at most 3 parties away at once, and your side no more boats away than it has ships still fighting, or struck with people aboard (boats already
-  away when you lose a ship carry on).
-* **Getting there.** Within 6 units of her, they leap or climb across by ropes. Further off they take a boat, which pulls straight
-  for her at 10 knots. Tap your boat, then **New target** and any ship, to send her there instead (your own ship to
-  bring them back); everyone in her goes. If the ship she's bound for sinks, is taken by someone else, or is one of
+  fighting, never to board anyone. A struck ship needs as many aboard to be taken, and your men already aboard her, or held in her hold,
+  count. The order is carried out when you set sail; tap the same ship again to change or remove it.
+* **Her boats.** As many as are wanted are put in the water alongside, and the hands go to the rail and jump down into them. A boat holds 16, and two of those are
+  rowers who stay in her to bring her back, so each takes 14 across, and a ship can send no more at once than her boats will hold. The rowers come out of her crew
+  besides: the sheet says how many. The boats row there by themselves, round ships, land and each other; their rowers then bring them home, climb back aboard, and the boats are hoisted in, ready to go again.
+  Within 6 units of her no boats are needed: the hands leap or climb across by ropes.
+* **Changing your mind.** Tap a boat on her way out, then **New target** and any ship, to send her there instead (your own ship to
+  bring them back). If the ship she's bound for sinks, is taken by someone else, or is one of
   yours that strikes, she turns back.
-* **Landing for a battery.** While you choose where to send hands, each battery shows the way the boat would take to it: dashes
+* **Landing for a battery.** While you choose where to send hands, each battery shows the way the boats would take to it: dashes
   for the boat, a ring where it lands them, and dots on from there on foot. Tap one and any other ways up to it are drawn too, fainter.
-  Mind whose guns the boat must pass.
-* **From a battery.** Its people go on foot, so only to batteries there's a way to by land: the sheet says about how many turns it takes, and a dashed line shows the path.
-  Men who came there from a ship can also go back to her, and while she's afloat to no other ship, however many batteries they've been in since: they walk down to the water, and a boat
-  takes them off. If she's gone, they may go to any of your ships still fighting instead, and join her crew, as far as she has room. With men from two ships in it, both ships can be tapped, and only her own go to each.
-* **Room aboard.** One of your ships still fighting takes only as many hands as she has berths free. You can send
-  more: they go by boat, however near she is, and those she can't take stay in it, lying to beside her until you send
-  it on.
+  Mind whose guns the boats must pass.
+* **From a battery.** Its button is **Launch boats** too. To another battery there's a way to by land its people walk: the sheet says about how many turns it takes, and a dashed line shows the path.
+  To any ship of yours that has a boat aboard, and two hands to row it, they're fetched: her boats row in, meet them at the water's edge and take them off, going back and forth till all of them are aboard.
+  Lie close in and wait for them (at anchor, say): a boat can't catch a ship that sails away from her.
+* **Room aboard.** One of your ships still fighting takes only as many hands as she has berths free.
 * **Arriving.** Hands sent to one of your ships join her crew. On an enemy that struck, they take possession of her, and her people go
   below as prisoners however many they are. On an enemy still fighting, or a ship of yours the enemy holds, they
   board her and fight for her. That's a gamble, so Send asks twice: her guns and muskets play on them all the way,
   and with no line back to their own ship they yield if they're fewer than half the hands on her deck. Against a
   ship with few hands left, coming up where her guns don't bear (under her stern, say), it can carry her.
-* **Boats under fire.** Enemy guns fire at a boat (a gun or two at a time). A round shot will very likely sink her and
-  kill some of the men; chain shot seldom does much; grape kills men in her as on a deck. Men left alive when she
-  sinks go onto a raft. An enemy ship that runs into a boat gets her men aboard: they board her and fight.
+* **Boats under fire.** Enemy guns fire at a boat (a gun or two at a time). Chain shot seldom does much; grape kills men in her as on a deck; round shot holes her. Her people plug the hole and bail, and row the slower
+  for it, and may save her. If not, those left alive go onto a raft, and **her ship has lost that boat** for the rest of the battle; in the campaign, until you
+  **Repair**. An enemy ship that runs into a boat gets her men aboard: they board her and fight. A boat whose own ship is lost makes for the nearest of your others.
 * **The computer** sends hands to take a struck enemy, or to help a ship short of
-  hands, if it can spare them and no enemy ship is close by. A ship of its own that has struck sends her people to a friend near by. It sends a boat lying to to the nearest of its ships with
-  berths free (or to take a struck enemy). It boards an enemy this way only when she's near and
+  hands, if it can spare them and no enemy ship is close by. A ship of its own that has struck sends her people to a friend near by.
+  It boards an enemy this way only when she's near and
   down to a dozen hands or fewer, and it can send two and a half times as many.
 
 ## Code layout
@@ -803,7 +806,8 @@ All code is plain ES modules in `js/`:
 | `coast.js` | A mainland shore along any side of the map or round a corner of it: the recipe a chart makes for it, and where it lies |
 | `afoot.js` | Where men can go on foot ashore, and the way up to a battery for those who come to storm it |
 | `chart.js` | The island, or a sea of islands, as the rules know it: heights and depths, rocks and sea room, where each lies, what it stops |
-| `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes, transfers, boats and rafts |
+| `boarding.js` | Grappling, boarding and repelling, fights hand to hand, prisoners, prizes, hands sent across and rafts |
+| `boats.js` | The boats ships carry: each one in the water, her place alongside, and keeping clear of the others |
 | `ai.js` | Enemy captain (and the captain of a ship left to him): scores moves; decides when to fire, grapple, board and send hands across; picks ammo; deploys |
 | `fleet.js` | Fleets in line astern (following the flagship's wake, lining up), and the deployment zones |
 | `campaign.js` | The campaign: its map of the Mediterranean, the places and the ways between them, the battle at each, and the player's ships and sailors |
@@ -841,7 +845,8 @@ All code is plain ES modules in `js/`:
 | `crewArt.js` | The crew's pixel art: a sheet of every look, wound, view and attitude, and the fallen |
 | `raftArt.js` | The rafts and the castaways on them |
 | `shadows.js` | The shadows of everything afloat, laid over sea and land |
-| `boatArt.js` | The boats carrying hands between ships, and their rowers |
+| `boatArt.js` | The boat on the beach where the campaign begins |
+| `anchorArt.js` | Anchors let go at bow and stern, and their cables running down into the sea |
 | `palette.js`, `pixels.js` | The 64-colour palette, and the scale of the art, the zoom steps and the sun |
 | `fireArt.js` | Flames, smoke, charring and a magazine blowing up |
 | `overboard.js` | Men leaping from a sinking ship and swimming for the raft |
@@ -853,7 +858,7 @@ All code is plain ES modules in `js/`:
 | `input.js` | Pointer input: dragging the ghost, tapping the sea, panning, pinching and the mouse wheel |
 | `titleArt.js`, `pixelFont.js` | The start screen: a ship of the line close to on a fine day, built in the round, and its lettering |
 | `icons.js` | The buttons' pixel-art pictures: the speaking trumpet, telescope, settings, restart and the shot |
-| `ui.js` | DOM HUD, crew orders, the transfer and prize sheet, floating water bars, pop-ups, handover and result screens |
+| `ui.js` | DOM HUD, crew orders, the boats' and prize sheet, floating water bars, pop-ups, handover and result screens |
 | `deckView.js` | The ship's condition panel |
 | `muster.js` | The page that sets up a battle: who fights, where, and in what weather |
 | `mapPage.js`, `sketch.js`, `sketchWorker.js` | The page to change a map, and its little picture |

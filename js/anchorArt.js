@@ -97,6 +97,10 @@ export class Anchors {
       for (const [k, h] of hawses(s).entries()) {
         const put = (at, lift = 0) => { const w = onShip(s, at), q = cam.toScreen(w.x, w.y); return { x: q.x, y: q.y - lift * cam.scale }; };
         const from = put(h);
+        if (p * Math.abs(ctx.getTransform().a) < 1) {
+          this.#far(ctx, f < 1 ? [0, 0.25, 0.5, 0.75, 1].map((u) => put(this.#reach(s, h, f * u), HIGH * Math.sin(Math.PI * f * u))) : [from, put(this.#reach(s, h, 1))], f < 1 ? null : put(this.#reach(s, h, f)));
+          continue;
+        }
         if (f < 1) {
           // In the air: a hump of rope behind it.
           const arc = (u) => put(this.#reach(s, h, f * u), HIGH * Math.sin(Math.PI * f * u) * Math.min(1, s.plan.length / 34));
@@ -110,6 +114,23 @@ export class Anchors {
         this.#ripple(ctx, dip, p, dev, k);
       }
     }
+  }
+
+  /** From far off, a pixel of art smaller than one of the screen: a fine stroke through `pts` for the cable, and a fainter one on from there down to `deep`, or the anchor a dot at the end of it. */
+  #far(ctx, pts, deep) {
+    const end = pts[pts.length - 1];
+    const line = (through, col, w) => {
+      ctx.strokeStyle = col;
+      ctx.lineWidth = w;
+      ctx.beginPath();
+      through.forEach((q, i) => (i ? ctx.lineTo(q.x, q.y) : ctx.moveTo(q.x, q.y)));
+      ctx.stroke();
+    };
+    if (deep) line([end, deep], RAMPS.sea[1], 0.7);
+    line(pts, RAMPS.wood[4], 1);
+    if (deep) return;
+    ctx.fillStyle = RAMPS.iron[1];
+    ctx.fillRect(end.x - 1, end.y - 1, 2, 2);
   }
 
   /** The cable under water, from `a` to `b`: paler in the sea's own colours the deeper it goes, and then broken, till there's no more to be seen. */

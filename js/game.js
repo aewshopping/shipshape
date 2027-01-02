@@ -3037,7 +3037,7 @@ export class Game {
   #openBoat(boat) {
     const op = boat.op, k = boat.hands.length;
     const close = () => this.#closeSheet();
-    const bound = boat.returning ? 'pulling back' : op.fetch ? `off to fetch hands from the ${op.to.name}` : `bound for the ${op.to.name}`;
+    const bound = boat.returning ? 'pulling back' : op.fetch ? `off to fetch hands from ${op.to.name}` : `bound for the ${op.to.name}`;
     const next = boat.orders.to, wet = Math.round(boat.floodFrac * 100), leaks = boat.board.holes.some((h) => h.leak > 0);
     const state = leaks ? ` She's holed, and ${wet}% full of water.` : wet > 4 ? ` She's ${wet}% full of water.` : '';
     const shut = { label: 'Close', cls: 'alt', act: close };

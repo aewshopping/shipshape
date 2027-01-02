@@ -48,6 +48,7 @@ What each `HULLS` field drives:
 | `flush`, `open`, `decks` | Raised decks and ladders or none; no deck at all; where the raised decks end |
 | `top` | How high her side stands: what shot strikes, and her waterline with it |
 | `hold`, `ballast`, `berths` | How long she takes to fill; weight carried low; room for men |
+| `boats` | `false` for a hull that carries no boats of her own; else they go by the size of her deck (`boatsFor`), and none need be given |
 | `draught` | Which painted line she grounds at: `shallow`, `middling` or `deep` |
 | `role` | How the computer sails her if she's no man-of-war (`boat`, `fishing`, `merchant`); a fighting ship has none |
 | `gear`, `canvas` | Looks only: the furniture on her deck (from the kit, `SHIP-ART.md`), the ramp of her sails |

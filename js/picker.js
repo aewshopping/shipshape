@@ -272,7 +272,7 @@ export function barOf(label, v, f, max, { less = false, value = '' } = {}) {
 
 /** Her figures in `root`, a bar each, against a frigate's. */
 export function showBars(root, st, d) {
-  root.innerHTML = BARS.map((r) => barOf(r.label, r.of(st, d), r.of(FRIGATE, FRIGATE_DESIGN), r.max, { value: r.count ? `${r.of(st, d)}` : '' })).join('');
+  root.innerHTML = BARS.map((r) => barOf(r.count ? `${r.label}: ${r.of(st, d)}` : r.label, r.of(st, d), r.of(FRIGATE, FRIGATE_DESIGN), r.max)).join('');
   root.setAttribute('aria-label', BARS.map((r) => { const v = r.of(st, d), f = r.of(FRIGATE, FRIGATE_DESIGN); return r.count ? `${r.label} ${v}` : `${r.label} ${Math.abs(v - f) < 0.02 * f ? 'as' : v > f ? 'more than' : 'less than'} a frigate's`; }).join(', '));
 }
 
