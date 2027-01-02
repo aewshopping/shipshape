@@ -140,7 +140,7 @@ export const PLACES = {
   malta: { name: 'Malta', at: [38, 20], spaces: 2, port: true, map: 'malta', hands: 9, asleep: 210, night: true, out: { side: 'west', at: 430 }, lies: 'The harbour, behind its narrow mouth',
     enemy: ships(['line', 'Carthage', { crew: 10 }, { moored: true, held: 0 }], ['frigate', 'Boudeuse', { crew: 60 }, { held: 0 }]), neutral: ships(['fluyt', 'Gouden Leeuw', { crew: 8 }, { moored: true, packed: 5 }], ['fluyt', 'Zwarte Ruiter', { crew: 8 }, { moored: true, packed: 5 }]),
     berths: [[940, 712, -126], [800, 620, -216]], traders: [[785, 147, -60], [727, 169, -60]], guests: { of: 'Carthage', at: 'Boudeuse', hands: 34 },
-    goal: { beat: 'Carthage' }, joins: { who: 'matteo' }, play: { cues: [{ key: 'revolt', after: 'Carthage', revolt: 'Fort St Angelo', people: 'malta' }] } },
+    goal: { beat: 'Carthage' }, joins: { who: 'matteo' }, play: { cues: [{ key: 'revolt', after: 'Carthage', revolt: 'Fort St Angelo', hands: 24, people: 'malta' }] } },
   // A ship full of soldiers, to be kept from where she's bound.
   naples: { name: 'Bay of Naples', at: [36, 11], comes: 'south', out: { side: 'west' }, errand: { passage: 'Marie-Galante' }, spaces: 2, enemy: ships(['frigate', 'Fortune', { crew: 34 }], ['brig', 'Sardine'], ['fluyt', 'Marie-Galante', { crew: 34 }, { held: 8 }]), neutral: ships(['fluyt', 'Goudvink', { crew: 10 }]),
     goal: { beat: 'Marie-Galante' } },

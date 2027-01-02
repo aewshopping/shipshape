@@ -80,8 +80,8 @@ export function goalWords(goal, side = null, state = 'open') {
 /** What's still to happen in a battle, and what brings it about. */
 export class Staged {
   /**
-   * `cues`, each `{ key }` with when it's due: `turn`; `after`, the turn after the ship of that name is taken or gone; or `fetched`, once whoever was to be fetched has been. And at most one of: `come` (ships that come over the horizon, designs; `ships` are given in the same order, all of them `awaited`), with where, `from`, `[x, y]`; `rise`, the
-   * name of a French ship whose prisoners take her that turn; and `revolt`, the name of a battery that the people of the place turn on its own side, `people` naming them. With `of`, the name of a French ship, it's only while she fights on.
+   * `cues`, each `{ key }` with when it's due: `turn`; `after`, the turn after the ship of that name is taken, struck or gone; or `fetched`, once whoever was to be fetched has been. And at most one of: `come` (ships that come over the horizon, designs; `ships` are given in the same order, all of them `awaited`), with where, `from`, `[x, y]`; `rise`, the
+   * name of a French ship whose prisoners take her that turn; and `revolt`, the name of a battery that the people of the place turn on its own side, `people` naming them and `hands` how many come in to help with its guns. With `of`, the name of a French ship, it's only while she fights on.
    * `fetch`, `{ at, within, slow }`, is where somebody's waiting on the shore, and how near a ship of his must be, and how slowly going by, at the end of a turn to have them aboard.
    */
   constructor(cues, ships, land = null, fetch = null) {
@@ -125,14 +125,15 @@ export class Staged {
   /** Whether the ship of that name is his, or gone. */
   #beaten(name) {
     const s = this.ships.find((o) => o.name === name);
-    return !!s && (down(s) || s.side === 'player');
+    return !!s && (down(s) || s.struck || s.side === 'player');
   }
 
   /** Bring a cue about: false if there's no longer any sense in it. */
-  #happen({ ships, from, rise, revolt, people, of = rise ?? revolt }) {
+  #happen({ ships, from, rise, revolt, hands = 0, people, of = rise ?? revolt }) {
     const her = of && this.ships.find((s) => s.name === of);
     if (of && !(her?.alive && her.side === 'enemy')) return false;
     if (rise || revolt) {
+      if (revolt) her.board.reinforce(hands);
       her.goOver('player');
       nameCrew(her.board.crew, people ?? 'player');
       if (people) { her.livery = people; for (const c of her.board.crew) c.livery = people; }

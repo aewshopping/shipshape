@@ -26,13 +26,18 @@ Thomas Softy, won by doing a particular thing, and paid for with something the s
 | **Cutting out** | A ship at anchor to be boarded and sailed away | Now and then |
 | **Fireship** | A ship too strong to fight, and one of ours full of powder | Once or twice |
 | **Great battle** | Two fleets | **Very rarely**: Gibraltar and Toulon, and no others |
+| **Running the gauntlet** | All he has against far more than he can beat, to get as much of it through as he can | Once: the Alboran Narrows, and no others |
 
 A convoy to be seen clear, a ship to be got away and a raid by night are turns on these. A new kind is welcome if it passes section 3.
 
 ## 2. The principles
 
-* **Few ships to command: one is often plenty.** With more he spends the battle giving orders instead of enjoying it. The number of spaces on the card table is what holds it down (`spaces`: one unless you say, two for a
-  big mission, three only for the great battles). Friends on his side sail themselves (`escort`).
+* **Few ships to command, but not always one** (the owner's: all at one was too samey). One or two to begin with, three further west, four for the great battles (`spaces`, one unless you say). More than that and he spends the battle giving orders instead of enjoying it. Friends on his side sail themselves (`escort`).
+* **Doing the thing is half of it; getting away with it is the rest** (the owner's). Every mission but a plain fight has a way out (`out`), by the one side of the map that leads on to where he's bound, and it's the hard half of any battle under batteries. He must have every ship he has left past the line.
+* **Harder as he nears Gibraltar**, in ships and hands to be fought, not in tricks.
+* **Sailors are scarce** (the owner's). Count what a mission gives: some 10 to 20 hands freed is plenty, and neutrals are lightly manned.
+* **No ship of the line is his before the narrows** (the owner's). One taken sooner is sent on round (`sent`).
+* **Little ships must be worth having**: shoals all over a place, and a `draught`, keep the big ones out of it.
 * **What wins belongs to the mission, and is seldom "beat everybody".** He should often reach the results with Frenchmen still afloat. Say what it is in a few words, and let it be the thing the story is about.
 * **Challenging, but not too hard, with a way that makes it easier.** There should be a tactic or a road in that a player who listens to Softy, or looks at the map, can find: the side with no guns, the quiet way past the batteries, the
   end of the line and not the middle. A player who blunders straight in should have a hard time, not a hopeless one.
@@ -68,10 +73,16 @@ A place is an entry in `PLACES` (`js/campaign.js`; the comment above it says wha
 | Neutrals | `neutral`, the same way. Not where they'd only be in the way |
 | How many ships he brings | `spaces` |
 | What wins | `goal` (below) |
+| How he gets away with it | `out: { side: 'west' }`: the line lies 330 inside the edge, or `at` so many units from the middle; off a port he comes in to by that side, in front of his own water. A list, if there's more than one way, and `to` on any that leads only one way on (the Porte's north to the Black Sea) |
+| Only small ships can go | `draught: 'shallow'` or `'middling'` |
+| People ashore, or at a party aboard another ship, who go back at the alarm | `ashore: [{ from, hands, at }]` (the nearest beach to `at` is found for them), `guests: { of, at, hands }` |
+| Somebody to be fetched off the land | `play.fetch: { on, within, slow }`, `on` a point of the port's plan. They must stand on dry land: the check proves it |
+| Where ships lie in a real harbour | `berths` for the French, `traders` for the neutrals, in order; `sally: true` and the French come out at once |
+| Wrecks, a wind that matters, no masts at all | `wrecks`, `blows`, and `bare` on the ship |
 | What they're about, and unaware | `errand` (below), or `asleep` at a port |
 | A ship lent or given him for the battle | `play.gift`. `guise: true` and she passes for a neutral till she does something hostile. `packed: 5` and she's a fireship |
 | Friends who sail themselves | `play.escort` |
-| Something that happens part way | `play.cues`: `{ key, turn, come: ships(…), from: [x, y] }` (over the horizon), `{ key, turn, rise: 'Name' }` (her people take her and change sides), or only words. Each `key` needs its words in `CUES_TOLD` |
+| Something that happens part way | `play.cues`: `{ key, turn, come: ships(…), from: [x, y] }` (over the horizon), `{ key, turn, rise: 'Name' }` (her people take her and change sides), `{ key, after: 'Name', revolt: 'Battery', hands, people }` (once she's done for, the people of the place take a battery), `fetched: true` for when somebody has been, or only words. Each `key` needs its words in `CUES_TOLD` |
 | Ships given for winning | `play.reward` |
 | Prisoners ashore, freed by winning | `held` on the place itself |
 | A captain | `joins: { who, from }`. `from` is the ship they were in: then they join only if she's beaten or taken (or, if she's his `gift`, comes through) |
@@ -79,14 +90,16 @@ A place is an entry in `PLACES` (`js/campaign.js`; the comment above it says wha
 | A line on the card table | `word`. Only if the goal and the ships don't say enough, and never what's to come as a surprise |
 | Straight into it, nothing to place | `play.ready`, and `play.at`, where his ships lie |
 
-**`goal`** is one of these, and is asked at the end of each turn. Beating everybody always wins too.
+**`goal`** is one of these, and is asked at the end of each turn. With an `out`, it's won once that's done *and* he's away. Beating everybody always wins too.
 
 | Goal | Won when |
 | --- | --- |
 | `{ beat: 'Name' }`, or a list | She's sunk, struck or taken |
-| `{ take: 'Name' }` | She's his, and afloat |
-| `{ away: 'Name' }` | She's got clear off the map |
+| `{ take: 'Name' }` | She's his, and afloat (and got away with, if there's an `out`) |
+| `{ away: 'Name' }` | She's got clear off the map, or past the way out |
 | `{ safe: ['Name', …] }` | None of them is left on the map, and one at least got clear |
+| `{ fetch: 'Nelson' }` | They're aboard a ship of his |
+| `{ through: true }` | It's won by any that get past the way out. It's how many he saves that counts |
 
 `goalWords` makes a line of it for the card table, the challenges' page and the head of the battle. `say` on the goal gives other words. If the goal's ship gets away from him, only beating all the rest will win it.
 
@@ -149,31 +162,30 @@ Only add code if the mission needs something no field can say. Then make it a fi
 | Place | Kind | What's particular | Won by | Reward |
 | --- | --- | --- | --- | --- |
 | Cyprus | Duel | The very first, straight from the beach | Beating her | A sloop |
-| The Nile (once the Armament's gone) | Rescue, at anchor | Her bare side is to the shore: slip inside her | Mutine | 24 of Nelson's men; news of the Généreux |
-| Lycian Shore | Convoy | Two Dutchmen who sail themselves | The convoy clear | A brig and her crew; van Dam |
+| The Nile, the Armament there (`lair`) | Cutting out | Twelve ships at their repairs, and one frigate apart from them, short of hands | Diane taken, away west | A frigate; and it's gone from the Armament |
+| The Nile, once it's gone | Rescue, at anchor | Her bare side is to the shore: slip inside her | Mutine, away west | 14 of Nelson's men; news of the Généreux |
+| Lycian Shore | Convoy | Two Dutchmen who sail themselves | The convoy away west | A brig and her crew; van Dam |
 | Crete | Duel, two against him at first | One of them changes sides | Beating them | The Speedy; Pike |
-| The Cyclades | The stronger ship | They're busy robbing a Dutchman | Beating both | Kanaris; news of the prison ship |
-| Sublime Porte | A ship to get away | A present, then an ambush | Yildiz off the map | A galley; Kemal Reis |
-| Black Sea | Cutting out | A frigate with a side that can't answer | Sérieuse taken | A frigate |
-| Cyrenaica | Cutting out, against time | Her people are ashore, and a brig's coming back | Alouette taken | A sloop |
-| Ionian Isles | Rescue, on passage | Stop her before the edge of the map | Espérance | 30 men; Flint |
-| Venice Lagoon | Rescue | Our men are at her oars, among sandbanks | Bucentaure | 40 men; Contarini |
-| Gulf of Sirte | Fireship, by night | A ship of the line far too strong to fight | Généreux | 40 men from ashore |
-| Tripoli | Cutting out, by night | A quiet way past six sleeping batteries | Leander taken | A frigate and 50 men; al-Masri |
-| Malta | Duel | Tempt her out from under her batteries | Carthaginoise | A frigate; Fra Matteo |
-| Bay of Naples | A ship to stop | She's packed with soldiers: board with plenty, or sink her | Coromandel | News of the bomb ship |
-| Cape Bon | The stronger ship | Three in a line, to be taken one at a time | Sirène | 30 men |
-| Ligurian Sea | A ship to stop | A bomb ship: get in close | Foudre | A bomb ship |
-| Catalonia | Rescue, on passage | A frigate for a guard: lie ahead and wait | Providence | 50 men |
-| Mallorca | Duel, by night | Pick the big one out of the pack before she wakes | Sensible | A frigate |
-| Barbary Shore | Rescue | The galley leaves her friends behind | Hydre | 36 men |
-| Gibraltar | Great battle | With the Rock's batteries | The three of the line | The Rock |
-| Atlantic | Cutting out, at sea | One of our own ships of the line, limping home | Swiftsure taken | A ship of the line; Hawke |
-| Toulon | Great battle | Eight batteries | All three ships | Nelson |
+| The Cyclades | Two against three | They're busy robbing a Dutchman | Beating them all | Kanaris; news of the prison ship |
+| Sublime Porte | A ship to get away | A present, then two frigates, and the Sultan's batteries a third side to it | Yildiz away, south or north | A galley; Kemal Reis |
+| Black Sea | Cutting out | A frigate with no masts, and a side that can't answer | Sérieuse taken, away south | A frigate |
+| Cyrenaica | Cutting out, against time | Her people are on the beach, and a brig's coming back | Alouette taken, away west | A sloop |
+| Ionian Isles | Rescue, on passage | Stop her before the edge of the map | Espérance, away west | 16 men; Flint |
+| Venice Lagoon | Rescue | Our men are at her oars, where only galleys and gunboats can go | Bucentaure, away south | 24 men; Contarini |
+| Gulf of Sirte | Fireship, by night | A heavy frigate far too strong to fight, and a fast one to get away from | Généreux, away west | 16 men from ashore |
+| Tripoli | Cutting out, by night | A quiet way past six sleeping batteries, and out again past them awake | Leander taken, away north | A frigate and 20 men; al-Masri |
+| Malta | Fireship, by night | Ten men aboard her and the rest at a party. Neutrals outside to be taken quietly and sent in alight; then a battery changes sides | Carthage, away west | Fra Matteo; and a frigate, if he fights her |
+| Bay of Naples | A ship to stop | She's packed with soldiers: board with plenty, or sink her | Marie-Galante, away west | News of the bomb ship |
+| Cape Bon | The stronger ship | Four in a line, to be taken one at a time | Sirène, away north | 16 men |
+| Ligurian Sea | A ship to stop | A bomb ship: get in close | Foudre, away west | A bomb ship |
+| Alboran Narrows | Running the gauntlet | Every ship he can man against thirteen; what doesn't get through is the enemy's at Toulon | All he can, through to the west | What he saves |
+| Gibraltar | Great battle | The whole Armament, with the Rock's batteries on his side | Its ships of the line | The Rock |
+| Atlantic | Cutting out, at sea | One of our own ships of the line, limping home | Swiftsure taken, away south | A ship of the line; Hawke |
+| Toulon | Great battle | Eight batteries; somebody to be fetched off the quay, and then the way out again | Nelson fetched, away east | Nelson |
 
 **Captains still waiting for a story:** Ivan Grekov, Tom Avery, Carmela Esposito, Jack Tarrant, Jordi Puig (`captains.js`). The check lists them.
 
-**Most in need of a turn of their own:** the Ionian Isles and Catalonia are the same mission at two sizes, and Venice and the Barbary Shore nearly so.
+**Most in need of a turn of their own:** Naples and the Ionian Isles are both a ship to be stopped on passage.
 
 A place he's won always has a small patrol in it if he comes back (`patrolAt`). That's no mission: leave it plain.
 
@@ -184,5 +196,8 @@ A place he's won always has a small patrol in it if he comes back (`patrolAt`). 
 * **A captured ship is a big present.** A ship of the line early on makes every mission after it dull. If he isn't meant to have her, make sure she's too strong to board.
 * **Prisoners and a fire don't mix.** Say there's nobody of ours aboard anything he's asked to burn.
 * **What's under a cue may never be reached.** A quick player may have won by turn 6. The mission must hold up without it.
-* **The Armament** is met at whatever place it's at, with no story but its own, and its goal is always its three ships of the line. Don't build on a place being quiet.
+* **The Armament** is met at whatever place it's at, with no story but its own, and its goal is always its ships of the line, as many as are left of the seven (but at the Nile, its `lair`, a frigate to be cut out). Don't build on a place being quiet.
 * **Two ships never share a name**, over the whole campaign.
+* **Everybody moored or mustered at a spot must be looked at on the map.** Nelson first stood in the basin and the party at Cyrenaica in the shallows: a figure in a list of numbers doesn't show it. The check now proves both.
+* **After a cue that brings a fight on, see that the fight comes.** The Boudeuse only lay at the bottom of the harbour, fighting the nearest battery, till she was told to chase (`chasing`), and nine rebels couldn't work the guns to hurt her.
+* **A way out with a `to`.** One that leads only one way is shown on the map as the only way on: make sure the place it leads to makes sense next.

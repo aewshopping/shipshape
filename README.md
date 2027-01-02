@@ -130,7 +130,8 @@ on the way, be there first and hold it, and then sail for Toulon to free Nelson.
 
 Drag the map to look about, and pinch or turn the wheel to zoom; tap a place, and Softy tells you what he's heard of it. He never quite says what's there: sail in and see. There's always a wind, as an arrow under the enemy's card shows. **Set Sail** takes you there to fight.
 
-* **What wins a battle** is told as you lay your cards for it, and under the dial as you give your orders: often one ship to be taken or sunk, or friends to be seen clear, and not every Frenchman there. It's won at the end of the turn it's done. Beating them all wins it too.
+* **What wins a battle** is told as you lay your cards for it, and under the dial as you give your orders: often one ship to be taken or sunk, or friends to be seen clear, and not every Frenchman there. At most places that's only half of it: then you must **get away** with every ship you have left, past the dashed line marked **Way out**. It lies on one side of the map, the way you'd go next, and no other edge will let you off. Beat every one of them and it's won at once.
+* **The water.** Some places are too shallow for a big ship: her card says **Too deep**, and she stays behind. A ship of the line is too big to hide before you reach Gibraltar: take one sooner and she sails round by herself, to join you past the Alboran Narrows.
 * **Turns.** To sail to the next place and fight there takes a turn, win or lose. The Armament lies at the Nile for four turns, repairing, and then goes a place
   a turn, as you do. You can see where the Armament lies, but not which way it will go: that differs from one campaign to the next. The page warns you of any
   place it may be at next turn.
@@ -139,11 +140,11 @@ Drag the map to look about, and pinch or turn the wheel to zoom; tap a place, an
 * **Ships** come to you in more ways than one. Some places have a story to them: a convoy to be seen clear, whose owners pay with a brig; a crew who'll take their ship back from the French if you give them time; a present from the Sultan, if you
   can get her away. Things change as those battles go on, so listen to Softy. Then every ship you hold when a battle is won is yours to keep, and so is every Frenchman that has struck her colours. The
   first of your men on a neutral's deck wins her over, crew and all. A ship you lose is gone for good.
-* **Sailors.** All your ships are manned from one company. It grows by the crews of the neutrals you win over and by Nelson's men, held
+* **Sailors.** All your ships are manned from one company. They're scarce, and never enough for every ship. It grows by the crews of the neutrals you win over and by Nelson's men, held
   prisoner in the French ships you beat, more in some than in others, and in one or two of the ports. Win, and they're freed whether you took the ship or sank her, so there's no need to hold your fire. The dead stay dead, and
   the wounded keep their wooden legs. Win, and any of yours on a raft are picked up. Only you, the admiral, and Thomas Softy always live to fight the next battle. Under each ship you lay stands her crew, every one of them, and at the foot of the
   page the pool, everybody not in a ship: **−** and **+** put them ashore and aboard (hold one down for more). Tap a sailor to send just that one, or for **View details**, their own page: battles, kills, wounds and all. They keep their names and tallies from one battle to the next.
-* **Your cards.** Every ship you have is a card, and so is every captain. Before each battle there's a table with room for one, two or three ships, by the place, and a space for a captain over each. Drag a
+* **Your cards.** Every ship you have is a card, and so is every captain. Before each battle there's a table with room for one to four ships, by the place, and a space for a captain over each. Drag a
   ship to a space and a captain over her, or back to your hand; or tap a card to see it close up and lay it with a button. **View details** there shows all there is to know of a ship: her build, and what each sort of gun she has can do. A ship needs no captain with a card:
   one of her own people will do. Softy says at the top which ships he'd take, and why; **Best hand** lays them for you. Whoever stays behind is safe, whatever comes of the battle. **Fleet**, on the map's page, shows them all at any time.
 * **Captains.** Each is good at two things and never more, and it helps only the ship they command, for as long as they're on their feet: the moment they fall it's gone from her, and it comes back only if they're brought round. You begin with
@@ -169,27 +170,28 @@ Drag the map to look about, and pinch or turn the wheel to zoom; tap a place, an
   Their pictures stand by a ship's name on her condition panel, the enemy's too: the French admiral is a Battering Ram.
 * **Unseen.** At most places the French don't know you're there. They go about their own business, cruising, lying at anchor or seeing a prison ship across the map, till you come inside the dashed line drawn round them, which is as far as they can see (about
   half as far by night), or they hear one of your guns, however far off. Then they come for you; but a merchantman or prison ship makes for the edge of the map, and if she gets there she's gone, prisoners and all. The Armament always knows, and so does a port, unless its watch is asleep.
-* **Meeting the Armament.** If you go where it lies, or it comes to a place while you're there, you must fight it: three ships of the line, two frigates and a brig,
-  far too much for most fleets at sea. You can always run: abandon the battle, or get your ships off the edge of the map, and they lie where you met it, ready to sail next turn. Stay there with it, and it
+* **Meeting the Armament.** If you go where it lies, or it comes to a place while you're there, you must fight it: seven ships of the line, three frigates and two bomb ships,
+  far too much for any fleet of yours at sea. At the Nile it lies at anchor, mending, and only defends itself: there you can cut out a frigate and be gone. You can always run: abandon the battle, or get your ships off the edge of the map, and they lie where you met it, ready to sail next turn. Stay there with it, and it
   fights you again. Lose, and it sails on; but the ships you sank or took are gone from it for good. Beat it and there's no more race.
 * **Losing a battle** loses you every ship that sailed, but not those that stayed. You may fight there again or go another way. Get ships clear off the edge of the
   map instead, and you keep those and sail on. The race goes on while you have a ship left; lose the last of them and the campaign is over. Abandon a battle and you lose only the turn.
-* **The way** is yours to choose: any line on the map can be sailed, either way. The quickest roads all go by Malta. The Sublime Porte, the Black Sea beyond
-  it, the Venice Lagoon, Tripoli, the Ligurian Sea, Catalonia, Toulon and the Atlantic lie off them: each has ships to be had, and costs you turns. The further west, the harder the
+* **The way** is yours to choose: any line on the map can be sailed, either way. The quickest roads all go by Malta, and every one through the Alboran Narrows. The Sublime Porte, the Black Sea beyond
+  it, the Venice Lagoon, Tripoli, the Ligurian Sea, Toulon and the Atlantic lie off them: each has ships to be had, and costs you turns. The further west, the harder the
   fighting. Go back to a place you've been to and there's always a French patrol in it, the stronger the more ships and men you have, so there are ships and sailors to be had anywhere for a turn. A port you've won stays yours, batteries and all.
-* **The Sublime Porte** is the Sultan's, and he's your friend. He gives you a fine galley: get her off the edge of the map, or beat whoever tries to stop you, and she's yours. His five batteries fire on any Frenchman who comes within their reach, but their own officers command them, and if your ships are lost they won't win the day for you.
+* **The Alboran Narrows**, just before Gibraltar, are where the French put out everything they have. You may bring every ship you can man, and winning isn't the point: get through to the west with as many as you can. Any that don't get through, or that you leave behind, are lost to you, and the French will have them at Toulon.
+* **The Sublime Porte** is the Sultan's, and he's your friend. He gives you a fine galley: get her away, or beat whoever tries to stop you, and she's yours. Go out to the south and you may sail where you like; go north, up the Bosphorus, and it's on to the Black Sea. His five batteries fire on any Frenchman who comes within their reach, but their own officers command them, and if your ships are lost they won't win the day for you.
 * **Gibraltar** is where the Armament is best met: you fight it in the harbour under the Rock, and hold the port and all six of its stone batteries, with their red-hot shot, besides your fleet. Come early and there's no battle till it does; **Wait**
   passes the time, and your fleet is repaired meanwhile. Lose there, or abandon the battle, and the campaign is over: nothing is left to stop the invasion of England.
-* **Toulon**, behind eight stone batteries, three of them with red-hot shot, is the last battle of all, once the Armament is beaten, wherever that was. Lose it then and you may try again with whatever fleet you have left. You can go there sooner and try your luck, as at any other place, but it's
+* **Toulon**, behind eight stone batteries, three of them with red-hot shot, is the last battle of all, once the Armament is beaten, wherever that was. Nelson stands on the quay between two soldiers: bring a ship close in, nearly stopped, and he comes aboard. Then you have to get him out again. With him there every ship of yours is a fifth faster, and your boarders hit twice as hard and don't give up till they're outnumbered four to one. Lose it then and you may try again with whatever fleet you have left. You can go there sooner and try your luck, as at any other place, but it's
   stronger than nearly any fleet you'll have by then.
 * The land about a battle is what the map shows there, on the same sides, but no two battles have quite the same coast, except at the ports. You come in by the side you sailed from. At Tripoli it's the harbour itself, with six batteries of six heavy guns: two on the mole, one under the
-  castle, one on the beach and two on the English Fort's height. At Malta too, with two batteries on each point of its mouth and two on the anchorage, but these are wooden: round shot breaks them down, and they burn. You needn't beat them to win there, only the ship you've come for. A deep ship can't come in without passing under their guns; men in boats can storm any of them.
+  castle, one on the beach and two on the English Fort's height. At Malta too, by night, with two batteries on each point of its mouth and two on the anchorage, but these are wooden: round shot breaks them down, and they burn. You needn't beat them to win there, only the ship you've come for. A deep ship can't come in without passing under their guns; men in boats can storm any of them.
 * The game remembers how far you've come. **Restart**, on the campaign's page or where you choose your battle, begins a new one (tap it twice).
 
 ### Challenge battles
 
-Every battle of the campaign, to be fought by itself as often as you like: each place, and the Armament met at sea. What wins it is the same, and so is all that happens in it. You're dealt a ship of every kind and nearly every captain, with
-a hand laid to begin with about like what you'd have by then: change it for any other. Afterwards **Fight Again** has you back at your cards. Nothing in it touches your campaign.
+Every battle of the campaign, to be fought by itself as often as you like: each place, and the Armament met at sea. What wins it is the same, and so is all that happens in it. You're dealt a ship of every kind you might have by then and nearly every captain, with
+a hand laid to begin with, and only sailors enough for that: change it for any other. Afterwards **Fight Again** has you back at your cards. Nothing in it touches your campaign.
 
 ### Battle settings
 
@@ -820,6 +822,8 @@ All code is plain ES modules in `js/`:
 | `errand.js` | What the French are about in a campaign's battle till they find out you're there |
 | `story.js`, `speaker.js`, `portraits.js` | The campaign's story, the box it's told in, and the faces of those who tell it |
 | `staged.js` | What's set to happen as a campaign's battle goes on: ships that come over the horizon, or change sides |
+| `wayout.js` | The way out of a campaign's battle: which side of the map, and how far |
+| `quayside.js` | Nelson on the quay, his guards, and him aboard once he's fetched; and the wrecks at the Nile |
 | `raisePage.js` | After a campaign's battle is won: what each captain gets better at |
 | `namePage.js`, `beach.js` | How a campaign begins: the player's name and skills, and Thomas Softy rowing in to the beach |
 | `modes.js` | The page that offers the campaign, a custom battle or a challenge |
