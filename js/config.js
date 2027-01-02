@@ -59,6 +59,15 @@ export const GROUND = Object.freeze({
   refloat: 0.9,         // settled, she floats again once pumped down to this share of her hold
 });
 
+/**
+ * Lying at anchor (`orders.anchor`, `Ship.atAnchor`): one let go from her bow and one from her stern, so she neither sails nor swings. Ordered
+ * to anchor, she takes all her way off in the turn, and lets go as the last of it goes; ordered to weigh, both are up as she sails.
+ */
+export const ANCHOR = Object.freeze({
+  lets: 4,              // units a second: her anchors go down once she's this slow
+  hold: 1000,           // with them down she moves for another ship's blow, line or shove as if she weighed this many times as much
+});
+
 export const SHIP = Object.freeze({
   size: 1,              // her bulk against a frigate's: what her hull and canvas are worth in the battle's reckoning (SCORE)
   length: 34,
@@ -88,6 +97,7 @@ export const SHIP = Object.freeze({
   steerMin: 0.15,
   steerExponent: 2,
   floodSpeedLoss: 0.35, // fraction of top speed lost with a full hold
+  boats: 3,             // the boats she carries (`BOATS`)
 });
 
 /**
@@ -262,7 +272,7 @@ export const MORTAR = Object.freeze({
  * her masts; `decks`, where her quarterdeck ends and her forecastle begins (each a share of her length from her
  * middle) if not where the frigate's would, to keep their ladders clear of her guns and grating; `berths`, her fixed berths if not `SHIPYARD.berths`; `hold`, her hold against her deck's area (a
  * merchantman's is deep); `ballast`, the weight (in frigates) of what she carries low amidships besides her guns,
- * crew and spars (cargo, fish, ballast); `civilian`, no ship of war, so she may sail as a neutral; `dogged`, a boat whose people never give up while one of them lives, and fight her
+ * crew and spars (cargo, fish, ballast); `boats: false`, no ship's boats aboard her (`BOATS`); `civilian`, no ship of war, so she may sail as a neutral; `dogged`, a boat whose people never give up while one of them lives, and fight her
  * to the last man: one hand throws her irons and nobody need hold them, and the last left in her may board an enemy; `gear`, the furniture about her deck, only for looks (each `[piece, x, y, options]`,
  * from the kit in deckGear.js); `canvas`, the
  * ramp of her sails if not her side's (`SAIL_RAMP`, sprites.js), as a fisherman's tanned; and `role`, what the computer
@@ -318,7 +328,7 @@ export const HULLS = Object.freeze({
     pumps: 4, ports: 7, chasers: true, start: Object.freeze({ gunWeight: 'heavy', guns: 14, crew: 70, bow: true }),
   }),
   gunboat: Object.freeze({
-    draught: 'shallow', name: 'Gunboat', length: 12, beam: 4, masts: Object.freeze([]), rig: 'none', pumps: 1, oars: 16, slide: true, flush: true, top: 2.5, helmAt: -0.39,
+    draught: 'shallow', name: 'Gunboat', length: 12, beam: 4, masts: Object.freeze([]), rig: 'none', pumps: 1, boats: false, oars: 16, slide: true, flush: true, top: 2.5, helmAt: -0.39,
     lines: Object.freeze({ stern: -5.6, transom: 1.3, run: 3, beam: 2, shoulder: 0.5, stem: 6.4, fine: 1.5 }),
     start: Object.freeze({ crew: 23 }),
   }),
@@ -335,7 +345,7 @@ export const HULLS = Object.freeze({
   // built to carry: a broad, deep hold under a narrow stern, a short rig and few hands, a gun or two against pirates.
   rowboat: Object.freeze({
     draught: 'shallow', name: 'Rowing boat', length: 7.5, beam: 2.6, masts: Object.freeze([]), rig: 'none', pumps: 0, oars: 4, bench: 1.5, longest: 1.6,
-    open: true, helm: false, berths: 2, flush: true, top: 1.5, role: 'boat', dogged: true,
+    open: true, helm: false, boats: false, berths: 2, flush: true, top: 1.5, role: 'boat', dogged: true,
     lines: Object.freeze({ stern: -3.5, transom: 0.7, run: 2, beam: 1.3, shoulder: 0, stem: 4, fine: 1.4 }),
     start: Object.freeze({ crew: 6 }),
   }),
@@ -793,6 +803,7 @@ export const BAIL = Object.freeze({
   until: 0.005,         // ...and below which they stop, once begun (so they don't keep downing buckets)
   rate: 0.028,          // water per second each whole man bails: a ship of the line's four pumps (2.8) over a hundred men
                         // (a man at a pump throws 0.35, twelve times as much)
+  open: 8,              // times as much in an open boat: he only has to throw it over the gunwale
   spacing: 1.2,         // deck units between bailers, along her rails and in rows inboard of them
   inboard: 0.8,         // deck units inboard of her rail the first row of bailers stands
 });
@@ -879,6 +890,7 @@ export const HOLD = Object.freeze({
   pumpRepair: 60,       // carpenter-seconds to rebuild a wrecked pump: slower than plugging a shot hole
   pumpRepairCrew: 2,    // carpenters who can work on one pump at a time
   leakCrew: 2,          // carpenters to a leak: two plug it in good time (the second goes once every leak has one)
+  openPlug: 9,          // times as fast a hole is stopped in an open boat, where it's right under her people's feet and they've whatever's to hand to stuff in it
   ramLeak: 6,           // leak from a full-power ram, scaled by how hard it was: a stove-in plank or two, not a breach
                         // her pumps can never answer, so a boarding has time to play out
   fastLeak: 3,          // water per second gaining on the pumps that shows as "++" on her card: taking on water fast
@@ -1148,19 +1160,45 @@ export const RAFT = Object.freeze({
 });
 
 /**
+ * The boats a ship carries: rowing boats (`HULLS.rowboat`) at their longest, hoisted in till they're wanted, each with a deck,
+ * oars, holes and water of her own like any ship's. How many goes by the size of her deck, in a straight line from the
+ * shortest sloop's to the longest ship of the line's (`boatsFor`, shipyard.js). A gunboat or a rowing boat carries none, being no more than a boat herself.
+ */
+export const BOATS = Object.freeze({
+  few: 1,               // boats the shortest sloop carries...
+  most: 5,              // ...and the longest ship of the line
+  crew: 16,             // people a boat holds
+  rowers: 2,            // hands who stay in her to bring her back: so she takes two fewer with her
+  berth: 13,            // units of a ship's side a boat lying alongside takes up
+  load: 7,              // seconds at most a boat waits alongside for hands on their way to her, once she has any to go with...
+  after: 0.18,          // ...seconds between one man's leap and the next, in or out of her
+  ground: 9,            // units off the place they land at that the next boat waits for her turn
+  handy: 0.3,           // units from her place alongside that she's made fast there and her people begin to go up
+  near: 8,              // units off it she ships her oars, and is hauled in...
+  hauled: 9,            // ...so many units a second, over and above the ship's own way
+  apart: 1.7,           // half the water across her each boat needs of every other...
+  ends: 4.2,            // ...measured about her middle and about two points so far toward her ends
+  shy: 17,              // units ahead her cox begins to give way to another boat, each keeping to his right
+  flooded: 0.6,         // share of her pace lost with her full of water
+  bailAt: 0.3,          // so full, all hands leave their oars to bail her...
+  bailTo: 0.12,         // ...until she's down to this
+  recall: 27,           // seconds a battery with its guns gone holds out for boats on their way to take its people off
+});
+
+/**
  * Sending hands between ships: to a consort, to take possession of a ship
  * that has struck, or to board an enemy. Alongside, they leap across, or go
- * over by lines passed between the ships; otherwise they pull across in a ship's boat, which goes straight for
- * her, and can be fired on or sunk on the way; an enemy that runs into her is
+ * over by lines passed between the ships; otherwise they pull across in the ship's own boats (`BOATS`), which go straight for
+ * her, and can be fired on or sunk on the way; an enemy that runs into one is
  * boarded.
  */
 export const TRANSFER = Object.freeze({
   minCrew: 5,           // hands each ship must be left with (or the strike limit and one more, if that's more)
-  maxOps: 3,            // parties a ship may have away at once (and a side no more boats than ships still fighting)
   lineGap: 6,           // hull to hull gap the men cross by lines (at GRAPPLE.jump or less, leap) rather than take to a boat
-  muster: 2,            // seconds at most the party takes to gather at the rail before the boat is away
+  muster: 2,            // seconds at most a party going together waits for the last of them to gather
   // Friends grappled together who part share out their hands, so none is left with too few to fight on:
   spare: 3,             // hands over the fewest she fights on with a ship is sent, if they can be spared
+  hurry: 2,             // times their pace about the deck that hands told off for another ship go at
   dash: 6,              // deck units / second they run for the rail: there's no time to lose
   hauled: 2.5,          // seconds at most it takes to haul one over on a line, if she's drawn too far off to leap
   // A ship going down among friends grappled with her, her people make for them (`#shelter`, boarding.js):
@@ -1177,8 +1215,6 @@ export const TRANSFER = Object.freeze({
   boatSpeed: 20,        // units / second: 10 knots, under oars
   boatAccel: 30,        // units / second each second: they bend to the oars at once
   boatTurn: 4,          // radians / second the boat can turn: she spins on her own length
-  boatLength: 7,        // her length, bow to stern
-  boatBeam: 2.6,        // and her beam
   boatClear: 1.5,       // water (units) her cox keeps between her side and the hull of any ship in his way, pulling round her,
   boatAhead: 18,        // and how far ahead he looks for one
   boatHeight: 1.4,      // shot lower than this over the water strikes her
@@ -1189,12 +1225,6 @@ export const TRANSFER = Object.freeze({
   abreast: 3,           // men in a rank of a party on foot, where the way's wide enough...
   elbow: 1.1,           // ...and units between one of them and the next
   strokes: 2.4,         // strokes of her oars a second, pulling hard (for the drawing: her speed is boatSpeed)
-  // What shot does to a boat. A round shot stoves her in; chain shot (made for the rigging) seldom finds
-  // her low hull; grape kills the men as on any deck (AMMO.grape.killChance a ball).
-  roundSink: 0.85,      // chance a round shot striking her sends her down
-  roundKill: 0.3,       // chance each man aboard her is killed by it, or by the splinters
-  chainSink: 0.15,
-  chainKill: 0.08,
   gunsAt: 2,            // guns of a ship that may fire at one boat each AIM.memory seconds
 });
 
@@ -1371,4 +1401,8 @@ export const NAV = Object.freeze({
   line: 24,             // units off the land a straight course must keep for the way to count as clear
   reach: 12,             // squares about a place close under the land looked over for open water to reckon from
   kept: 32,             // fields kept, from the places last asked about (each 80 KB)
+  // The same for a ship's boat, which goes close in under the land, and into any harbour: her own `room`, `berth` and `line`.
+  boat: Object.freeze({ room: 4, berth: 10, line: 1.5 }),
+  cox: 0.3,             // seconds between one look at it and the next by a boat's cox, with land across his way...
+  coxLook: 13,          // ...who steers for the best water this far off
 });

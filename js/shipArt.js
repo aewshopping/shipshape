@@ -19,7 +19,7 @@
 import { CREW, FORT, FURNACE, GRAPPLE, BOW, OARS, JURY, arcOf } from './config.js';
 import { reachOf } from './bluffs.js';
 import { RAMPS, DAY, word, onRelight } from './palette.js';
-import { ART_UNIT as U, MEN_AT, sunBin, snapper, canvasOf, hash } from './pixels.js';
+import { ART_UNIT as U, MEN_AT, sunBin, snapper, canvasOf, hash, retire } from './pixels.js';
 import {
   ART, bake, lookOf, sunFor, sailSpan, floodsAt, floodStage, floodLimit, GUN_CELL, MORTAR_CELL, DAMAGE, SCARS, damageSize,
   ENSIGN, PENNANT, BROAD_PENNANT, BOAT_PENNANT, MARK, AUTO, TEAM_RAMP, SAIL_RAMP,
@@ -580,7 +580,7 @@ export class ShipArt {
     const sn = Math.sin(rot);
     const k = s * pr;
     const at = (lx, ly) => [X + (lx * cs - ly * sn) * k, Y + (lx * sn + ly * cs) * k];
-    if (sink < 0.5 && d >= 1) this.#oars(ctx, ship, at, d);
+    if (sink < 0.5 && d >= (ship.isBoat ? 0.5 : 1)) this.#oars(ctx, ship, at, d); // (a boat pulling between ships shows hers from further off: they tell what she is)
     if (sink < 0.5) this.#crew(ctx, ship, at, d, men, rot);
     if (d >= 1) for (const f of b.furnaces) this.#hearthSmoke(ctx, ship, f, at, d);
     ShipArt.#frame(ctx, X, Y, rot, d);
@@ -757,6 +757,13 @@ export class ShipArt {
       ctx.drawImage(F.atlas, F.broadX + (this.#flagFrame(ship, 3) % B.frames) * B.w, row, B.w, B.h, Math.round(main.x * U) - 2 - B.w + 1, 7 - B.mid, B.w, B.h);
     }
     ctx.drawImage(F.atlas, F.pennantX + fp * PENNANT.w, row, PENNANT.w, PENNANT.h, Math.round(main.x * U) - 2 - PENNANT.w + 1, -PENNANT.mid, PENNANT.w, PENNANT.h);
+  }
+
+  /** She'll be drawn no more (a ship's boat, hoisted in or sunk): her canvases go to whoever wants them next. */
+  furl() {
+    retire(this.damage?.cv);
+    retire(this.traces?.cv);
+    this.damage = this.traces = null;
   }
 
   /**
@@ -960,7 +967,7 @@ export class ShipArt {
     }
     // A bucket of water flung over her rail by each man bailing.
     for (const c of b.crew) {
-      if (!c.alive || c.job !== 'bailer' || !c.atPost || c.aboard || c.prisoner || c.raft) continue;
+      if (!c.alive || c.job !== 'bailer' || !c.atPost || c.aboard || c.prisoner || b.adrift(c)) continue;
       const q = (this.#phase(c) * 0.8) % 1; // in time with his throw (`#frameOf`)
       if (q < 0.5) continue;
       const out = Math.sign(c.y) || 1;
@@ -1212,7 +1219,7 @@ export class ShipArt {
       const w = c.crossing;
       if (!w || !c.alive || w.swim) continue; // (one swimming to her is shown in the water, overboard.js)
       const [x, y] = at(c.x, c.y);
-      const lift = w.run ? 0 : w.rope ? -ropeSag(w.length, w.f) : LEAP * Math.sin(Math.PI * Math.min(1, w.t / GRAPPLE.jumpTime));
+      const lift = w.run ? 0 : w.rope ? -ropeSag(w.length, w.f) : LEAP * Math.sin(Math.PI * Math.max(0, Math.min(1, w.t / GRAPPLE.jumpTime)));
       const top = y - lift * U * d;
       if (!men) {
         ctx.fillStyle = dotColour(c);
@@ -1220,7 +1227,7 @@ export class ShipArt {
         continue;
       }
       const view = this.#view(c, ship);
-      if (!w.rope) drawMan(ctx, c, x, top, n, view, !w.run ? 'leap' : Math.floor(w.t * 6) % 2 ? 'walk1' : 'walk2');
+      if (!w.rope) drawMan(ctx, c, x, top, n, view, w.t < 0 ? 'stand' : !w.run ? 'leap' : Math.floor(w.t * 6) % 2 ? 'walk1' : 'walk2');
       else drawHanging(ctx, c, x, top, n, view, Math.floor(w.gone / STRETCH) % 2 ? 'shimmy2' : 'shimmy1');
     }
     ctx.setTransform(m);
@@ -1254,12 +1261,12 @@ export class ShipArt {
    */
   #oars(ctx, ship, at, d) {
     const b = ship.board;
-    if (!b.plan.benches.length) return;
+    if (!b.plan.benches.length || ship.fast) return; // (made fast alongside another, a boat ships her oars)
     const phase = this.#stroke(ship);
     const a = phase == null ? 0 : OARS.sweep * Math.cos(phase * Math.PI * 2);
     const n = Math.max(1, Math.round(d));
     for (const c of b.crew) {
-      if (!c.alive || c.job !== 'rower' || !c.atPost || !c.task || c.aboard || c.raft) continue; // (a man on a raft has left his oar)
+      if (!c.alive || c.job !== 'rower' || !c.atPost || !c.task || c.aboard || b.adrift(c)) continue; // (a man on a raft has left his oar)
       const bench = c.task.target;
       const rail = b.plan.halfWidth(bench.x);
       for (const side of bench.isScull ? [-1, 1] : [Math.sign(bench.y)]) {

@@ -21,3 +21,12 @@
   background: var(--gold);
   box-shadow: 0 0 0 1px rgba(0, 0, 0, 0.5);
 }
+
+/* Her boats aboard, in the corner of the same box. */
+.ds-boats { position: absolute; top: 5px; right: 8px; display: flex; align-items: center; gap: 4px; font-size: 15px; line-height: 16px; }
+.ds-boats.hidden { display: none; }
+.ds-boats .pix { width: 16px; height: 16px; }
+.ds-boats .pix svg { display: block; width: 100%; height: 100%; }
+.ds-boats .warn { color: var(--gold); }
+.ds-boats .bad { color: #ff8a80; }
+.ds:has(> .ds-boats) { position: relative; }

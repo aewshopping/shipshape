@@ -4,6 +4,7 @@
 import { FORT, RAISED, TERRAIN, TRANSFER } from './config.js';
 import { inBox, inRing } from './util.js';
 import { STAIRS, byStairs } from './town.js';
+import { BOAT_PLAN } from './boats.js';
 import { nearestOnHull } from './hitbox.js';
 
 const CELL = 1.5;      // units between the points the ground is looked at
@@ -370,7 +371,7 @@ export function walkTo(fort, at) {
  * Where a boat at `at` can land men on a battery in the sea, with no shore to it: off its open back, or off a section of its walls that's down, whichever is nearest her. Nowhere else: they don't climb a wall that's standing.
  */
 export function breach(fort, at) {
-  const out = TRANSFER.boatBeam / 2 + TRANSFER.boatClear + 0.6, { stern } = fort.plan.lines, c = Math.cos(fort.heading), s = Math.sin(fort.heading);
+  const out = BOAT_PLAN.long / 2 + TRANSFER.boatClear + 0.6, { stern } = fort.plan.lines, c = Math.cos(fort.heading), s = Math.sin(fort.heading);
   const world = (x, y) => ({ x: fort.x + x * c - y * s, y: fort.y + x * s + y * c });
   const ways = [world(stern - out, 0)];
   for (const w of fort.board.walls) {

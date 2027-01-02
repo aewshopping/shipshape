@@ -4,7 +4,7 @@
 // Everything is reckoned against the frigate as built, and every stat comes out as the frigate's (`SHIP`) times a
 // ratio of hers to the frigate's, so the frigate gets exactly `SHIP`'s figures and the rest scale from her.
 
-import { SHIP, SHIPYARD as Y, RIGS, GUN_WEIGHTS, MORTARS, CHASER, SLIDE, HULLS, HOLD, HULL, OARS, BOW, DRAUGHT, FORT, BASTION, FURNACE } from './config.js';
+import { SHIP, SHIPYARD as Y, RIGS, GUN_WEIGHTS, MORTARS, CHASER, SLIDE, HULLS, HOLD, HULL, OARS, BOW, DRAUGHT, FORT, BASTION, FURNACE, BOATS } from './config.js';
 import { FRIGATE_PLAN, shapedPlan } from './deckPlan.js';
 import { fortPlan, bastionSize, breadthOf } from './fortPlan.js';
 
@@ -60,6 +60,21 @@ function fortGuns(design) {
 export function oarsOf(design) {
   const h = HULLS[design.hull];
   return h.oars ? h.oars + 2 * (design.extra ?? 0) : 0;
+}
+
+/** The deck of `h` at the shortest or longest (`end`, 0 or 1) she's built: her length by her beam. */
+const deckAt = (h, end) => (h.length + lengthRange(h)[end] * lengthStep(h)) * h.beam;
+
+/**
+ * How many boats a ship of `design` carries: by the size of her deck (her length by her beam), in a straight line from
+ * `BOATS.few` on the shortest sloop to `BOATS.most` on the longest ship of the line, to the nearest whole boat. None in a battery, or a hull built without.
+ */
+export function boatsFor(design) {
+  const h = HULLS[design.hull];
+  if (h.fort || h.boats === false) return 0;
+  const least = deckAt(HULLS.sloop, 0), most = deckAt(HULLS.line, 1);
+  const n = BOATS.few + ((BOATS.most - BOATS.few) * (lengthOf(design) * h.beam - least)) / (most - least);
+  return Math.max(BOATS.few, Math.min(BOATS.most, Math.round(n)));
 }
 
 /**
@@ -204,6 +219,7 @@ export function deriveStats(design) {
     oars: m.oars,
     rowers: m.rowers,
     berths: m.berths,
+    boats: boatsFor(design),
     hands: m.hands,
     sailHands: m.sailHands,
     standardCrew: m.h.start.crew, // her type's crew as built: where she strikes is reckoned from it, however many sail in her
@@ -237,6 +253,7 @@ function fortStats(design) {
     oars: 0,
     rowers: 0,
     berths: fortBerths(design),
+    boats: 0,
     hands: n * FORT.gunCrew + (design.furnace ? Math.round(n * FURNACE.crew) : 0),
     sailHands: 0,
     standardCrew: h.start.crew,

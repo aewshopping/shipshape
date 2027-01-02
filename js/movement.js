@@ -121,6 +121,7 @@ export function commandFromUV(u, v, ship) {
   if (ship.fort) return { v0: 0, v1: 0, turn: 0, u: 0, v: 0 }; // a battery stands where it was built
   const st = ship.stats || SHIP;
   const w = speedWindow(ship);
+  if (ship.orders?.anchor) return { v0: w.v0, v1: 0, turn: 0, u: 0, v: 0 }; // ordered to anchor, she comes straight to a stop, and there she stays
   u = clamp01(u);
   v = ship.steers === false ? 0 : Math.max(-1, Math.min(1, v)); // her wheel smashed, she only runs straight on
   let v1 = lerp(w.lo, w.hi, u);

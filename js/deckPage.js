@@ -14,7 +14,7 @@ import { sailorDetails, shipDetails, whereabouts } from './detailsPage.js';
 import { SHOT_ICONS, SKILL_ICONS } from './icons.js';
 import { freshContext } from './pixels.js';
 import { FACE, faceOf as speakerFace } from './portraits.js';
-import { deriveStats, designOf, fit } from './shipyard.js';
+import { boatsFor, deriveStats, designOf, fit } from './shipyard.js';
 
 const plural = (n, one, many = `${one}s`) => `${n} ${n === 1 ? one : many}`;
 /** A sailor goes aboard, or ashore, at a tap; held down, this many seconds and then one after another, so many a second. */
@@ -273,8 +273,8 @@ export function showDeck(root, campaign, place, { title = '', word = '', onChang
       words.innerHTML = `${Object.entries(item.skills).map(([k, level]) => `<p class="skill"><i>${SKILL_ICONS[k]}</i><span><b>${SKILLS[k].name}</b>${pips(level)}<br>${skillDoes(k, level)}</span></p>`).join('')}<p class="tale"></p>`;
       words.querySelector('.tale').textContent = item.admiral ? 'Win a battle in command of a ship, and you get better at one of these.' : CAPTAINS[item.key].tale;
     } else {
-      const [guns, all] = gunsOf(item), masts = item.hurt?.masts.length ?? 0;
-      words.innerHTML = `<p>${guns === all ? (all ? plural(all, 'gun') : 'No guns') : `${guns} of ${plural(all, 'gun')} left`}${masts ? `, ${plural(masts, 'mast')} lost` : ''}</p>
+      const [guns, all] = gunsOf(item), masts = item.hurt?.masts.length ?? 0, carries = boatsFor(item), boats = carries - (item.hurt?.boats ?? 0);
+      words.innerHTML = `<p>${guns === all ? (all ? plural(all, 'gun') : 'No guns') : `${guns} of ${plural(all, 'gun')} left`}${masts ? `, ${plural(masts, 'mast')} lost` : ''}${carries ? `, ${boats < carries ? `${boats} of ` : ''}${plural(carries, 'boat')}` : ''}</p>
         <p>Full crew ${fullHands(item)}, room for ${mostHands(item)}</p>`;
     }
     bring();

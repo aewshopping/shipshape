@@ -39,6 +39,16 @@ export function pilotOf(land, draught = 0) {
   return p;
 }
 
+/** The same for the coxes of ships' boats, who go where no ship could (`NAV.boat`). */
+export function boatPilotOf(land) {
+  if (!land) return null;
+  let byDraught = pilots.get(land);
+  if (!byDraught) pilots.set(land, (byDraught = new Map()));
+  let p = byDraught.get('boat');
+  if (!p) byDraught.set('boat', (p = new Pilot(land, 0, NAV.boat)));
+  return p;
+}
+
 /**
  * Knows the water of one battle: which squares are foul, the field from the map's edge, and the fields from the
  * places the ships were last asked about (the last `NAV.kept`, by square).
@@ -47,7 +57,9 @@ export class Pilot {
   #edge = null;
   #fields = new Map();
 
-  constructor(land, draught = 0) {
+  /** `lane`: the water she wants about her (`NAV`, or a boat's). */
+  constructor(land, draught = 0, lane = NAV) {
+    this.line = lane.line;
     this.land = land;
     this.draught = draught;
     const c = NAV.cell;
@@ -62,10 +74,10 @@ export class Pilot {
     this.dear = new Uint8Array(n * n);
     for (let j = 0; j < n; j++) for (let i = 0; i < n; i++) {
       const x = this.x0 + (i + 0.5) * c, y = this.x0 + (j + 0.5) * c;
-      if (land.far(x, y, NAV.room + NAV.berth + c, draught)) continue;
+      if (land.far(x, y, lane.room + lane.berth + c, draught)) continue;
       const room = land.clearance(x, y, draught);
-      if (room < NAV.room) this.foul[j * n + i] = 1;
-      else if (room < NAV.room + NAV.berth) this.dear[j * n + i] = Math.round(8 * (1 - (room - NAV.room) / NAV.berth));
+      if (room < lane.room) this.foul[j * n + i] = 1;
+      else if (room < lane.room + lane.berth) this.dear[j * n + i] = Math.round(8 * (1 - (room - lane.room) / lane.berth));
     }
     // Ways out of each square, as offsets in the grid, worked out once into flat arrays for the inner loop.
     const m = WAYS.length;
@@ -94,7 +106,7 @@ export class Pilot {
     const land = this.land;
     const len = Math.hypot(x1 - x0, y1 - y0);
     if (len < 1e-6) return true;
-    const b = land.boxFor(this.draught), pad = NAV.line;
+    const b = land.boxFor(this.draught), pad = this.line;
     if (Math.max(x0, x1) < b.x0 - pad || Math.min(x0, x1) > b.x1 + pad || Math.max(y0, y1) < b.y0 - pad || Math.min(y0, y1) > b.y1 + pad) return true;
     const ux = (x1 - x0) / len, uy = (y1 - y0) / len;
     for (let t = 0; t <= len;) {
@@ -118,6 +130,18 @@ export class Pilot {
     }
     this.#fields.set(src.k, f);
     return this.#read(f, x, y);
+  }
+
+  /** The heading to steer from (`x`, `y`) to come to `to` by the shortest way, with land across the straight line to it: for the nearest water to it, as she sails, that lies open `NAV.coxLook` off. Null if there's no way. */
+  steer(to, x, y) {
+    let best = null, least = Infinity;
+    for (let k = 0; k < 24; k++) {
+      const a = (k * Math.PI) / 12, px = x + Math.cos(a) * NAV.coxLook, py = y + Math.sin(a) * NAV.coxLook;
+      if (!this.clear(x, y, px, py)) continue;
+      const d = this.toward(to, px, py);
+      if (d !== null && d < least) { least = d; best = a; }
+    }
+    return best;
   }
 
   /** The distance as she sails from a world point to the nearest edge of the map, going round the land. */

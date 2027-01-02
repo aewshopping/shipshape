@@ -5,7 +5,7 @@
 // same rows in the same places, so turning from one to another moves nothing. It only shows and gathers
 // the choices: what they make of her is shipyard.js's business.
 
-import { HULLS, GUN_WEIGHTS, MORTARS, SHIP, HOLD, WIND } from './config.js';
+import { BOATS, HULLS, GUN_WEIGHTS, MORTARS, SHIP, HOLD, WIND } from './config.js';
 import { designOf, fit, deriveStats, metalOf, shipOptions, lengthRange, portsOf } from './shipyard.js';
 import { Ship } from './ship.js';
 import { paintShipOn } from './report.js';
@@ -24,6 +24,7 @@ const BARS = [
   { label: 'Turning', of: (st) => st.turnAtMaxSpeed, max: SHIP.turnAtMaxSpeed * 2.5 },
   { label: 'Hold', of: (st) => (st.fort ? 0 : st.hold), max: HOLD.capacity * 2.2 },
   { label: 'Berths', of: (st) => st.berths, max: FRIGATE.berths * 2 },
+  { label: 'Boats', of: (st) => st.boats, max: BOATS.most, count: true }, // (told by number too: how many she can launch)
 ];
 /** Who brings ships: the two sides, and the neutrals about the battle, who may be none at all and only civilians. */
 const TEAMS = ['player', 'enemy', 'neutral'];
@@ -271,8 +272,8 @@ export function barOf(label, v, f, max, { less = false, value = '' } = {}) {
 
 /** Her figures in `root`, a bar each, against a frigate's. */
 export function showBars(root, st, d) {
-  root.innerHTML = BARS.map((r) => barOf(r.label, r.of(st, d), r.of(FRIGATE, FRIGATE_DESIGN), r.max)).join('');
-  root.setAttribute('aria-label', BARS.map((r) => { const v = r.of(st, d), f = r.of(FRIGATE, FRIGATE_DESIGN); return `${r.label} ${Math.abs(v - f) < 0.02 * f ? 'as' : v > f ? 'more than' : 'less than'} a frigate's`; }).join(', '));
+  root.innerHTML = BARS.map((r) => barOf(r.label, r.of(st, d), r.of(FRIGATE, FRIGATE_DESIGN), r.max, { value: r.count ? `${r.of(st, d)}` : '' })).join('');
+  root.setAttribute('aria-label', BARS.map((r) => { const v = r.of(st, d), f = r.of(FRIGATE, FRIGATE_DESIGN); return r.count ? `${r.label} ${v}` : `${r.label} ${Math.abs(v - f) < 0.02 * f ? 'as' : v > f ? 'more than' : 'less than'} a frigate's`; }).join(', '));
 }
 
 /** What else to know of her: how she turns, sail against oars, the wind, and whether she has hands enough. */

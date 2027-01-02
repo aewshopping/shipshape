@@ -249,7 +249,7 @@ export class Line {
 
   /** Whether any of her ships is still making for her station. */
   get forming() {
-    return this.ships.some((s) => !s.inLine);
+    return this.ships.some((s) => !s.inLine && !s.orders?.anchor);
   }
 
   /**
@@ -259,7 +259,7 @@ export class Line {
    */
   pace(heading = null) {
     // A ship in tow goes as fast as she's drawn, so she holds nobody back for want of canvas.
-    const ships = this.ships.filter((s) => !s.tied || s === this.flag);
+    const ships = this.ships.filter((s) => !(s.tied || s.orders?.anchor) || s === this.flag); // (nor does one left at anchor)
     // Against the wind, on the heading she'll end on: the slowest on it sets the pace.
     let v = Math.min(...ships.map((s) => (s.topSpeedAt ? s.topSpeedAt(heading) : (s.stats ?? SHIP).maxSpeed)));
     if (this.forming) v = Math.min(v, FLEET.formPace);
@@ -307,8 +307,17 @@ export class Line {
     const way = f.command.v1;
     // Each in turn, keeping clear of the courses of those ahead of her (and of the flagship's).
     const others = [f];
+    let check = null; // the last of those ahead who's to lie at anchor: the ships astern of her hold back behind her
     this.ships.forEach((ship, k) => {
-      if (ship.alive) ship.command = this.#station(ship, pts, now - depths[k], end - depths[k], way, others);
+      if (ship.alive && ship.orders?.anchor) {
+        check = { at: Math.min(now - depths[k], project(pts, ship.x, ship.y)?.s ?? Infinity), depth: depths[k] };
+        ship.pressing = false;
+        ship.command = commandFromUV(0, 0, ship);
+        others.push(ship);
+        return;
+      }
+      const most = check ? check.at - (depths[k] - check.depth) : Infinity;
+      if (ship.alive) ship.command = this.#station(ship, pts, Math.min(now - depths[k], most), Math.min(end - depths[k], most), check ? 0 : way, others);
       // Her wheel smashed, she can't follow: she runs straight on, out of the line.
       if (ship.alive && !ship.steers) {
         ship.pressing = false;
@@ -347,7 +356,7 @@ export class Line {
     const depths = Line.depths(this.ships);
     const laid = [];
     this.ships.forEach((ship, k) => {
-      if (ship.inLine || !ship.alive || ship.lash || ship.tied || ship.sinking) return;
+      if (ship.inLine || !ship.alive || ship.lash || ship.tied || ship.orders?.anchor || ship.sinking) return;
       const at = trackPose({ pts }, now - depths[k]);
       if (Math.hypot(at.x - ship.x, at.y - ship.y) > FLEET.snap) return;
       if (Math.abs(wrapAngle(at.heading - ship.heading)) > FLEET.snapHeading) return;

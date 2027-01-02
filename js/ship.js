@@ -1,6 +1,6 @@
 // Game-logic state of a single ship. Rendering lives in shipView.js.
 
-import { SHIP, GUNS, BOW, facingOf, arcOf, nearestOf, MORTAR, CREW, MUSKET, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE, RAM, GROUND } from './config.js';
+import { ANCHOR, SHIP, GUNS, BOW, facingOf, arcOf, nearestOf, MORTAR, CREW, MUSKET, TURN_TIME, AMMO, GRAPPLE, FLEET, SCORE, RAM, GROUND } from './config.js';
 import { commandFromUV, holdSpeedU, speedAt, speedCap, steerFactor, followTurn, pathPose, pivots, windKept } from './movement.js';
 import { NO_SKILLS, Shipboard } from './shipboard.js';
 import { handled, lightened } from './shipyard.js';
@@ -92,10 +92,16 @@ export class Ship {
     // boarders on her own deck until her captain gives the order to go over. Surrender (strike her
     // colours: to the enemy alongside or aboard, else to whoever comes to take her) is given for one
     // turn only (`tow`, a consort to throw a line to instead of grappling an enemy, stands with the rest), and so are transfers (`{ to, n }`: send n hands to another ship) and guns to heave over the side
-    // (`heave`, their numbers), set going as she sails.
-    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, scuttle: false, burn: false, grappleTo: null, sparing: false, tow: null, target: null, transfers: [], heave: [] };
-    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, scuttle: false, burn: false, grappleTo: null, sparing: false, tow: null, target: null, transfers: [], heave: [] };
+    // (`heave`, their numbers), set going as she sails. `anchor` (let go her anchors, and lie to them till it's off) stands.
+    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, scuttle: false, burn: false, grappleTo: null, sparing: false, tow: null, target: null, anchor: false, transfers: [], heave: [] };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, scuttle: false, burn: false, grappleTo: null, sparing: false, tow: null, target: null, anchor: false, transfers: [], heave: [] };
+    // Her boats (`BOATS`): those stowed aboard her, ready to be launched, and those she's lost, in this battle or before it.
+    this.boats = this.stats.boats ?? 0;
+    this.boatsLost = 0;
     this.tied = false; // on a tow line to a consort (`Combat.#tow`)
+    this.anchored = false; // sailing under orders to lie at anchor (`orders.anchor`)...
+    this.anchorTold = false; // (what the last `anchor` event said)
+    this.atAnchor = false; // ...and, her way off her, with one down at her bow and one at her stern (`ANCHOR`)
     this.contacts = new Map(); // ship id -> seconds of contact memory left
     // Grappled to the enemy: the lashing (boarding.js), whose speed both ships come to sail at.
     this.lash = null;
@@ -245,9 +251,16 @@ export class Ship {
     if (this.board.skills !== this.sailedBy) this.#lighten();
   }
 
+  /** What she'd want a yard for after a battle: guns and masts (`Shipboard.hurts`), and how many of her `boats` are gone. */
+  get hurts() {
+    return { ...this.board.hurts, boats: this.boatsLost };
+  }
+
   /** Begin a battle with the last one's damage still in her (`Shipboard.comeHurt`), and trim her for the guns she hasn't got. */
   comeHurt(hurts) {
     this.board.comeHurt(hurts);
+    this.boatsLost = Math.min(this.stats.boats ?? 0, hurts.boats ?? 0);
+    this.boats = (this.stats.boats ?? 0) - this.boatsLost;
     this.#lighten();
   }
 
@@ -405,9 +418,20 @@ export class Ship {
     return (2 * other.mass) / (this.mass + other.mass);
   }
 
-  /** Her weight against anything that would shift her bodily: her mass, but on the bottom she's held as if far heavier (`GROUND.hold`). */
+  /** Whether something holds her where she is: the bottom, or her own anchors. */
+  get held() {
+    return !!this.ground || this.atAnchor;
+  }
+
+  /** Her weight against anything that would shift her bodily: her mass, but on the bottom (`GROUND.hold`) or at anchor she's held as if far heavier. */
   get footing() {
-    return this.ground ? this.mass * GROUND.hold : this.mass;
+    return this.ground ? this.mass * GROUND.hold : this.atAnchor ? this.mass * ANCHOR.hold : this.mass;
+  }
+
+  /** Lie at anchor from the start, as if she'd been there all night. */
+  lieAtAnchor() {
+    this.orders.anchor = this.anchored = this.atAnchor = this.anchorTold = true;
+    this.speed = this.ownSpeed = 0;
   }
 
   /** As `giveTo`, for how far another hull's blow, line or shove moves her, rather than the harm it does. */
@@ -550,6 +574,8 @@ export class Ship {
     // An order stands until it's cancelled: each gun fires as it's loaded, manned and bears.
     // Only the orders to strike her colours, or scuttle or burn her, are for this turn alone.
     this.activeOrders = { ...this.orders };
+    this.anchored = !!this.orders.anchor && !this.fort;
+    if (!this.anchored) this.atAnchor = false; // (hove up as she makes sail)
     this.orders.surrender = this.orders.scuttle = this.orders.burn = false;
     this.orders.transfers = [];
     // Guns ordered over the side are cast loose as she sails, and her swabbers go to them.
@@ -655,6 +681,7 @@ export class Ship {
       if (this.lash) this.turnRate *= 1 - (1 - GRAPPLE.helm) * (this.lash.ram ? 1 : this.lash.grip);
     }
     if (this.fort) return this.#stand(dt);
+    if (this.anchored && !this.sinking && this.speed <= ANCHOR.lets) this.atAnchor = true;
     // Lashed, the two ships make one way through the water, whichever way each
     // points (head to tail, pulling against each other, they make none).
     const way = this.#way(this.heading + this.turnRate * dt * 0.5);
@@ -670,9 +697,9 @@ export class Ship {
     const across = -this.push.x * f.y + this.push.y * f.x;
     const ka = along * Math.exp(-SHIP.pushDrag * dt);
     const kc = across * Math.exp(-SHIP.sideDrag * dt);
-    // On the bottom, it's gone at once.
-    this.push.x = this.ground ? 0 : f.x * ka - f.y * kc;
-    this.push.y = this.ground ? 0 : f.y * ka + f.x * kc;
+    // On the bottom, or at anchor, it's gone at once.
+    this.push.x = this.held ? 0 : f.x * ka - f.y * kc;
+    this.push.y = this.held ? 0 : f.y * ka + f.x * kc;
     this.#ownWork(dt);
   }
 
@@ -709,6 +736,7 @@ export class Ship {
   sink() {
     this.alive = false;
     this.sinking = true;
+    this.anchored = this.atAnchor = false;
     this.sinkTime = 0;
   }
 
@@ -735,6 +763,7 @@ export class Ship {
   escape() {
     this.alive = false;
     this.escaped = true;
+    this.anchored = this.atAnchor = false;
     this.lash = this.group = null;
   }
 
@@ -801,8 +830,8 @@ export class Ship {
     this.capturedBy = null;
     this.prize = null;
     this.active = null;
-    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, scuttle: false, burn: false, grappleTo: null, sparing: false, tow: null, target: null, transfers: [], heave: [] };
-    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, scuttle: false, burn: false, grappleTo: null, sparing: false, tow: null, target: null, transfers: [], heave: [] };
+    this.orders = { port: true, starboard: true, grapple: false, board: false, surrender: false, scuttle: false, burn: false, grappleTo: null, sparing: false, tow: null, target: null, anchor: false, transfers: [], heave: [] };
+    this.activeOrders = { port: false, starboard: false, grapple: false, board: false, surrender: false, scuttle: false, burn: false, grappleTo: null, sparing: false, tow: null, target: null, anchor: false, transfers: [], heave: [] };
     this.command = commandFromUV(holdSpeedU(this), 0, this);
   }
 

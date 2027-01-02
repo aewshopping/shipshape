@@ -34,6 +34,7 @@ export class UI {
     this.fireBtn = $('#btn-fire');
     this.grappleBtn = $('#btn-grapple');
     this.towBtn = $('#btn-tow');
+    this.anchorBtn = $('#btn-anchor');
     this.boardBtn = $('#btn-board');
     this.surrenderBtn = $('#btn-surrender');
     this.transferBtn = $('#btn-transfer');
@@ -367,6 +368,10 @@ export class UI {
   onGrapple(cb) {
     this.grappleBtn.addEventListener('click', cb);
   }
+  onAnchor(cb) {
+    this.anchorBtn.addEventListener('click', cb);
+  }
+
   onTow(cb) {
     this.towBtn.addEventListener('click', cb);
   }
@@ -439,16 +444,24 @@ export class UI {
 
   /**
    * The crew orders: grapple (`hooked`: the one ship her irons are for, if any), tow (dimmed but with a consort, `towable`; choosing one, ordered or on a line, `tow`; `towing` and `towedBy`: the names of the ships at the other ends), board (dimmed but while she's in a grapple,
-   * `grappled`; off, her hands stay home and repel boarders), strike (`ending`: which way she's to be given up this turn, `surrender`, `scuttle` or `burn`, if any), and transfer (`transfers`: parties ordered across this
+   * `grappled`; off, her hands stay home and repel boarders), strike (`ending`: which way she's to be given up this turn, `surrender`, `scuttle` or `burn`, if any), and launch boats (`transfers`: parties ordered across this
    * turn; `picking`: choosing the ship to send them to, `'fort'` from a battery), and target (dimmed but where there's a choice of enemies, `markable`; `marked`:
-   * the name of the one to be fired on first, if any; `marking`: choosing her). A gold dot on the
+   * the name of the one to be fired on first, if any; `marking`: choosing her), and anchor (`anchor`: ordered to lie at it; `floats`: a ship, not a battery). A gold dot on the
    * trumpet tells of any order given while they're hidden.
    */
-  setBoarding({ grapple, hooked = null, towable = false, tow = false, towing = null, towedBy = null, board, ending = null, enabled, sends = enabled, grappled = true, transfers = 0, picking = false, markable = false, marking = false, marked = null }) {
+  setBoarding({ grapple, hooked = null, towable = false, tow = false, towing = null, towedBy = null, board, ending = null, enabled, sends = enabled, grappled = true, transfers = 0, picking = false, markable = false, marking = false, marked = null, anchor = false, floats = true }) {
     this.grappleBtn.disabled = !enabled;
     this.boardBtn.disabled = !enabled || !grappled;
     this.surrenderBtn.disabled = !enabled;
     this.transferBtn.disabled = !sends;
+    this.anchorBtn.disabled = !enabled || !floats;
+    this.anchorBtn.classList.toggle('on', anchor);
+    this.anchorBtn.setAttribute('aria-pressed', String(anchor));
+    const aw = this.anchorBtn.querySelector('.order-word'), at = anchor ? 'Weigh anchor' : 'Drop anchor';
+    if (aw.textContent !== at) {
+      aw.textContent = at;
+      this.anchorBtn.title = anchor ? 'Weigh anchor: heave them up and make sail (H)' : 'Drop anchor: lie still, held at bow and stern (H)';
+    }
     this.targetBtn.disabled = !enabled || !markable;
     this.targetBtn.classList.toggle('on', marking || !!marked);
     this.targetBtn.setAttribute('aria-pressed', String(marking || !!marked));
@@ -458,9 +471,9 @@ export class UI {
     this.transferBtn.classList.toggle('on', on);
     this.transferBtn.setAttribute('aria-pressed', String(on));
     const tw = this.transferBtn.querySelector('.order-word');
-    const tt = picking ? (picking === 'fort' ? 'Tap one' : 'Tap ship') : transfers ? `${transfers} to go` : 'Transfer';
+    const tt = picking ? (picking === 'fort' ? 'Tap one' : 'Tap ship') : transfers ? `${transfers} to go` : 'Launch boats';
     if (tw.textContent !== tt) tw.textContent = tt;
-    this.ordersBtn.querySelector('.order-dot').classList.toggle('hidden', !(grapple || tow || (grappled && board) || ending || transfers || picking || (markable && (marking || marked))));
+    this.ordersBtn.querySelector('.order-dot').classList.toggle('hidden', !(grapple || tow || anchor || (grappled && board) || ending || transfers || picking || (markable && (marking || marked))));
     this.surrenderBtn.classList.toggle('on', !!ending);
     this.surrenderBtn.setAttribute('aria-pressed', String(!!ending));
     const sw = this.surrenderBtn.querySelector('.order-word');
@@ -615,7 +628,7 @@ export class UI {
   }
 
   /** Speed read-out beside the ghost ship. */
-  showSpeedTag(x, y, fromKnots, toKnots, canSail = true) {
+  showSpeedTag(x, y, fromKnots, toKnots, canSail = true, anchor = false) {
     const el = this.speedTag;
     let cls = '';
     let arrow = '';
@@ -628,7 +641,7 @@ export class UI {
       cls = 'down';
       arrow = '▼ ';
     }
-    const stop = canSail ? 'Heave to: stopped' : 'Dead in the water';
+    const stop = anchor ? 'At anchor' : canSail ? 'Heave to: stopped' : 'Dead in the water';
     const text = toKnots <= 0 ? stop : `${arrow}${toKnots} knots`;
     if (el.dataset.text !== text) {
       el.dataset.text = text;

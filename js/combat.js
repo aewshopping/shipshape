@@ -4,7 +4,7 @@
 // is worked out on the struck ship's deck plan (shipboard.js). Produces a
 // list of events that the view and audio layers turn into effects.
 
-import { TURN_TIME, SIM_STEP, GUNS, MORTAR, SHIP, BOW, arcOf, facingOf, RAM, AMMO, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, GRAPPLE, BLAST, FIRE, FORT, RAISED, isRound, edgeGap } from './config.js';
+import { BOATS, TURN_TIME, SIM_STEP, GUNS, MORTAR, SHIP, BOW, arcOf, facingOf, RAM, AMMO, HOLD, MUSKET, TRANSFER, TERRAIN, MAP, GROUND, GRAPPLE, BLAST, FIRE, FORT, RAISED, isRound, edgeGap } from './config.js';
 import { arcTarget } from './ship.js';
 import { carryOf, flightPath, reachOf, tooSteep } from './bluffs.js';
 import { sounding } from './chart.js';
@@ -357,6 +357,12 @@ export class Combat {
     }
     this.#tumble(dt, ships);
     for (const s of ships) s.underCaptain(); // (whoever fell in it)
+    // Her anchors gone down, or hove up.
+    for (const s of ships) {
+      if (s.atAnchor === s.anchorTold) continue;
+      s.anchorTold = s.atAnchor;
+      if (!s.sinking) this.events.push({ type: 'anchor', ship: s, down: s.atAnchor });
+    }
   }
 
   /** Whether a shell is on its way down to a battery's magazine: the turn isn't over till it has gone up (`tumbleOn`). */
@@ -564,10 +570,9 @@ export class Combat {
     }
     if (b.h > 0 && !(this.land && this.land.top(b.x, b.y) > b.h)) return false;
     for (const boat of this.boarding.boats) {
-      if (boat.sunk || b.h > TRANSFER.boatHeight) continue;
+      if (boat.sunk || !insideHull(boat, b.x, b.y, b.h)) continue;
       const l = toLocal(boat, b.x, b.y);
-      if (Math.abs(l.x) > TRANSFER.boatLength / 2 || Math.abs(l.y) > TRANSFER.boatBeam / 2) continue;
-      const res = this.boarding.boatHit(boat, b.ammo, 0, this.events, b.crew);
+      const res = this.boarding.boatHit(boat, { lx: l.x, ly: l.y, by: b.crew, blast: b.blast }, this.events, true);
       this.events.push({ type: 'boatHit', boat, by: b.owner, ammo: b.ammo, x: b.x, y: b.y, h: 0, vx: 0, vy: 0, ...res });
       return true;
     }
@@ -930,7 +935,7 @@ export class Combat {
     const dy = gap.pb.y - gap.pa.y || o.y - by.y;
     const d = Math.hypot(dx, dy) || 1;
     const severity = by.packed * BLAST.blow * force * o.giveTo(by);
-    const shove = BLAST.shove * force * (o.ground ? 1 / GROUND.hold : 1) * o.giveTo(by);
+    const shove = BLAST.shove * force * (o.held ? 1 / GROUND.hold : 1) * o.giveTo(by);
     if (!o.settled) {
       o.push.x += (dx / d) * shove;
       o.push.y += (dy / d) * shove;
@@ -1001,7 +1006,7 @@ export class Combat {
 
   /**
    * Whether a battery with its last gun gone gives up now. First its people are sent away to the nearest other battery with
-   * berths for any of them, and it holds on till they're off, or `FORT.leaveBy` seconds at most. With the enemy inside
+   * berths for any of them, or a ship whose boats will fetch them, and it holds on till they're off, or `FORT.leaveBy` seconds at most (`BOATS.recall` with boats coming). With the enemy inside
    * its walls it's fought out hand to hand instead. (One with its guns spiked was never expected to fire. Ordered burnt, it's to be blown up, guns or no guns.)
    */
   #silenced(s) {
@@ -1013,7 +1018,7 @@ export class Combat {
     }
     s.silent += SIM_STEP;
     if (s.board.onDeck().some((c) => c.alive && !c.prisoner && c.team !== s.team)) return false;
-    return s.silent >= FORT.leaveBy || !this.boarding.mustering(s);
+    return s.silent >= (this.boarding.awaitingBoats(s) ? BOATS.recall : FORT.leaveBy) || !this.boarding.mustering(s);
   }
 
   /**
@@ -1105,7 +1110,7 @@ export class Combat {
     // stands out of the water: her own freeboard, not a frigate's, or grape laid over a frigate's
     // bulwarks would fly clean over a gunboat. The scatter is the same, so a low hull is a smaller mark.
     const freeboard = target?.plan?.freeboard ?? 1;
-    let hAim = target?.isBoat ? rand(0.2, TRANSFER.boatHeight) : rand(kind.aimHeight[0], kind.aimHeight[1]) * freeboard;
+    let hAim = target?.isBoat ? rand(0.2, target.plan.top * 0.9) : rand(kind.aimHeight[0], kind.aimHeight[1]) * freeboard;
     hAim += gauss() * 1.5 * rangeFrac;
 
     const h0 = GUNS.muzzleHeight + ship.stand;
@@ -1227,12 +1232,11 @@ export class Combat {
         }
       }
       // A boat in its path, low on the water: any boat but one of the gun's own side.
-      if (!consumed && b.h >= 0 && b.h <= TRANSFER.boatHeight) {
+      if (!consumed && b.h >= 0) {
         for (const boat of this.boarding.boats) {
-          if (boat.sunk || boat.side === b.owner.team) continue;
-          const l = toLocal(boat, b.x, b.y);
-          if (Math.abs(l.x) > TRANSFER.boatLength / 2 || Math.abs(l.y) > TRANSFER.boatBeam / 2) continue;
-          const res = this.boarding.boatHit(boat, b.ammo, travel / b.full, this.events, b.crew);
+          if (boat.sunk || boat.side === b.owner.team || beyondShot(boat, b.x, b.y) || !insideHull(boat, b.x, b.y, b.h)) continue;
+          const shot = { ...this.#local(boat, b), h: b.h, face: entryFace(boat, p0, b), ammo: b.ammo, rangeFrac: travel / b.full, from: toLocal(boat, b.x0, b.y0), by: b.crew, bore: b.bore, hit: b.hit };
+          const res = this.boarding.boatHit(boat, shot, this.events);
           this.events.push({ type: 'boatHit', boat, by: b.owner, ammo: b.ammo, x: b.x, y: b.y, h: b.h, vx: b.vx, vy: b.vy, ...res });
           consumed = true;
           break;

@@ -47,7 +47,7 @@
 
 import { pilotOf, sailingDistance, sailToEdge } from './navigate.js';
 import { GUNS, MORTAR, SHIP, SIDES, BOW, BATTERIES, TURN_TIME, HIT_FACE, DEPLOY, DUTIES, AI_DUTIES, AI_RANGE, GUN_WEIGHTS, TRANSFER, FISH, SHY, TERRAIN, MUSKET, RAM, FIRE, isRound, edgeGap } from './config.js';
-import { minCrewOf, mayPullTo, maySendTo, groupOf, muster } from './boarding.js';
+import { minCrewOf, maySendTo, groupOf, muster } from './boarding.js';
 import { commandFromUV, holdSpeedU, poseAt, pivots, maxTurnFor, steerFactor } from './movement.js';
 import { arcTarget } from './ship.js';
 import { carryOf, reachOf } from './bluffs.js';
@@ -120,6 +120,12 @@ const roleOf = (ship) => ship.stats.hull?.role ?? null;
 /** Her mortar, if she has one and it's still fit to throw a shell (and not going over the side). */
 const mortarOf = (ship) => (ship.plan.mortar ? ship.board.guns.find((g) => g.w.blast && g.working) ?? null : null);
 
+/** The order to lie at anchor, for a ship with no business to go anywhere. */
+const lieTo = (me) => {
+  me.orders.anchor = true;
+  return commandFromUV(0, 0, me);
+};
+
 /** Men standing (alive, not taken, not adrift). */
 const up = (c) => c.alive && !c.prisoner && !c.raft;
 
@@ -134,6 +140,7 @@ const up = (c) => c.alive && !c.prisoner && !c.raft;
  */
 export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2, fireThreshold = 0.75, threat = 5, ships = null, planned = new Set(), boats = [], course = null, island = null } = {}) {
   const fleet = ships ?? [me, foe];
+  me.orders.anchor = false; // (let go again below by a ship with reason to lie there)
   // Neutrals, and any ship that passes for one, are no enemies of hers; a neutral shuns a side that has harmed her.
   const enemies = fleet.filter((s) => s.alive && (me.neutral ? me.wary.has(s.side) : me.knowsFoe(s)));
   // The nearest first, a bomb ship reckoned nearer than she is: she's best dealt with soon, and close aboard.
@@ -143,11 +150,11 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   if (me.fort) return manBattery(me, enemies, boats, fleet, fireThreshold, island);
   // At anchor in a port she lies there, under its batteries, till an enemy comes in or she's hurt.
   if (me.riding) {
-    if (me.crewFrac === 1 && !me.floodFrac && !boatInReach(me, boats) && !enemies.some((s) => Math.hypot(s.x - me.x, s.y - me.y) < DEPLOY.slip)) return commandFromUV(0, 0, me);
+    if (me.crewFrac === 1 && !me.floodFrac && !boatInReach(me, boats) && !enemies.some((s) => Math.hypot(s.x - me.x, s.y - me.y) < DEPLOY.slip)) return lieTo(me);
     me.riding = false;
   }
   // Moored under repair, or with half her people ashore, she lies there whatever comes, and only fights her guns.
-  if (me.moored && me.team === me.origin) course ??= commandFromUV(0, 0, me);
+  if (me.moored && me.team === me.origin) course ??= lieTo(me);
   const others = enemies.filter((s) => s !== main && Math.hypot(s.x - me.x, s.y - me.y) < GUNS.range * 1.6);
   const consorts = fleet.filter((s) => s !== me && !s.sinking && !s.escaped && !enemies.includes(s));
   const inWay = [...consorts, ...fleet.filter((s) => s.ruin)]; // hulls to keep clear of, and the ruins of batteries
@@ -370,7 +377,7 @@ function goAbout(me, role, { enemies, main, boats, consorts, inWay, planned, noi
   const spot = role === 'fishing' && !running ? fishingSpot(me, enemies) : null;
   // On an errand of her own (a man-of-war, only till she knows there's an enemy about), she's bound for somewhere, or lies where she is.
   const errand = !running && me.errand && me.side === me.origin && (roleOf(me) || me.unaware) ? me.errand : null, bound = errand && boundFor(me, planned);
-  if (errand && !bound) return commandFromUV(0, 0, me);
+  if (errand && !bound) return errand.kind === 'anchor' ? lieTo(me) : commandFromUV(0, 0, me);
   let best = null;
   let bestScore = -Infinity;
   for (const u of [0, 0.25, 0.5, 0.75, 1]) {
@@ -1060,7 +1067,7 @@ const BOAT_BOARD = { hands: 12, near: 70, odds: 2.5 };
  * hands (never to one of her own that has struck: her colours stay down). Only
  * hands she can spare while keeping `KEEP_HANDS` of her complement, only
  * where no enemy ship lies close by her goal, and never a second party where
- * one of hers is already on its way (nor a boat beyond her side's share). An enemy still fighting is boarded this
+ * one of hers is already on its way. An enemy still fighting is boarded this
  * way only when she's close and so short of hands that the party would carry
  * her outright (`BOAT_BOARD`). A ship that has struck sends as many of her people as there are berths for to the
  * nearest consort close by.
@@ -1070,7 +1077,7 @@ export function planTransfers(me, ships, boarding) {
   if (me.surrendered) {
     const near = (s) => Math.hypot(s.x - me.x, s.y - me.y);
     const friend = ships.filter((s) => s.alive && maySendTo(me, s) && s.side === me.team && !peril(s) && near(s) < GUNS.range && boarding.berthsFree(s) > 0).sort((a, b) => near(a) - near(b))[0];
-    const terms = friend && boarding.transferTerms(me, friend, 0, 0, 0, ships);
+    const terms = friend && boarding.transferTerms(me, friend);
     if (terms && !terms.why) me.orders.transfers = [{ to: friend, n: Math.min(terms.max, terms.room) }];
     return;
   }
@@ -1079,16 +1086,13 @@ export function planTransfers(me, ships, boarding) {
   if (me.neutral) return;
   const enemies = ships.filter((s) => s.alive && me.knowsFoe(s));
   const spare = me.board.crewAlive - Math.max(minCrewOf(me), Math.round(me.complement * KEEP_HANDS));
-  // Boats her consorts have already been ordered away in this turn: they count against her side's boats.
-  const boats = ships.reduce((k, s) => k + (s === me || s.team !== me.team ? 0 : s.orders.transfers
-    .filter((t) => boarding.transferTerms(s, t.to, 0, 0, 0, ships).by(t.n) === 'boat').length), 0);
   let best = null;
   // Burning by her own captain's order, or made fast to an enemy who is: every hand that can be spared is got away to
   // the nearest consort, berths or no berths.
   if (me.board.powder && me.board.condemned || boarding.linksOf(me).some((l) => l.fast)) {
     for (const s of ships) {
       if (s === me || !s.alive || s.side !== me.side || peril(s) || s.board.condemned) continue;
-      const terms = boarding.transferTerms(me, s, 0, 0, boats, ships);
+      const terms = boarding.transferTerms(me, s);
       const score = -Math.hypot(s.x - me.x, s.y - me.y);
       if (!terms.why && (!best || score > best.score)) best = { to: s, n: terms.max, score };
     }
@@ -1101,7 +1105,7 @@ export function planTransfers(me, ships, boarding) {
     if (d > GUNS.range * 1.3) continue;
     if (boarding.ops.some((o) => o.to === s && o.team === me.team)) continue;
     if (enemies.some((e) => e !== s && Math.hypot(e.x - s.x, e.y - s.y) < BOAT_DANGER)) continue;
-    const terms = boarding.transferTerms(me, s, 0, 0, boats, ships);
+    const terms = boarding.transferTerms(me, s);
     if (terms.why) continue;
     let n;
     let value;
@@ -1130,36 +1134,6 @@ export function planTransfers(me, ships, boarding) {
     if (!best || score > best.score) best = { to: s, n, score };
   }
   if (best) me.orders.transfers = [{ to: best.to, n: best.n }];
-}
-
-/**
- * Where her side's boats lying to (castaways a ship had no berths for) go: to
- * the nearest ship of `team` still fighting with berths for them (or for most
- * of them), else to an enemy's that has struck, to take her; never where an
- * enemy lies close. With nowhere worth it, she stays where she is.
- */
-export function planBoats(team, ships, boarding) {
-  const enemies = ships.filter((s) => s.alive && s.side !== team && !s.seemsNeutral);
-  for (const boat of boarding.boats) {
-    if (boat.team !== team || !boat.alive || boat.op.to || boat.returning) continue;
-    const men = boat.men.filter((c) => c.alive).length;
-    let best = null;
-    let top = -Infinity;
-    for (const s of ships) {
-      if (!mayPullTo(boat, s)) continue;
-      if (enemies.some((e) => e !== s && Math.hypot(e.x - s.x, e.y - s.y) < BOAT_DANGER)) continue;
-      let value;
-      if (s.alive && s.side === team) value = Math.min(boarding.berthsFree(s), men) / men;
-      else if (s.surrendered && s.team !== team) value = 1;
-      else continue;
-      const score = value - Math.hypot(s.x - boat.x, s.y - boat.y) / 400;
-      if (value > 0 && score > top) {
-        top = score;
-        best = s;
-      }
-    }
-    boat.orders.to = best;
-  }
 }
 
 /**
@@ -1225,6 +1199,7 @@ export function planDeployment(all, zone, land = null) {
   // Under way at a speed of her captain's choosing, as a player sets it with the knob.
   for (const s of ships) {
     s.speed = s.ownSpeed = s.moored ? 0 : (s.plan.mortar ? DEPLOY.way[0] / 2 : rand(DEPLOY.way[0], DEPLOY.way[1])) * s.topSpeedAt(s.heading);
+    if (s.moored) s.lieAtAnchor();
     s.command = commandFromUV(holdSpeedU(s), 0, s);
   }
 }
@@ -1233,6 +1208,7 @@ export function planDeployment(all, zone, land = null) {
 function lieAtAnchor(ships) {
   for (const s of ships) {
     s.speed = s.ownSpeed = 0;
+    if (!s.fort) s.lieAtAnchor();
     s.command = commandFromUV(0, 0, s);
   }
 }

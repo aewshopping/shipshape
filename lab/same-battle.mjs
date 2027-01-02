@@ -73,7 +73,7 @@ if (one === undefined) {
       const friend = ships.find((o) => o !== s && o.alive && o.team === s.team);
       if (turn % 4 === 2 && i % 5 === 0 && friend) s.orders.transfers = [{ to: friend, n: 5 }];
     }
-    for (const team of ['player', 'enemy']) planBoats(team, ships, combat.boarding);
+    for (const team of ['player', 'enemy']) planBoats?.(team, ships, combat.boarding); // (gone since ships have carried boats of their own)
     for (const s of ships) s.beginTurn();
     for (let k = 0; k < Math.round(TURN_TIME / SIM_STEP); k++) {
       const t = performance.now();

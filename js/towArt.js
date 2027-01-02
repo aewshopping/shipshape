@@ -16,14 +16,14 @@ const STILL = 0.03;
 const TAUT = 0.6;
 
 /** A place `at` on ship `s`, in her own frame, in the world. */
-function onShip(s, at) {
+export function onShip(s, at) {
   const c = Math.cos(s.heading);
   const n = Math.sin(s.heading);
   return { x: s.x + at.x * c - at.y * n, y: s.y + at.x * n + at.y * c };
 }
 
 /** A rope through `pts` (on the screen), a pixel of art thick and one of shade under it, `lit` brighter when it's strained. */
-function rope(ctx, cam, pts, lit = false) {
+export function rope(ctx, cam, pts, lit = false) {
   const p = cam.scale / ART_UNIT; // CSS pixels a pixel of art
   const dev = snapper(ctx);
   const run = (dy, col) => {

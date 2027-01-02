@@ -435,8 +435,8 @@ export function battleAt(place, campaign, met = campaign.meets(place)) {
   };
 }
 
-/** What's been knocked about in a ship: her guns lost and the masts she carries only a jury rig for, by number (`Shipboard.hurts`), or null if she's sound. */
-const hurtOf = (h) => (h?.guns?.length || h?.masts?.length ? { guns: [...h.guns], masts: [...h.masts] } : null);
+/** What's been knocked about in a ship: her guns lost and the masts she carries only a jury rig for, by number, and how many of her `boats` are gone (`Ship.hurts`), or null if she's sound. */
+const hurtOf = (h) => (h?.guns?.length || h?.masts?.length || h?.boats ? { guns: [...h.guns], masts: [...h.masts], ...(h.boats ? { boats: h.boats } : {}) } : null);
 const sound = ({ hurt, ...ship }) => ship;
 /** A ship as he keeps her: nothing left of how it stood with her in French hands. */
 const kept = ({ french, held, moored, gift, guise, packed, people, ...ship }) => ({ ...ship, hands: 0, hurt: hurtOf(ship.hurt) });
@@ -469,7 +469,7 @@ export class Campaign {
     if (!count(seed) || !count(turn) || !count(met) || !Array.isArray(sunk) || !Array.isArray(log) || log[0] !== START) return null;
     if (!log.every((place, i) => PLACES[place] && (!i || WAYS.some((w) => beyond(w, place) === log[i - 1])))) return null;
     if (!Array.isArray(men) || !men.length || !Array.isArray(fleet)) return null;
-    if (!fleet.every((s) => HULLS[s?.hull] && !HULLS[s.hull].fort && typeof s.name === 'string' && count(s.hands) && (!s.hurt || (counts(s.hurt.guns) && counts(s.hurt.masts))))) return null;
+    if (!fleet.every((s) => HULLS[s?.hull] && !HULLS[s.hull].fort && typeof s.name === 'string' && count(s.hands) && (!s.hurt || (counts(s.hurt.guns) && counts(s.hurt.masts) && count(s.hurt.boats ?? 0))))) return null;
     // (One begun before there was a story to it: every place come to was his, and he's told nothing of what's past.)
     won = Array.isArray(won) ? won.filter((place) => PLACES[place]) : log.slice(1).filter((place) => place !== ROCK);
     told = Array.isArray(told) ? told.filter((k) => typeof k === 'string') : ['beach', 'chart', ...log];
@@ -537,12 +537,12 @@ export class Campaign {
 
   // ------------------------------------------------------------------- repairs
 
-  /** Guns and masts to be replaced in all the fleet. */
+  /** Guns, masts and boats to be replaced in all the fleet. */
   get hurt() {
     const all = this.fleet.map((s) => s.hurt).filter(Boolean);
-    return { guns: all.reduce((n, h) => n + h.guns.length, 0), masts: all.reduce((n, h) => n + h.masts.length, 0) };
+    return { guns: all.reduce((n, h) => n + h.guns.length, 0), masts: all.reduce((n, h) => n + h.masts.length, 0), boats: all.reduce((n, h) => n + (h.boats ?? 0), 0) };
   }
-  get mendable() { const { guns, masts } = this.hurt; return !this.lost && !this.over && !this.facing && guns + masts > 0; }
+  get mendable() { const { guns, masts, boats } = this.hurt; return !this.lost && !this.over && !this.facing && guns + masts + boats > 0; }
 
   /** Stop where he lies for a turn, and make every ship as good as new. */
   repair() {

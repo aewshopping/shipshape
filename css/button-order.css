@@ -17,7 +17,7 @@
 
 #order-set.hidden { display: none; }
 
-/* Target, grapple, board, tow, transfer and strike: a picture beside a word, lit up gold when given. */
+/* Target, grapple and board; tow, launch boats, anchor and strike: a picture and a word, lit up gold when given. */
 .order-btn {
   min-width: 0;
   min-height: 46px;
@@ -30,6 +30,12 @@
 
 .order-ico { width: 22px; height: 22px; flex: 0 0 22px; }
 .order-word { font-size: 15px; font-weight: 800; white-space: nowrap; }
+
+/* Those for the ship and her people are four in the row, so each has its picture over its word, which may take two lines. */
+.order-group.ships { grid-template-columns: repeat(4, 1fr); }
+.order-group.ships .order-btn { flex-direction: column; justify-content: center; gap: 1px; min-height: 56px; }
+.order-group.ships .order-ico { width: 20px; height: 20px; flex-basis: 20px; }
+.order-group.ships .order-word { line-height: 15px; white-space: normal; text-align: center; }
 
 /* The speaking trumpet that shows and hides them: small, with a gold dot while any order is given. */
 .order-btn.trumpet { flex: 0 0 52px; width: 52px; height: 52px; align-self: flex-end; padding: 0; }
