@@ -86,7 +86,7 @@ const land = (word) => ({ clime: CLIMES.findIndex((c) => c.word === word) });
  * `draught` is the deepest any ship of his may be that goes there (`DRAUGHT`, config.js), where there are shoals all over it: what makes a little ship worth having (the owner's). `berths` and `traders` say where the French ships, and the neutrals, lie in a real harbour, in order, if it isn't at its usual moorings; and `sally`, that they come out at once.
  * `ashore` is a party of a ship's people on the beach, `hands` of her crew and not over and above it, who'll row back to her when the alarm's given; `guests`, those of one ship's people who are aboard another when it is, likewise. `wrecks` are only to be seen: `[hull, x, y, degrees]`.
  * `joins` is `who` of the captains (captains.js) throws in with him for winning it, and the ship they were `from`, if they only can when she's his, or beaten: only where the story has a reason for it.
- * `seed` lays the same map every time, `comes` always has him come in by the same side of it, and an errand's `stations` say just where each of the French lies on it, and sails (`sendOut`): for a battle that hangs on where things are.
+ * `blows` is the quarter the wind's in, degrees round from the east by the south, where it matters to the plan of it; else it's whatever the map's code brings. `seed` lays the same map every time, `comes` always has him come in by the same side of it, and an errand's `stations` say just where each of the French lies on it, and sails (`sendOut`): for a battle that hangs on where things are.
  * `play` makes a story of it, the first time he comes: `ready`, that it begins as the ships lie, with none to be placed, and `at`, where his do then (`layAt`, staged.js);
  * `gift`, a ship that's his from the first, `people` naming her crew (`names.js`), if she comes through it (one in `guise` passes for a neutral, till she does something hostile; one `packed` is a fireship, and goes up so many times as hard); `escort`, ships on his side that sail for themselves (`ally`); `cues`, what happens as it goes on, and `fetch`, somebody to be fetched off a quay, where (`on`, a point of the harbour's plan), how near a ship must come and how slowly (`Staged`);
  * and `reward`, ships that join him for winning, hands and all, so long as one of any `escort` came through it.
@@ -101,7 +101,7 @@ export const PLACES = {
     errand: { stations: { Mutine: { at: [160, 312, 180] }, Vautour: { at: [20, 300, 200] } } }, // (her bare side to the shore, with just water enough inside her)
     goal: { beat: 'Mutine' },
     enemy: ships(['brig', 'Mutine', { crew: 12 }, { moored: true, held: 14, hurt: { guns: [0, 1, 2], masts: [1] } }], ['gunboat', 'Vautour', { crew: 14 }]),
-    lair: { goal: { take: 'Diane' }, word: 'The Armament lies at anchor under repair, and one of its frigates a little way off from the rest.', state: { Diane: { crew: 13, moored: true, held: 0 } }, errand: { stations: {
+    lair: { blows: 8, goal: { take: 'Diane' }, word: 'The Armament lies at anchor under repair, and one of its frigates a little way off from the rest.', state: { Diane: { crew: 13, moored: true, held: 0 } }, errand: { stations: {
       Orient: { at: [90, 262, 178] }, Franklin: { at: [172, 258, 176] }, Spartiate: { at: [252, 262, 180] }, Aquilon: { at: [332, 266, 184] }, Guerrier: { at: [130, 176, 178] }, Conquérant: { at: [212, 172, 180] }, 'Guillaume Tell': { at: [292, 176, 182] },
       Salamandre: { at: [392, 214, 180] }, Bombarde: { at: [448, 262, 180] }, Justice: { at: [60, 120, 190] }, Artémise: { at: [372, 110, 180] }, Diane: { at: [-180, 250, 170] } } } } },
   // A convoy to be seen clear.
@@ -160,7 +160,7 @@ export const PLACES = {
   // The other, and the last: Nelson to be fetched off the quay, and then got away with. (Before the Armament's beaten he isn't there, and there's only their squadron to be dealt with: `early`.)
   toulon: { name: 'Toulon', at: [25, 6], spaces: 4, port: true, map: 'toulon', sally: true, out: { side: 'east' }, lies: 'The arsenal, behind its two roads', enemy: ships(['line', 'Indivisible'], ['frigate', 'Junon'], ['frigate', 'Créole'], ['bomb', 'Volcan']), goal: { fetch: 'Nelson', say: 'Fetch Nelson off the quay' },
     early: { goal: { beat: ['Indivisible', 'Junon', 'Créole', 'Volcan'], say: 'Take or sink every ship they have there' } },
-    play: { fetch: { on: [948, 540], within: 42, slow: 6 }, cues: [{ key: 'trap', fetched: true, come: ships(['line', 'Jemmapes'], ['frigate', 'Muiron'], ['frigate', 'Badine']), from: [640, 120] }] } },
+    play: { fetch: { on: [958, 435], within: 50, slow: 6 }, cues: [{ key: 'trap', fetched: true, come: ships(['line', 'Jemmapes'], ['frigate', 'Muiron'], ['frigate', 'Badine']), from: [640, 120] }] } },
 };
 /** A place as it's spoken of: "Malta", "the Gulf of Sirte". */
 export const called = (place) => PLACES[place].name.replace(/^(The )?(?=.*(Shore|Nile|Porte|Cyclades|Isles|Gulf|Bay|Sea|Atlantic|Lagoon))/, 'the ');
@@ -456,7 +456,7 @@ export function battleAt(place, campaign, met = campaign.meets(place)) {
     },
     men: campaign.companies.aboard,
     captain: play?.gift && first.joins && play.gift.some((s) => s.name === first.joins.from) ? joining(first.joins.who) : null, // (who comes with a ship that's given him)
-    weather: night ? 'night' : 'day', wind: true, terrain: map, holds, hands: first.hands, errand: (met && !lair) || MAPS[map].port || play?.ready ? null : patrol ? 'cruise' : first.errand ?? null, // (the Armament has been told of him)
+    weather: night ? 'night' : 'day', wind: true, blows: (own && first.blows) ?? null, terrain: map, holds, hands: first.hands, errand: (met && !lair) || MAPS[map].port || play?.ready ? null : patrol ? 'cruise' : first.errand ?? null, // (the Armament has been told of him)
     asleep: (own && first.asleep) || 0, goal: met && !lair ? BROKEN : (own && first.goal) || null, out: (own && first.out) || null,
     ashore: (own && !met && first.ashore) || null, guests: (own && !met && first.guests) || null, wrecks: first.wrecks ?? null, berths: (own && first.berths) || null, traders: (own && first.traders) || null, sally: !!(own && first.sally), word: (own && first.word) || '',
     ally: !!first.ally, met, lair, patrol, play, hidden: holds === 'player' || (met && !lair && place === campaign.at), comes: MAPS[map].port ? null : (own && first.comes) || sideFor(place, campaign, met, make.coast),

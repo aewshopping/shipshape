@@ -2,13 +2,15 @@
 // it's fought from a campaign made up for it (`trialOf`), just as far on as he'd be, with a ship of every kind to choose from and every captain there is. The one he's really in is never touched. Only the
 // rules of it, with nothing of the page's (challengePage.js).
 
-import { COMES, Campaign, FIRST, LAST, MATE, PAUSE, PLACES, ROCK, START, STRAIT, WAYS, beyond, mostAt, roadOf, turnsTo } from './campaign.js';
+import { COMES, Campaign, FIRST, HAVEN, LAST, MATE, PAUSE, PLACES, ROCK, START, STRAIT, WAYS, beyond, mostAt, roadOf, turnsTo } from './campaign.js';
 import { CAPTAINS, LEVEL_MOST, YOU, joining, skillsOf } from './captains.js';
 import { designOf, fit } from './shipyard.js';
 
 /** The Armament met at sea on its way: a challenge that's no place's own battle, but fought at one. */
 export const AT_SEA = 'sea';
 const SEA_AT = 'malta';
+/** The Nile once it's sailed from there, and left only a brig behind: as he finds the place if he's slow about it. */
+export const LATE = 'mutine';
 
 /** The ship of each kind he has to choose from, by name: none that's anybody else's anywhere on the voyage. The sloop is the very one he begins with. */
 const NAMES = { line: 'Vanguard', frigate: 'Indefatigable', brig: 'Cruizer', sloop: FIRST.name, galley: 'Charles Galley', gunboat: 'Plumper', bomb: 'Vesuvius', rowboat: 'Jolly Boat', trawler: 'Good Intent', whaler: 'Truelove', fluyt: 'Warley' };
@@ -21,13 +23,13 @@ const BEYOND = [ROCK, LAST, 'lisbon'];
  * The challenges, in about the order he'd come to them: the `key` of each (its place's, but for `AT_SEA`), and the ships as they're first laid out for him (`hand`), about what he'd have by then. He may change them for any others.
  */
 export const CHALLENGES = [
-  ['cyprus', 'sloop'], ['nile', 'brig', 'sloop'], ['lycia', 'sloop'], ['crete', 'sloop'], ['cyclades', 'brig', 'sloop'], ['cyrene', 'brig'], ['porte', 'brig'], ['sevastopol', 'brig', 'sloop'], ['ionian', 'brig', 'sloop'], ['sirte', 'brig'], ['venice', 'galley', 'gunboat'], ['tripoli', 'brig'],
+  ['cyprus', 'sloop'], ['nile', 'brig', 'sloop'], [LATE, 'brig', 'sloop'], ['lycia', 'sloop'], ['crete', 'sloop'], ['cyclades', 'brig', 'sloop'], ['cyrene', 'brig'], ['porte', 'brig'], ['sevastopol', 'brig', 'sloop'], ['ionian', 'brig', 'sloop'], ['sirte', 'brig'], ['venice', 'galley', 'gunboat'], ['tripoli', 'brig'],
   ['malta', 'brig', 'galley'], [AT_SEA, 'frigate', 'brig', 'galley', 'sloop'], ['naples', 'frigate', 'brig'], ['bon', 'frigate', 'brig', 'galley'], ['genoa', 'frigate', 'brig', 'sloop'], [STRAIT, 'frigate', 'brig', 'galley', 'bomb', 'sloop', 'gunboat', 'fluyt'],
   ['lisbon', 'frigate', 'brig', 'galley'], [ROCK, 'line', 'frigate', 'brig', 'galley'], [LAST, 'line', 'frigate', 'brig', 'bomb'],
-].map(([key, ...hand]) => ({ key, place: key === AT_SEA ? SEA_AT : key, hand }));
+].map(([key, ...hand]) => ({ key, place: { [AT_SEA]: SEA_AT, [LATE]: HAVEN }[key] ?? key, hand }));
 
 /** What a challenge is called. */
-export const challengeName = ({ key, place }) => (key === AT_SEA ? 'The Armament at sea' : PLACES[place].name);
+export const challengeName = ({ key, place }) => (key === AT_SEA ? 'The Armament at sea' : key === LATE ? 'The Nile, once they’ve sailed' : PLACES[place].name);
 
 /** The place next to this one that he'd come by, on the shortest road from where he begins (but not by `foe`, where the Armament's coming from). */
 const from = (place, foe = null) => WAYS.map((w) => beyond(w, place)).filter((p) => p && p !== foe).sort((a, b) => turnsTo(START, a) - turnsTo(START, b))[0];
@@ -38,7 +40,7 @@ const from = (place, foe = null) => WAYS.map((w) => beyond(w, place)).filter((p)
  * where they are. Of sailors he has only a full crew for each of the ships laid out (the owner's: they're to be scarce), to share among any others as he likes. It's never kept, nor settled (`trial`).
  */
 export function trialOf({ key, place, hand }, { name = null, skills } = {}, seed = 1 + Math.floor(Math.random() * 99999)) {
-  const road = roadOf(seed).places, met = key === AT_SEA || key === ROCK, first = key === START, level = Math.min(LEVEL_MOST, 1 + Math.floor(turnsTo(START, place) / 3));
+  const road = roadOf(seed).places, met = [AT_SEA, ROCK, HAVEN].includes(key), first = key === START, level = Math.min(LEVEL_MOST, 1 + Math.floor(turnsTo(START, place) / 3));
   const at = first ? START : from(place, key === AT_SEA ? road[road.indexOf(place) - 1] : null);
   const turn = key === AT_SEA ? PAUSE + road.indexOf(place) - 1 : key === ROCK ? COMES - 1 : first ? 0 : turnsTo(START, place) - 1;
   const fleet = Object.entries(NAMES).filter(([hull]) => hull !== 'line' || BEYOND.includes(key)).map(([hull, s]) => (hull === FIRST.hull ? { ...FIRST, hands: 0 } : { ...fit(designOf(hull)), name: s, hands: 0 }));

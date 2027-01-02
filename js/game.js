@@ -42,7 +42,7 @@ import { DeckView } from './deckView.js';
 import { showNaming } from './namePage.js';
 import { Speaker } from './speaker.js';
 import { PORTS, placed } from './ports.js';
-import { drawPassenger, drawWaiting, wrecksOf } from './quayside.js';
+import { drawPassenger, drawWaiting, passengerOf, wrecksOf } from './quayside.js';
 import { Staged, goalMet, goalMissed, goalState, goalWords, layAt } from './staged.js';
 import { WayOut } from './wayout.js';
 import { CHEERS, FETCHED, PASSED, SEEN, UNSEEN, BEACH, BEACH_WHEN, addressed, briefing, cueTold, newsTold } from './story.js';
@@ -244,7 +244,7 @@ const SIGHT_PAD = 60;
 /** Seconds a ring takes to close in on a ship just put on show. */
 const RING_CLOSE = 0.35;
 /** CSS pixels to a pixel of art, about, that a scene's played at (`#scene`). */
-const SCENE_NEAR = 2.5;
+const SCENE_NEAR = 3;
 /** The colour of the line past which he's out of a battle (`#drawWayOut`). */
 const WAY_GOLD = '#ffcf5a';
 
@@ -473,7 +473,10 @@ export class Game {
     });
     window.addEventListener('keydown', (e) => {
       if (e.repeat) return;
-      if ((e.key === 'Enter' || e.key === ' ') && this.curtain) {
+      if (this.cutting) {
+        // A scene's being played: the keys do no more than go on with it.
+        if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); this.speaker.press(); }
+      } else if ((e.key === 'Enter' || e.key === ' ') && this.curtain) {
         e.preventDefault();
         this.#ready();
       } else if (this.curtain) {
@@ -1153,6 +1156,7 @@ export class Game {
     // always `WIND.speed` (1) for now, and nothing reads it yet. The swell, the smoke and the clouds go with it
     // (toward +x when there's none to slow the ships).
     const weather = !this.terms.wind ? null : this.chart ? windOf(this.chart.seed) : { from: Math.random() * Math.PI * 2, speed: WIND.speed };
+    if (weather && Number.isFinite(this.terms.blows)) weather.from = (this.terms.blows * Math.PI) / 180;
     this.wind = weather?.from ?? null;
     this.windSpeed = weather?.speed ?? 0;
     for (const s of this.ships) s.wind = this.wind;
@@ -1830,8 +1834,7 @@ export class Game {
     document.body.classList.add('cut-scene');
     for (const s of this.ships) s.cheering = cheering && s.side === 'player';
     if (!ship.escaped) {
-      this.rig.watch(ship);
-      this.rig.followScale = settleScale(SCENE_NEAR * ART_UNIT, this.pixelRatio);
+      this.rig.layOn(this.staged?.fetched === ship ? passengerOf(ship) : ship, settleScale(SCENE_NEAR * ART_UNIT, this.pixelRatio), true);
     }
     if (cheering) this.audio.huzza(3);
     this.#say(lines, () => { this.#cut(); then?.(); });
@@ -3466,7 +3469,7 @@ export class Game {
     const panel = this.deck.isOpen && small ? this.deck.panel.getBoundingClientRect() : null;
     const pads = {
       padTop: panel ? panel.bottom + 10 : small ? Math.max(130, this.speaker.reach + 40) : 90, // (clear of whoever's speaking, too, with room for her knob)
-      padBottom: 240,
+      padBottom: this.cutting ? 70 : 240,
       padSide: 10,
     };
     // The telescope trained on a ship: she stays in the middle, wherever she sails.
@@ -4677,7 +4680,7 @@ export class Game {
     drawCloudShadows(ctx, cam, this.time);
     // Choosing a ship to throw a line to or fire on, the courses and arcs are cleared away and the sea darkened, so the ships he may choose stand out.
     const choosing = this.#choosing;
-    const overlays = choosing ? [] : [...this.overlays.values()].filter((o) => o.visible);
+    const overlays = choosing || this.cutting ? [] : [...this.overlays.values()].filter((o) => o.visible);
     ctx.imageSmoothingEnabled = false;
     const { rafts } = this.combat.boarding;
     const spot = (o, reach) => cam.inSight(o.x, o.y, reach, SIGHT_PAD) && { ...cam.toScreen(o.x, o.y), s: cam.scale, time: this.time };
@@ -4720,7 +4723,7 @@ export class Game {
     for (const v of this.boatViews.values()) v.draw(ctx, cam, this.time, dt);
     this.overboard.drawLow(glass);
     for (const v of this.views) v.draw(ctx, cam, this.time, dt);
-    if (waited && this.staged.fetched) drawPassenger(ctx, cam, pr, this.staged.fetched, waited, this.time, !!this.cutting?.cheering);
+    if (waited && this.staged.fetched) drawPassenger(ctx, cam, pr, this.staged.fetched, waited, this.time, { scene: !!this.cutting, cheering: !!this.cutting?.cheering });
     const night = lightNow() === 'night';
     this.fireworks.drawLights(glass, night);
     if (night) {

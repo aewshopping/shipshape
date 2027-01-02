@@ -14,15 +14,16 @@ import { execFile } from 'node:child_process';
 import { availableParallelism } from 'node:os';
 import { fileURLToPath } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import { CLIMES, CORNERS_OF_MAP, SIDES_OF_MAP, spell, writeChart } from '../js/atlas.js';
+import { asMade, CLIMES, CORNERS_OF_MAP, SIDES_OF_MAP, spell, writeChart } from '../js/atlas.js';
 import { ADVICE_MOST, ADVISED, adviceOn, picksFor } from '../js/advice.js';
 import { planEnemyMove, planTransfers } from '../js/ai.js';
 import { ACROSS, ARMAMENT, COMES, Campaign, DOWN, LAST, PLACES, ROCK, START, STRAIT, TILES, WAYS, allSail, battleAt, floatsAt, beyond, curveOf, isLand, leastHands, mostAt, mostHands, roadOf, turnsTo } from '../js/campaign.js';
 import { CAPTAINS, LEVEL_MOST, SKILLS_EACH, YOU, joining, raisable } from '../js/captains.js';
-import { AT_SEA, CHALLENGES, TRIAL_SHIPS, challengeName, trialOf } from '../js/challenge.js';
-import { layLand } from '../js/chart.js';
+import { AT_SEA, CHALLENGES, LATE, TRIAL_SHIPS, challengeName, trialOf } from '../js/challenge.js';
+import { layLand, portLand } from '../js/chart.js';
+import { PORTS, placed } from '../js/ports.js';
 import { Combat } from '../js/combat.js';
-import { DEPLOY, HULLS, SIDES, SIM_STEP, SKILLS, TURN_TIME, skillBrief } from '../js/config.js';
+import { DEPLOY, DRAUGHT, HULLS, SIDES, SIM_STEP, SKILLS, TURN_TIME, skillBrief } from '../js/config.js';
 import { afloat, layField, watersOf } from '../js/fleet.js';
 import { printable } from '../js/pixelFont.js';
 import { Ship } from '../js/ship.js';
@@ -244,6 +245,14 @@ if (flag('errand')) {
       if (s.hurt && (s.hurt.guns.some((g) => !board.guns.some((o) => o.id === g)) || s.hurt.masts.some((m) => !plan.masts[m]))) amiss.push(`${s.name} is hurt in what she hasn't got`);
     }
   }
+  // Whoever's to be fetched stands on dry land, in the harbour (the owner's), with water enough for any ship of his to come and get him.
+  for (const k of called) {
+    const { fetch } = PLACES[k].play ?? {};
+    if (!fetch) continue;
+    const land = portLand(PLACES[k].map, 1, asMade(PLACES[k].map)), [x, y] = placed(PORTS[PLACES[k].map], ...fetch.on), at = (r, a) => [x + r * Math.cos(a), y + r * Math.sin(a)], round = Array.from({ length: 48 }, (_, n) => (n * Math.PI) / 24);
+    if (![[0, 0], ...round.filter((_, n) => n % 6 === 0).map((a) => [2, a])].every(([r, a]) => land.height(...at(r, a)) > 0)) amiss.push(`whoever's to be fetched at ${k} isn't on dry land`);
+    if (!round.some((a) => land.depth(...at(fetch.within, a)) > DRAUGHT.deep)) amiss.push(`nobody could get near enough to fetch anyone at ${k}`);
+  }
   // The story: something to tell at every place, in letters there are, and none of it too long to be said in one go.
   for (const k of called.filter((p) => p !== ROCK)) {
     const c = Object.assign(new Campaign({ seed: 1, beaten: true, won: [START] }), { log: [beyond(WAYS.find((w) => beyond(w, k)), k)] });
@@ -263,12 +272,13 @@ if (flag('errand')) {
   for (const key of Object.keys(PLACES)) if (![ROCK, STRAIT].includes(key) && !ADVISED.includes(key)) amiss.push(`Softy doesn't know what to take to ${key}`);
   for (const k of Object.keys(SKILLS)) for (let n = 1; n <= LEVEL_MOST; n++) { const says = skillBrief(k, n); if (!says || says.length > 24 || /#|undefined/.test(says)) amiss.push(`nothing short to say of ${k}: ${says}`); }
   // Every battle there is can be fought by itself, as the campaign has it.
-  for (const key of [...Object.keys(PLACES), AT_SEA]) if (CHALLENGES.filter((c) => c.key === key).length !== 1) amiss.push(`${key} isn't among the challenges`);
+  for (const key of [...Object.keys(PLACES), AT_SEA, LATE]) if (CHALLENGES.filter((c) => c.key === key).length !== 1) amiss.push(`${key} isn't among the challenges`);
   const theirs = new Set([...ARMAMENT, ...Object.values(PLACES).flatMap(({ enemy = [], neutral = [], play }) => [...enemy, ...neutral, ...(play?.gift ?? []), ...(play?.escort ?? []), ...(play?.reward ?? []), ...(play?.cues ?? []).flatMap((c) => c.come ?? [])])].map((s) => s.name));
   for (const [hull, name] of Object.entries(TRIAL_SHIPS)) if (theirs.has(name)) amiss.push(`two ships are called ${name} (${hull})`);
   for (const hull of Object.keys(HULLS)) if (!HULLS[hull].fort && !TRIAL_SHIPS[hull]) amiss.push(`there's no ${hull} for a challenge`);
   for (const challenge of CHALLENGES) for (const seed of [3, 88, 5021]) {
-    const c = trialOf(challenge, { name: 'Ashby', skills: ['ram', 'guns'] }, seed), t = battleAt(challenge.place, c), met = [AT_SEA, ROCK].includes(challenge.key), own = PLACES[challenge.place];
+    const c = trialOf(challenge, { name: 'Ashby', skills: ['ram', 'guns'] }, seed), t = battleAt(challenge.place, c), met = [AT_SEA, ROCK, 'nile'].includes(challenge.key), own = PLACES[challenge.place];
+    if (!!t.lair !== (challenge.key === 'nile')) amiss.push('the Armament isn’t at the Nile for its challenge, or won’t leave');
     if (t.patrol || t.met !== met || c.lost || (!met && (!isDeepStrictEqual(t.goal, own.goal ?? null) || !isDeepStrictEqual(t.play, own.play ?? null) || t.ships.enemy.filter((s) => !HULLS[s.hull].fort).length !== own.enemy?.length && !own.ally))) amiss.push(`the challenge isn't the campaign's own battle: ${challengeName(challenge)}`);
     const ill = illAdvised(c, challenge.place);
     if (ill) amiss.push(`bad advice for ${challengeName(challenge)}, ${ill}`);

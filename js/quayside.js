@@ -71,13 +71,21 @@ export function drawWaiting(ctx, cam, pr, { at, within }, name, time, marked) {
   named(ctx, name, p.x, p.y - OVER - 8 * (cam.scale / ART_UNIT));
 }
 
-/** ...and aboard `ship`, a pace from her wheel: his name over him from far off, where he'd never be made out. */
-export function drawPassenger(ctx, cam, pr, ship, name, time, cheered = false) {
-  const { plan } = ship, x = (plan.helm?.x ?? 0) + 2.4, y = -1.6, c = Math.cos(ship.heading), s = Math.sin(ship.heading), at = [ship.x + x * c - y * s, ship.y + x * s + y * c];
+/** Where he stands aboard `ship`: a pace to the side of her wheel, clear of the sail. Something for the glass to be trained on, so it goes wherever she does. */
+export const passengerOf = (ship) => {
+  const x = (ship.plan.helm?.x ?? 0) - 0.5, y = -3.4, c = () => Math.cos(ship.heading), s = () => Math.sin(ship.heading);
+  return { name: ship.name, get x() { return ship.x + x * c() - y * s(); }, get y() { return ship.y + x * s() + y * c(); } };
+};
+
+/** ...and him there: his name over him from far off, where he'd never be made out. */
+export function drawPassenger(ctx, cam, pr, ship, name, time, { scene = false, cheering = false } = {}) {
+  const spot = passengerOf(ship), at = [spot.x, spot.y];
   if (ship.sinking || ship.escaped || !cam.inSight(...at, 4, 40)) return;
-  const close = (cam.scale * pr) / ART_UNIT >= MEN_AT;
-  if (close) standing(ctx, cam, pr, at, (fx, fy, d) => drawMan(ctx, GUEST, fx, fy, d, 'front', cheered && Math.floor(time * 2) % 3 ? 'reach' : 'stand'));
-  else { const p = cam.toScreen(ship.x, ship.y); named(ctx, name, p.x, p.y + plan.length * 0.4 * cam.scale + 14); }
+  const close = (cam.scale * pr) / ART_UNIT >= MEN_AT - 0.01;
+  if (close) standing(ctx, cam, pr, at, (fx, fy, d) => drawMan(ctx, GUEST, fx, fy, d, 'front', cheering && Math.floor(time * 2) % 3 ? 'reach' : 'stand'));
+  const p = close ? cam.toScreen(...at) : cam.toScreen(ship.x, ship.y);
+  if (scene) named(ctx, name, p.x, p.y - OVER - 8 * (cam.scale / ART_UNIT));
+  else if (!close) named(ctx, name, p.x, p.y + ship.plan.length * 0.4 * cam.scale + 14);
 }
 
 /** The ships lost in the shallows there, each `[hull, x, y, degrees]`: full of water to the gunwales, their masts gone over the side, and nobody in them. No part of the battle, and no rule reads them. */
