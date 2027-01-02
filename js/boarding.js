@@ -37,7 +37,7 @@ import { boatPilotOf } from './navigate.js';
 import { hullGap, nearestOnHull, toLocal } from './hitbox.js';
 import { fitness, TOW_HAND } from './shipboard.js';
 import { lies } from './tow.js';
-import { rand, lerp, clamp01 } from './util.js';
+import { rand, lerp, clamp01, wrapAngle } from './util.js';
 
 /** World position of a point in a ship's frame. */
 function toWorld(ship, lx, ly) {
@@ -2111,13 +2111,11 @@ export class Boarding {
   putAshore(ship, n, [x, y]) {
     const men = ship.board.crew.filter((c) => standing(c) && !c.captain).slice(0, Math.min(n, BOATS.crew));
     if (!men.length || ship.boats < 1 || !this.land) return null;
-    // (Out from there toward the ship till there's water under her stern.)
-    const way = Math.atan2(ship.y - y, ship.x - x), c = Math.cos(way), s = Math.sin(way), all = Math.hypot(ship.x - x, ship.y - y);
-    let off = 0;
-    while (off < all && this.land.height(x + c * off, y + s * off) > 0) off += 0.5;
+    const beach = this.#beachBy(x, y, ship);
+    if (!beach) return null;
     const op = this.#tellOff({ team: ship.team, from: ship, to: ship, mode: 'boat', held: ship.side, parole: false, shore: false, stay: true, own: true, rowers: new Set(men.slice(0, BOATS.rowers)), berthed: true }, men);
     const boat = op.boat = new Boat(op, ship, 0);
-    Object.assign(boat, { state: 'ashore', fast: false, place: null, told: true, x: x + c * (off + 2), y: y + s * (off + 2), heading: way + Math.PI });
+    Object.assign(boat, { state: 'ashore', fast: false, place: null, told: true, ...beach });
     men.forEach((m, i) => {
       const a = (i / men.length - 0.5) * 2.2, r = ASHORE.off + rand(0, ASHORE.strays);
       boat.take(m, r * Math.cos(a) + 2, r * Math.sin(a));
@@ -2126,6 +2124,29 @@ export class Boarding {
     ship.boats--;
     this.boats.push(boat);
     return boat;
+  }
+
+  /**
+   * Where a boat of `ship`'s would be drawn up on the beach nearest (x, y): her middle and heading, her bows on the sand with dry ground all about them for her people, and water under her stern to get her off by; or null if
+   * there's no such beach within `ASHORE.seek`. Of those as near, the one that faces the ship.
+   */
+  #beachBy(x, y, ship) {
+    const wide = ASHORE.off + ASHORE.strays, dry = (px, py) => { const h = this.land.height(px, py); return h > ASHORE.dry && h < ASHORE.beach; };
+    for (let out = 0; out <= ASHORE.seek; out += 4) {
+      let best = null;
+      for (let k = 0, n = Math.max(1, Math.round(out * 1.5)); k < n; k++) {
+        const a = (k / n) * 2 * Math.PI, bx = x + out * Math.cos(a), by = y + out * Math.sin(a);
+        for (let j = 0; j < 16; j++) {
+          const heading = (j / 16) * 2 * Math.PI, at = (r, off) => [bx + r * Math.cos(heading + off), by + r * Math.sin(heading + off)];
+          if (!(this.land.height(...at(-6, 0)) < 0 && this.land.height(...at(-16, 0)) < -ASHORE.dry)) continue;
+          if (![-1.1, -0.55, 0, 0.55, 1.1].every((off) => [ASHORE.off, (ASHORE.off + wide) / 2, wide].every((r) => dry(...at(r, off))))) continue;
+          const turned = Math.abs(wrapAngle(heading + Math.PI - Math.atan2(ship.y - by, ship.x - bx)));
+          if (!best || turned < best.turned) best = { turned, x: bx, y: by, heading };
+        }
+      }
+      if (best) return { x: best.x, y: best.y, heading: best.heading };
+    }
+    return null;
   }
 
   /** A party ashore: at play about their boat, here and there, till the alarm's given; then down to her and in, and off. */

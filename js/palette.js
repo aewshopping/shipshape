@@ -25,6 +25,7 @@ export const DAY = Object.freeze({
   blue:  ['#13287a', '#1d45bd', '#2f6dff', '#62a0ff', '#a6ccff'],             // the French
   red:   ['#651325', '#a91f2c', '#ea3a2e', '#ff7050', '#ffab8f'],             // the English, and the player; and port
   green: ['#15724a', '#31cf7c', '#a2f5c3'],                                   // starboard
+  saffron: ['#7a3406', '#c9620c', '#ff9a14', '#ffb84a', '#ffdca0'],           // the shirts of the people of Malta, up in arms
   gold:  ['#8c5a12', '#d99a1c', '#ffd23a', '#fff38a'],                        // braid, warnings, the muzzle flash
   fire:  ['#b9411b', '#ff7c22', '#ffb43c'],                                   // flame and sparks
   skin:  ['#5b3322', '#8f5b37', '#c98a5c', '#eeb58b', '#ffd9b5'],
@@ -99,7 +100,7 @@ for (const ramp of Object.values(DAY)) Object.freeze(ramp);
 // the darkest and the brightest come out, and the blue of the night that even black takes on.
 const MOON = { colour: 0.5, tint: [0.66, 0.76, 1], dark: 0.34, bright: 0.74, sky: [9, 13, 30] };
 // The ramps that keep more of their colour by night, so the two sides and port and starboard still tell apart.
-const KEEP = { blue: 0.85, red: 0.85, green: 0.8 };
+const KEEP = { blue: 0.85, red: 0.85, green: 0.8, saffron: 1.1 };
 // The water darker still, so the ships stand out on it by the moon.
 const DIM = { sea: 0.82, deep: 0.82, teal: 0.82, shoal: 0.82 };
 

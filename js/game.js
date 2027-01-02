@@ -1236,8 +1236,15 @@ export class Game {
     if (play?.cues || play?.fetch) this.staged = new Staged(play.cues ?? [], this.ships, this.island, play.fetch && { ...play.fetch, at: placed(port, ...play.fetch.on) });
     if (out) this.combat.way = WayOut.by(out, this.zones.player, port?.enter.side);
     if (play?.at) layAt(this.fleetOf('player').filter((s) => !s.fort), play.at, this.island);
+    for (const team of ['player', 'enemy']) this.#easeAstern(team);
     this.#beginDeploy();
     if (play?.ready) this.#endDeploy(); // (he comes in as it begins, with nothing to be placed)
+  }
+
+  /** Nobody in a side's line starts faster than the slowest ahead of her, or she'd be up that one's stern before her captain had given an order. */
+  #easeAstern(team) {
+    let v = Infinity;
+    for (const s of this.fleetOf(team)) if (!s.fort && !s.ally) s.speed = s.ownSpeed = v = Math.min(v, s.speed);
   }
 
   /** Abandon this battle, whatever is happening, and go back to the start screen to muster for another (or to the campaign's page). */

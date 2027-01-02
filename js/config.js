@@ -1375,8 +1375,8 @@ export const MAP = Object.freeze({
 /** What Nelson has to teach a captain, once he's fetched (`Ship.inspire`): every ship of theirs sails so many times as fast, her boarders fight so many times as well on an enemy's deck, and only yield there with fewer than this share of the enemy's hands against them, captain or no captain. */
 export const TOUCH = Object.freeze({ pace: 1.2, attack: 2, yields: 0.25 });
 
-/** A party ashore on the beach (`Boarding.putAshore`): seconds after the alarm before the first of them starts for their boat, units each strays from her bow till then, and how far off her they are at least. */
-export const ASHORE = Object.freeze({ wakes: 1.5, strays: 9, off: 7 });
+/** A party ashore on the beach (`Boarding.putAshore`): seconds after the alarm before the first of them starts for their boat, units each strays from her bow till then, and how far off her they are at least; the chart's height where it's dry underfoot, and where the beach ends; and how far from the spot given a beach is looked for, units. */
+export const ASHORE = Object.freeze({ wakes: 1.5, strays: 9, off: 7, dry: 0.02, beach: 0.3, seek: 120 });
 
 export const WAY_OUT = Object.freeze({
   in: 330,              // units: how far inside the edge of the map the line lies, in open water

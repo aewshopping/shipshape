@@ -253,6 +253,14 @@ if (flag('errand')) {
     if (![[0, 0], ...round.filter((_, n) => n % 6 === 0).map((a) => [2, a])].every(([r, a]) => land.height(...at(r, a)) > 0)) amiss.push(`whoever's to be fetched at ${k} isn't on dry land`);
     if (!round.some((a) => land.depth(...at(fetch.within, a)) > DRAUGHT.deep)) amiss.push(`nobody could get near enough to fetch anyone at ${k}`);
   }
+  // A party ashore is on the beach, with sand under every one of them.
+  for (const k of called) for (const { from, hands, at } of PLACES[k].ashore ?? []) {
+    const { all, land } = lay(k, 1), combat = new Combat();
+    combat.boarding.land = combat.land = land;
+    const boat = combat.boarding.putAshore(all.find((s) => s.name === from), hands, at);
+    const c = boat && Math.cos(boat.heading), s = boat && Math.sin(boat.heading), men = boat ? all.flatMap((o) => o.board.crew).filter((m) => m.raft === boat) : [];
+    if (men.length !== hands || !men.every((m) => land.height(boat.x + m.x * c - m.y * s, boat.y + m.x * s + m.y * c) > 0)) amiss.push(`the party ashore at ${k} has wet feet`);
+  }
   // The story: something to tell at every place, in letters there are, and none of it too long to be said in one go.
   for (const k of called.filter((p) => p !== ROCK)) {
     const c = Object.assign(new Campaign({ seed: 1, beaten: true, won: [START] }), { log: [beyond(WAYS.find((w) => beyond(w, k)), k)] });

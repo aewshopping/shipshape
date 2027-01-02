@@ -131,7 +131,7 @@ export function backdrop({ key }) {
 const CARDED = Object.keys(COATS);
 const WOUNDS = 3;      // none, a wooden leg, two
 /** Whose shirts they wear: a side's, or those of a people with a quarrel of their own (`c.livery`). */
-const TEAM_RAMP = { player: 'red', enemy: 'blue', neutral: 'white', sultan: 'fern', malta: 'gold' };
+const TEAM_RAMP = { player: 'red', enemy: 'blue', neutral: 'white', sultan: 'fern', malta: 'saffron' };
 const TEAMS = Object.keys(TEAM_RAMP);
 const shirtOf = (c) => (TEAM_RAMP[c.livery] ? c.livery : c.team);
 
