@@ -103,7 +103,7 @@ const PLACES_TOLD = {
   ),
   malta: softy(
     'Malta. We’ve friends ashore who count things for us, {you}, and here’s tonight’s count.',
-    'The Carthage, a ship of the line, is at the very bottom of the harbour. She’s to join the Armament. I’d sooner she didn’t.',
+    'The Carthage, as big as a frigate gets, is at the very bottom of the harbour. She’s to join the Armament. I’d sooner she didn’t.',
     'Her people are at a party aboard the Boudeuse, a frigate up the side creek, in honour of the Nile. There are ten men left minding her.',
     'But let any ship the French don’t like the look of show her nose in there, and six batteries wake up. And back they’ll all come.',
     'There are two Dutchmen anchored outside, just clear of the guns. Nobody ever looks twice at a Dutchman. I’m only saying.',
@@ -126,13 +126,13 @@ const PLACES_TOLD = {
   ),
   alboran: softy(
     'The narrows, {you}. The Rock’s just beyond, and they’ve strung everything they have at sea across the way to it.',
-    'I’ve counted thirteen. One’s a ship of the line, and there are three frigates. We’ll not beat that, and nobody’s asking us to.',
+    'I’ve counted thirteen. Four are frigates, and one of those is a brute. We’ll not beat that, and nobody’s asking us to.',
     'We only want to be on the other side. Every one of us that can get through to the west, gets through. Nobody stops to argue.',
     'Any ship that doesn’t, the French will have. I’d hate to meet one of our own at Toulon, pointing the wrong way.',
   ),
   lisbon: softy(
     'Look, {you}. That’s the Swiftsure! She’s one of ours. They took her at the Nile, and they’re limping her home to Brest.',
-    'Two masts gone and her starboard side half empty, but she’s a ship of the line. And there are three dozen of her own people below.',
+    'Two masts gone and her starboard side half empty, but there’s no bigger frigate afloat. And three dozen of her own people are below.',
     'Two frigates and a brig have charge of her. Get aboard her before they can turn round, and then get her away south.',
   ),
 };
@@ -300,6 +300,13 @@ const WON_TOLD = {
 /** ...and of stealing out of the Nile with the Armament in it. */
 const LAIR_WON = softy('Out from under the noses of the whole Armament, {you}! I waved. It seemed only polite.', 'That’s one they’ll be without at Gibraltar. And there they still lie, for a turn or two yet.');
 
+/** ...and of winning at the Rock: what the Governor has for him, and what's come from England (the owner's). */
+const RELIEF = [
+  ...said('governor', 'You’ve done it, {you}! I watched the whole thing over breakfast. I have never enjoyed an egg so much.', 'Half the town wants to sail with you. I’ve let them. You’ve a full crew now for every ship you have.',
+    'And look what’s just come in from England. The Victory, a ship of the line. A little late, but she’s yours to command.'),
+  ...softy('A ship of the line, {you}. Ours. I’m going to go and stand on it.'),
+];
+
 /** What's to be said over the campaign's chart, the first of them that's due (`when`) and hasn't been. */
 const CHART_TOLD = [
   { key: 'free', when: (c) => c.over, lines: [
@@ -325,8 +332,6 @@ const CHART_TOLD = [
     ...softy('We’ve beaten them, {you}. The whole Armament. I had to sit down for a minute.', 'And there’s word of Nelson! They’ve taken him to Toulon and locked him up behind every gun they’ve got left.', 'I’ll tell the others, shall I? They’ll only ask where we’re going.')] },
   { key: 'bound', when: (c) => !!c.bound, lines: softy('We’re up the Bosphorus, {you}, and there’s no room to turn round in it. It’s the Black Sea next, like it or not.') },
   { key: 'behind', when: (c) => c.news?.behind > 0 || c.forfeit.length > 0, lines: softy('The ones who didn’t get through are under French colours by now, {you}.', 'They’ll take them to Toulon. We’ll get them back, or we’ll sink them. I’d sooner get them back.') },
-  { key: 'sent', when: (c) => c.news?.sent?.length > 0, lines: softy('A ship of the line, {you}! And not the half of the men to work her, nor the water to keep her out of sight.', 'I’ve sent her off down the African shore, by night, with the lamps out. She’ll be waiting for us past the narrows.') },
-  { key: 'back', when: (c) => c.news?.back?.length > 0, lines: softy('And look who’s waiting for us, {you}, just as she promised. A ship of the line. I’ve missed having one of those.') },
   { key: 'beaten off', when: (c) => c.news?.outcome === 'lost', lines: softy(
     'Well, {you}. We’re alive, and I’ve known days I couldn’t say that.', 'The ships that sailed are gone, but whoever stayed behind is still ours. Gibraltar hasn’t moved. We’ll just have to be there with less.') },
   { key: 'sailed', when: (c) => !c.beaten && c.turn > PAUSE, lines: softy(
@@ -347,10 +352,11 @@ export function newsTold(campaign) {
   const told = [];
   if (outcome === 'won' && lair) told.push({ key: 'won lair', lines: LAIR_WON });
   else if (outcome === 'won' && !met && WON_TOLD[place]) told.push({ key: `won ${place}`, lines: WON_TOLD[place] });
+  if (campaign.news?.relief?.length) told.push({ key: 'relief', lines: RELIEF });
   if (joins && CAPTAINS_TOLD[joins]) told.push({ key: `captain ${joins}`, lines: CAPTAINS_TOLD[joins] });
   const all = [...told.filter(({ key }) => fresh(key)), ...(due ? [due] : [])];
   return all.length ? { key: all[0].key, lines: all.flatMap((t) => t.lines), also: all.slice(1).map((t) => t.key) } : null;
 }
 
 /** Everything there is to be said, for `lab/campaign-check.mjs`: each lot of lines by its key. */
-export const ALL_TOLD = { beach: BEACH, unseen: UNSEEN, seen: SEEN, fetched: FETCHED, passed: PASSED, cheers: CHEERS, lair: LAIR_TOLD, 'won lair': LAIR_WON, ...PLACES_TOLD, ...CUES_TOLD, ...TOULON, ...ARMAMENT_TOLD, ...Object.fromEntries(PATROLS_TOLD.map((l, n) => [`patrol ${n}`, l])), ...Object.fromEntries(Object.entries(CAPTAINS_TOLD).map(([k, l]) => [`captain ${k}`, l])), ...Object.fromEntries(Object.entries(WON_TOLD).map(([k, l]) => [`won ${k}`, l])), ...Object.fromEntries(CHART_TOLD.map(({ key, lines }) => [`chart: ${key}`, lines])) };
+export const ALL_TOLD = { beach: BEACH, unseen: UNSEEN, seen: SEEN, fetched: FETCHED, passed: PASSED, cheers: CHEERS, lair: LAIR_TOLD, 'won lair': LAIR_WON, relief: RELIEF, ...PLACES_TOLD, ...CUES_TOLD, ...TOULON, ...ARMAMENT_TOLD, ...Object.fromEntries(PATROLS_TOLD.map((l, n) => [`patrol ${n}`, l])), ...Object.fromEntries(Object.entries(CAPTAINS_TOLD).map(([k, l]) => [`captain ${k}`, l])), ...Object.fromEntries(Object.entries(WON_TOLD).map(([k, l]) => [`won ${k}`, l])), ...Object.fromEntries(CHART_TOLD.map(({ key, lines }) => [`chart: ${key}`, lines])) };

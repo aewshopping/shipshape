@@ -13,11 +13,11 @@ const SEA_AT = 'malta';
 export const LATE = 'mutine';
 
 /** The ship of each kind he has to choose from, by name: none that's anybody else's anywhere on the voyage. The sloop is the very one he begins with. */
-const NAMES = { line: 'Vanguard', frigate: 'Indefatigable', brig: 'Cruizer', sloop: FIRST.name, galley: 'Charles Galley', gunboat: 'Plumper', bomb: 'Vesuvius', rowboat: 'Jolly Boat', trawler: 'Good Intent', whaler: 'Truelove', fluyt: 'Warley' };
+const NAMES = { line: 'Victory', frigate: 'Indefatigable', brig: 'Cruizer', sloop: FIRST.name, galley: 'Charles Galley', gunboat: 'Plumper', bomb: 'Vesuvius', rowboat: 'Jolly Boat', trawler: 'Good Intent', whaler: 'Truelove', fluyt: 'Warley' };
 /** Who has the ships as they're first laid out: himself, and then the first of these who'll do. */
 const FIRST_MEN = ['pike', 'griet', 'flint', 'kemal', 'matteo', 'zorzi', 'eleni'];
-/** The places past the narrows, where he may have a ship of the line: none before them (the owner's). */
-const BEYOND = [ROCK, LAST, 'lisbon'];
+/** Where he'd have a ship of the line: only after the Rock's won, when one comes from England (the owner's). */
+const BEYOND = [LAST];
 
 /**
  * The challenges, in about the order he'd come to them: the `key` of each (its place's, but for `AT_SEA`), and the ships as they're first laid out for him (`hand`), about what he'd have by then. He may change them for any others.
@@ -25,7 +25,7 @@ const BEYOND = [ROCK, LAST, 'lisbon'];
 export const CHALLENGES = [
   ['cyprus', 'sloop'], ['nile', 'brig', 'sloop'], [LATE, 'brig', 'sloop'], ['lycia', 'sloop'], ['crete', 'sloop'], ['cyclades', 'brig', 'sloop'], ['cyrene', 'brig'], ['porte', 'brig'], ['sevastopol', 'brig', 'sloop'], ['ionian', 'brig', 'sloop'], ['sirte', 'brig'], ['venice', 'galley', 'gunboat'], ['tripoli', 'brig'],
   ['malta', 'brig', 'galley'], [AT_SEA, 'frigate', 'brig', 'galley', 'sloop'], ['naples', 'frigate', 'brig'], ['bon', 'frigate', 'brig', 'galley'], ['genoa', 'frigate', 'brig', 'sloop'], [STRAIT, 'frigate', 'brig', 'galley', 'bomb', 'sloop', 'gunboat', 'fluyt'],
-  ['lisbon', 'frigate', 'brig', 'galley'], [ROCK, 'line', 'frigate', 'brig', 'galley'], [LAST, 'line', 'frigate', 'brig', 'bomb'],
+  ['lisbon', 'frigate', 'brig', 'galley'], [ROCK, 'frigate', 'bomb', 'brig', 'galley'], [LAST, 'line', 'frigate', 'brig', 'bomb'],
 ].map(([key, ...hand]) => ({ key, place: { [AT_SEA]: SEA_AT, [LATE]: HAVEN }[key] ?? key, hand }));
 
 /** What a challenge is called. */

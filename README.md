@@ -131,7 +131,8 @@ on the way, be there first and hold it, and then sail for Toulon to free Nelson.
 Drag the map to look about, and pinch or turn the wheel to zoom; tap a place, and Softy tells you what he's heard of it. He never quite says what's there: sail in and see. There's always a wind, as an arrow under the enemy's card shows. **Set Sail** takes you there to fight.
 
 * **What wins a battle** is told as you lay your cards for it, and under the dial as you give your orders: often one ship to be taken or sunk, or friends to be seen clear, and not every Frenchman there. At most places that's only half of it: then you must **get away** with every ship you have left, past the dashed line marked **Way out**. It lies on one side of the map, the way you'd go next, and no other edge will let you off. Beat every one of them and it's won at once.
-* **The water.** Some places are too shallow for a big ship: her card says **Too deep**, and she stays behind. A ship of the line is too big to hide before you reach Gibraltar: take one sooner and she sails round by herself, to join you past the Alboran Narrows.
+* **The water.** Some places are too shallow for a big ship: her card says **Too deep**, and she stays behind.
+* **Ships of the line.** The only ones to be had are the Armament's own, and any you can take from it is yours to keep. Win at Gibraltar and another comes out from England to join you, and the Governor finds a full crew for every ship you have.
 * **Turns.** To sail to the next place and fight there takes a turn, win or lose. The Armament lies at the Nile for four turns, repairing, and then goes a place
   a turn, as you do. You can see where the Armament lies, but not which way it will go: that differs from one campaign to the next. The page warns you of any
   place it may be at next turn.

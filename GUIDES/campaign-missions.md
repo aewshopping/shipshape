@@ -36,7 +36,7 @@ A convoy to be seen clear, a ship to be got away and a raid by night are turns o
 * **Doing the thing is half of it; getting away with it is the rest** (the owner's). Every mission but a plain fight has a way out (`out`), by the one side of the map that leads on to where he's bound, and it's the hard half of any battle under batteries. He must have every ship he has left past the line.
 * **Harder as he nears Gibraltar**, in ships and hands to be fought, not in tricks.
 * **Sailors are scarce** (the owner's). Count what a mission gives: some 10 to 20 hands freed is plenty, and neutrals are lightly manned.
-* **No ship of the line is his before the narrows** (the owner's). One taken sooner is sent on round (`sent`).
+* **No ship of the line to be taken, but the Armament's** (the owner's). There's no rule about it: there simply aren't any. Where a place wants something big, give it a big frigate (`BIG`). Any he takes from the Armament is his, and winning at the Rock brings him one from England (`relief`), with a full crew for every ship.
 * **Little ships must be worth having**: shoals all over a place, and a `draught`, keep the big ones out of it.
 * **What wins belongs to the mission, and is seldom "beat everybody".** He should often reach the results with Frenchmen still afloat. Say what it is in a few words, and let it be the thing the story is about.
 * **Challenging, but not too hard, with a way that makes it easier.** There should be a tactic or a road in that a player who listens to Softy, or looks at the map, can find: the side with no guns, the quiet way past the batteries, the
@@ -179,8 +179,8 @@ Only add code if the mission needs something no field can say. Then make it a fi
 | Cape Bon | The stronger ship | Four in a line, to be taken one at a time | Sirène, away north | 16 men |
 | Ligurian Sea | A ship to stop | A bomb ship: get in close | Foudre, away west | A bomb ship |
 | Alboran Narrows | Running the gauntlet | Every ship he can man against thirteen; what doesn't get through is the enemy's at Toulon | All he can, through to the west | What he saves |
-| Gibraltar | Great battle | The whole Armament, with the Rock's batteries on his side | Its ships of the line | The Rock |
-| Atlantic | Cutting out, at sea | One of our own ships of the line, limping home | Swiftsure taken, away south | A ship of the line; Hawke |
+| Gibraltar | Great battle | The whole Armament, with the Rock's batteries on his side | Its ships of the line | The Rock; a ship of the line from England, and a full crew for every ship |
+| Atlantic | Cutting out, at sea | The biggest of our own frigates, limping home | Swiftsure taken, away south | A heavy frigate; Hawke |
 | Toulon | Great battle | Eight batteries; somebody to be fetched off the quay, and then the way out again | Nelson fetched, away east | Nelson |
 
 **Captains still waiting for a story:** Ivan Grekov, Tom Avery, Carmela Esposito, Jack Tarrant, Jordi Puig (`captains.js`). The check lists them.

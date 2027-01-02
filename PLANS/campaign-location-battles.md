@@ -86,7 +86,7 @@ Every battle of the campaign, for the owner to play and pass. Each can be fought
   - *By night: a frigate far too strong to fight, and a fireship to send among her people.*
   - *Won by:* take or sink the Généreux, then get away west
   - Notes: too easy, victory was achieved before the  Généreux was taken, was just on fire. Should have to actually take it or destroy it. Also give them a fast frigate (fewer guns) to give chase not a gun boat which is too under powered. Also I don't want the player to have the ability to command a ship of the line before Gibraltar so demote a frigate
-  - **Done:** being on fire no longer counts: she must be taken, sunk or blown up. The *Généreux* is now a big frigate with heavy guns, not a ship of the line, and her consort *Frelon* is a fast frigate with six light guns, who comes after you. **No ship of the line is yours to command before the Narrows**: any you take earlier sails on by herself and joins you once you're through.
+  - **Done:** being on fire no longer counts: she must be taken, sunk or blown up. The *Généreux* is now a big frigate with heavy guns, not a ship of the line, and her consort *Frelon* is a fast frigate with six light guns, who comes after you. **There's no ship of the line to take anywhere but from the Armament**: the others are all heavy frigates now. Any you can take from the Armament stays with you.
 
 - [ ] **Venice Lagoon** · up to 2 ships · dealt: galley, gunboat
   - *A galley rowed by our own people, among sandbanks.*
@@ -100,16 +100,16 @@ Every battle of the campaign, for the owner to play and pass. Each can be fought
   - **Done:** the *Leander* lies further in, with the brig *Scorpion* just north of her. Once you have her she must be sailed out of the harbour, past the batteries you've woken, to the line you came in from.
 
 - [ ] **Malta** · up to 2 ships · dealt: brig, galley
-  - *By night: a ship of the line with ten men aboard, at the bottom of the harbour, and two Dutch merchantmen at anchor outside.*
+  - *By night: a heavy frigate with ten men aboard, at the bottom of the harbour, and two Dutch merchantmen at anchor outside.*
   - *Won by:* take or sink the Carthage, then get away west
   - Notes: this battle should change a lot. Make it a night time battle. There are two french ships in the harbour. One is a ship of the line (A) another is a frigate (B). The Captain of B has invited the crew of A over for a party to celebrate the victory on the Nile leaving only a skeleton crew of 10 on A. You know this because if spies on Malta. As soon as the alarm is raised the crew of A will transfer back to B and retake if it has been boarded. Therefore the strategy should be fire ships. So the mission is to sink or capture A so it can't join the Armament, then flee the map west. There are two neutral fluyts outside the harbour just out of range if the harbour guns. They are anchored for the night. The tactic for the player to figure out is to capture these fluyts then sail into the harbour undetected the grapple A while burning their ships. The explosion this triggers should set fire to A. A will be right at the bottom of the harbour pointing North while B will be in a side channel if the harbour pointing West. If the player tries to send in their own ships they will be detected and the batteries will fire upon them. If A is destroyed one of the lower batteries, the straight one, will be taken over by Maltese rebels (in their own colour shirts?) this will damage the frigate B as it goes out to sea to chase your ships and will give you the chance to fight it.
-  - **Done:** rebuilt to your plan. *Carthage* (A, 10 hands) is at the bottom of the harbour, pointing north; *Boudeuse* (B) is in the side creek, pointing west, with 34 of *Carthage*'s men at the party. On the alarm they row home, or come to retake her. Two Dutch fluyts lie at anchor just outside what the sentries can see. Take one quietly and she can sail in, grapple and burn unnoticed; your own ships are seen and fired on. In nearly every trial the explosion did for *Carthage*. The townspeople then take Fort St Angelo, the straight lower battery, in orange shirts, and fire on *Boudeuse* as she puts to sea after your ships: in eight trials she always lost one to four of her ten guns and took four holes or more. After that she's yours to fight.
+  - **Done:** rebuilt to your plan. *Carthage* (A, 10 hands, a heavy frigate now and not a ship of the line, so there’s none to capture) is at the bottom of the harbour, pointing north; *Boudeuse* (B) is in the side creek, pointing west, with 34 of *Carthage*'s men at the party. On the alarm they row home, or come to retake her. Two Dutch fluyts lie at anchor just outside what the sentries can see. Take one quietly and she can sail in, grapple and burn unnoticed; your own ships are seen and fired on. In 13 trials of 15 the explosion did for *Carthage*, and there’s the other fluyt if it doesn’t. The townspeople then take Fort St Angelo, the straight lower battery, in orange shirts, and fire on *Boudeuse* as she puts to sea after your ships: in trials she usually lost a few of her guns and took several holes, if she came out past it. After that she's yours to fight.
 
 - [ ] **The Armament at sea** · up to 4 ships · dealt: frigate, brig, galley, sloop
   - *The Armament met on its way, off Malta: seven ships of the line, three frigates and two bomb ships, less any already lost.*
   - *Won by:* take or sink the ships of the line
   - Notes: The Armament needs to increase its numbers to 7 ships of the line and 3 frigates and 2 bomb ships unless any have been taken or destroyed already in the campaign
-  - **Done:** it's the same twelve ships everywhere, less whatever you've taken or sunk. The hand dealt has no ship of the line now, as you'd have none by then. It's far more than four ships can beat: take what you can and get off the map.
+  - **Done:** it's the same twelve ships everywhere, less whatever you've taken or sunk. The hand dealt has no ship of the line now. Any you take here is yours to keep. It's far more than four ships can beat: take what you can and get off the map.
 
 - [ ] **Bay of Naples** · up to 2 ships · dealt: frigate, brig
   - *A ship packed with soldiers crossing the map. Board her with plenty, or sink her.*
@@ -133,19 +133,19 @@ Every battle of the campaign, for the owner to play and pass. Each can be fought
   - Notes:
 
 - [ ] **Atlantic** · up to 3 ships · dealt: frigate, brig, galley
-  - *One of our own ships of the line, limping home under French colours.*
+  - *One of our own, the biggest frigate we have, limping home under French colours.*
   - *Won by:* take the Swiftsure, then get away south
   - Notes:
 
-- [ ] **Gibraltar** · up to 4 ships · dealt: ship of the line, frigate, brig, galley
+- [ ] **Gibraltar** · up to 4 ships · dealt: frigate, bomb ship, brig, galley
   - *The Armament comes in against you under the Rock, with its batteries on your side.*
   - *Won by:* take or sink the ships of the line
   - Notes: this is a good battle but needs a larger Armament to be more of a challenge, as per other notes. If they have bomber ships this will be a big help to the French as well. Suggest four ship slots for the English
-  - **Done:** four spaces, against the full Armament of twelve, bomb ships and all, less any you've dealt with on the way.
+  - **Done:** four spaces, against the full Armament of twelve, bomb ships and all, less any you've dealt with on the way. Win, and the Governor finds a full crew for every ship you have, and the *Victory*, a ship of the line just in from England, is yours to command.
 
 - [ ] **Toulon** · up to 4 ships · dealt: ship of the line, frigate, brig, bomb ship
   - *The last battle: eight batteries, Nelson on the quay, and the way out again.*
   - *Won by:* fetch Nelson off the quay, then get away east
   - Notes: french too passive and fleet too small. Need four french ships initially and four slots for English ships. Also need to show Nelson visually on the map perhaps with a french soldier on either side. You actually need to go and get Nelson to progress. This shows a little cut scene with Nelson expressing his thanks, using your admiral name. Then a final twist: you need to fight your way out as well. But Nelson with you gives you a special ability to all your captains: the Nelson Touch. This means every ship goes 20% faster, and boarders get a 2x attacking bonus fighting on enemy ships and keep their captain surrender bonus on enemy ship decks too (ie need to be outnumbered 1 in 4 to surrender). The french ships arriving to prevent nelson escaping are a ship of the line and 2 frigates.
   - **Done:** four French ships (one of the line, two frigates, a bomb ship), who come out at once, and whatever you lost at the Narrows with them. Nelson stands on dry land in the harbour, on the quay of the New Basin, with a soldier either side of him and his name over him. Bring a ship close in and nearly stopped and he comes aboard. A short scene closes in on him thanking you by name, and then a ship of the line and two frigates arrive. From then on every ship of yours has the Nelson Touch, just as you set it out (20% faster, boarders hit twice as hard, and only yield at 1 in 4). Get him out to the east and there's a last scene: all hands cheering the two of you. If his ship is lost he goes to the nearest of yours.
-  - Come here before the Armament is beaten and Nelson isn't there yet: then it's only their squadron to beat, and you come back for him.
+  - Come here before the Armament is beaten and Nelson isn't there yet: then it's only their squadron to beat (a heavy frigate in place of their ship of the line), and you come back for him.

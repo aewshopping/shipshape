@@ -17,7 +17,7 @@ import { isDeepStrictEqual } from 'node:util';
 import { asMade, CLIMES, CORNERS_OF_MAP, SIDES_OF_MAP, spell, writeChart } from '../js/atlas.js';
 import { ADVICE_MOST, ADVISED, adviceOn, picksFor } from '../js/advice.js';
 import { planEnemyMove, planTransfers } from '../js/ai.js';
-import { ACROSS, ARMAMENT, COMES, Campaign, DOWN, LAST, PLACES, ROCK, START, STRAIT, TILES, WAYS, allSail, battleAt, floatsAt, beyond, curveOf, isLand, leastHands, mostAt, mostHands, roadOf, turnsTo } from '../js/campaign.js';
+import { ACROSS, ARMAMENT, COMES, Campaign, DOWN, LAST, PLACES, ROCK, START, STRAIT, TILES, WAYS, allSail, battleAt, floatsAt, beyond, curveOf, fullHands, isLand, leastHands, mostAt, mostHands, roadOf, turnsTo } from '../js/campaign.js';
 import { CAPTAINS, LEVEL_MOST, SKILLS_EACH, YOU, joining, raisable } from '../js/captains.js';
 import { AT_SEA, CHALLENGES, LATE, TRIAL_SHIPS, challengeName, trialOf } from '../js/challenge.js';
 import { layLand, portLand } from '../js/chart.js';
@@ -226,7 +226,7 @@ if (flag('errand')) {
     c.settle(ROCK, { outcome: 'won', lost: [], men, taken: [] });
     c.arrive(STRAIT);
     const again = battleAt(LAST, c).ships.enemy;
-    say(c.beaten && again.length && again.every((s) => HULLS[s.hull].fort), 'it needn\'t be taken again, or with his own ships against him');
+    say(c.beaten && again.length && again.some((s) => HULLS[s.hull].fort) && !again.some((s) => taken.some((t) => t.name === s.name)), 'it needn\'t be taken again, or with his own ships against him');
     c.muster(1);
     const fleet = c.fleet.length;
     c.settle(LAST, { outcome: 'lost', lost: c.sailing.map((s) => s.name), men: [], taken: [] });
@@ -387,7 +387,10 @@ if (flag('errand')) {
       if (c.log.length > 1 && !c.lost && !c.bound && c.ways.length && !c.next.includes(c.log.at(-2))) amiss.push(`campaign ${seed}: no way back from ${c.at} to ${c.log.at(-2)}`);
       if (new Set(c.captains.map((m) => m.key)).size !== c.captains.length || c.captains.some((m) => Object.keys(m.skills).length !== SKILLS_EACH || Object.entries(m.skills).some(([k, n]) => !SKILLS[k] || !(n >= 1 && n <= LEVEL_MOST)))) amiss.push(`campaign ${seed}: the captains are amiss after ${did}`);
       for (const { key } of c.captains) cards.add(key);
-      if (!c.log.includes(STRAIT) && c.fleet.some((s) => s.hull === 'line')) amiss.push(`campaign ${seed}: a ship of the line before the narrows, after ${did}`);
+      // No ship of the line but the Armament's own, and the one from England, that comes with a full crew for every ship.
+      const ofLine = [...ARMAMENT, ...PLACES[ROCK].relief].map((s) => s.name);
+      for (const s of c.fleet) if (s.hull === 'line' && !ofLine.includes(s.name) && !(c.beaten && c.log.includes(LAST))) amiss.push(`campaign ${seed}: the ${s.name}, a ship of the line, taken after ${did}`);
+      if (c.news?.place === ROCK && c.news.outcome === 'won' && (!c.fleet.some((s) => s.name === PLACES[ROCK].relief[0].name) || c.men.filter((m) => !m.key).length < c.fleet.reduce((n, s) => n + fullHands(s), 0))) amiss.push(`campaign ${seed}: the Rock won, and no ship from England, or not a full crew for every ship`);
       if (c.men.filter((m) => m.admiral).length !== 1) amiss.push(`campaign ${seed}: ${c.men.filter((m) => m.admiral).length} admirals after ${did}`);
       if (c.fallen && (c.at !== ROCK && c.news.place !== ROCK || !c.lost)) amiss.push(`campaign ${seed}: the Rock has fallen at ${c.at}`);
       if (c.fleet.length && !c.sailing.length || !c.fleet.length && !c.lost || c.ashore < 0 || c.sailing.some((s) => s.hands < leastHands(s) || s.hands > mostHands(s))) amiss.push(`campaign ${seed}: hands don't add up after ${did}: ${c.men.length} men, ${c.fleet.map((s) => `${s.hull} ${s.hands}`).join(', ')}`);

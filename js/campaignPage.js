@@ -70,7 +70,7 @@ const ON = 'Now for Toulon, and Nelson.';
 /** What came of the last turn, in a line or two; before the first, how the story stands. */
 function newsOf({ news, beaten, left, log, bound }) {
   if (!news) return 'A French sloop has followed the Nimble to Cyprus.';
-  const { outcome, met, lost, taken = [], freed, joined = [], joins, down = [], sent = [], back = [], behind = 0 } = news, nameOf = (key) => CAPTAINS[key].name;
+  const { outcome, met, lost, taken = [], freed, joined = [], joins, down = [], relief = [], behind = 0 } = news, nameOf = (key) => CAPTAINS[key].name;
   if (outcome === 'again') return 'Beaten off. Your ship is as she was: try again.';
   if (outcome === 'off' && met) return 'You got clear of the Armament, with all your ships.';
   if (outcome === 'off') return 'You broke off the battle. The turn is lost.';
@@ -83,8 +83,8 @@ function newsOf({ news, beaten, left, log, bound }) {
   // (Which ships they are, if there aren't too many to say.)
   const named = taken.every((s) => s.name) && taken.length < 4 ? taken.map((s) => `the ${s.name}`).join(', ').replace(/, ([^,]*)$/, ' and $1') : plural(taken.length, 'ship');
   const said = [taken.length ? `Taken: ${named}` : '', lost ? `${taken.length ? '' : 'Ships '}lost: ${lost}` : ''].filter(Boolean).join('; ') || 'No ships taken or lost';
-  const round = sent.length ? ` ${sent.map((n) => `The ${n}`).join(' and ')} will meet you past the narrows.` : back.length ? ` ${back.map((n) => `The ${n}`).join(' and ')} ${back.length > 1 ? 'join' : 'joins'} you.` : '';
-  return `${met && beaten ? 'The Armament is beaten! ' : outcome === 'away' ? 'Got clear. ' : ''}${said}.${lagging}${round}${freed ? ` ${freed} of Nelson’s men freed.` : ''}${joined.map((name) => ` The ${name} joins you.`).join('')}${joins ? ` ${nameOf(joins)} joins you.` : ''}${mourned}${log.length < 2 ? ` The Armament sails from the Nile in ${PAUSE} turns, for Gibraltar. Be there first.` : ''}${beaten && met ? ` ${ON}` : ''}${bound ? ` The only way on is to ${called(bound)}.` : ''}`;
+  const sent = relief.length ? ` ${relief.map((n) => `The ${n}`).join(' and ')} joins you from England, and every ship has a full crew.` : '';
+  return `${met && beaten ? 'The Armament is beaten! ' : outcome === 'away' ? 'Got clear. ' : ''}${said}.${lagging}${sent}${freed ? ` ${freed} of Nelson’s men freed.` : ''}${joined.map((name) => ` The ${name} joins you.`).join('')}${joins ? ` ${nameOf(joins)} joins you.` : ''}${mourned}${log.length < 2 ? ` The Armament sails from the Nile in ${PAUSE} turns, for Gibraltar. Be there first.` : ''}${beaten && met ? ` ${ON}` : ''}${bound ? ` The only way on is to ${called(bound)}.` : ''}`;
 }
 
 /**
