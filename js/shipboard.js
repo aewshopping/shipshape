@@ -899,7 +899,7 @@ export class Shipboard {
    * the marksman, if he's on this deck himself.
    */
   musketHit({ ox, oy, dx, dy, dist, level = true, by = null }) {
-    const end = dist + 4;
+    const end = dist + MUSKET.past;
     if (this.plan.fort && !(by && this.onDeck().includes(by))) {
       const at = this.plan.entry(ox, oy, dx, dy);
       if (at.face !== 'deck' && this.wallMet(at.x, at.y, dx, dy)) level = false; // into the wall
@@ -925,6 +925,20 @@ export class Shipboard {
       killed = 1;
     }
     return { killed, hit: !!hit };
+  }
+
+  /**
+   * Whether a marksman of `team` at local (ox, oy) has a clear shot at a man `dist` off along (dx, dy): none of his own side on this
+   * deck in the way, nor close beyond, where a ball that missed would strike him. `by` is the marksman himself.
+   */
+  clearShot({ ox, oy, dx, dy, dist, team, sway, by }) {
+    for (const c of this.onDeck()) {
+      if (c.team !== team || !c.alive || c.crossing || c === by) continue;
+      const t = (c.x - ox) * dx + (c.y - oy) * dy;
+      if (t < 0 || t > dist + MUSKET.past) continue;
+      if (Math.abs((c.x - ox) * dy - (c.y - oy) * dx) < MUSKET.clear + sway * t) return false;
+    }
+    return true;
   }
 
   /** Marksmen at the rail, or standing to repel boarders, with a loaded musket. */

@@ -675,7 +675,7 @@ afloat, wherever she lies.
   many go is set by where **Marines** stand in the crew orders: every hand not needed above it. Each boarder
   takes on the nearest enemy not already fighting. Turn **Board** off to call them home. A ship with enemies
   on her deck sends her boarding party at them, lashed or not.
-* **Repelling boarders.** The repellers stand fast where they are, shoot their muskets, and fight only a boarder who
+* **Repelling boarders.** The repellers stand fast where they are, shoot their muskets whenever none of their own side is in the way, and fight only a boarder who
   comes right up to them.
 * **Hand to hand.** Every fight is one man against one and lasts 3 to 4½ seconds. Strength is ×1.1 on a deck of his own side
   while its captain, or one grappled to it, lives, ×0.5 if he was caught at another job, and ×2 for a captain; his chance is his strength

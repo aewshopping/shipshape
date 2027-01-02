@@ -267,7 +267,7 @@ code is expected to match it.
   pictures must depend only on their keys, never on when they were painted.
 * **Orders persist.** "Fire as she bears" is a standing order per side (both start on); `#orders` in `combat.js`
   fires each manned, loaded gun the moment it bears. It's her marksmen's order too: holding fire, `#muskets` shoots
-  only at boarders on her own deck, so the Fire button works on a ship with no guns, and the AI's `planFire` gives
+  only at boarders on her own deck (and no marksman anywhere fires with one of his own side in the way, `clearShot`: he picks another man, or looks again in `MUSKET.look`; before that a crew shot down about nine of its own in repelling a boarding), so the Fire button works on a ship with no guns, and the AI's `planFire` gives
   the order for the muskets alone when no gun of hers is loaded or will be this turn (so it costs her no broadside). Gun captains pick where to aim in `#chooseAim`. `grapple`
   (starts off) and `board` (starts off, which is "defend": grappled, her hands stay home and repel) stand the
   same way in `ship.orders`, copied to `activeOrders` when she sails. `surrender` (strike her colours, at any time)

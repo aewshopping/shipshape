@@ -336,7 +336,7 @@ export class Combat {
     if (this.land) this.standOn(ships);
     this.#sightFoes(ships);
     this.#orders(ships);
-    this.#muskets(ships);
+    this.#muskets(ships, dt);
     this.#updateQueue(dt);
     this.#updateBalls(dt, ships);
     this.#collisions(ships);
@@ -760,11 +760,11 @@ export class Combat {
    * a loaded musket picks an enemy within range, on the enemy's deck or a
    * boarder on his own, and fires; never into a fight hand to hand. The ball
    * is traced across the deck the man he aimed at stands on, and strikes the
-   * first man in its path, friend or foe. A ship holding her fire holds her
+   * first man in its path, friend or foe; so with one of his own side in the way he picks another man, or holds his fire till it's clear. A ship holding her fire holds her
    * muskets too, but her people still shoot boarders on her own deck. Neutrals ply no muskets, and nobody fires on
    * them, or on a ship who passes for one, unless his captain has marked her.
    */
-  #muskets(ships) {
+  #muskets(ships, dt) {
     for (const ship of ships) {
       if (!ship.alive || ship.neutral) continue;
       const shooters = ship.board.marksmen();
@@ -792,7 +792,18 @@ export class Combat {
         const from = toWorld(ship, m.x, m.y);
         const inRange = targets.filter((t) => Math.hypot(t.x - from.x, t.y - from.y) <= MUSKET.range);
         if (!inRange.length) continue;
-        const t = inRange[Math.floor(Math.random() * inRange.length)];
+        if (m.look > 0) { m.look -= dt; continue; } // (he had no clear shot a moment ago)
+        const clear = (t) => {
+          if (!t.deck) return true;
+          const o = toLocal(t.deck, from.x, from.y), d = Math.hypot(t.c.x - o.x, t.c.y - o.y) || 1;
+          return t.deck.board.clearShot({ ox: o.x, oy: o.y, dx: (t.c.x - o.x) / d, dy: (t.c.y - o.y) / d, dist: d, team: m.team, sway, by: m });
+        };
+        let t = inRange[Math.floor(Math.random() * inRange.length)];
+        if (!clear(t)) {
+          const open = inRange.filter(clear);
+          if (!open.length) { m.look = MUSKET.look; continue; }
+          t = open[Math.floor(Math.random() * open.length)];
+        }
         const dist = Math.hypot(t.x - from.x, t.y - from.y);
         const ang = Math.atan2(t.y - from.y, t.x - from.x) + gauss() * sway;
         m.musket = MUSKET.reload * rand(0.8, 1.2);

@@ -1022,6 +1022,10 @@ export const MUSKET = Object.freeze({
   hitRadius: 0.45,      // a ball passing this close to a man hits him...
   manHeight: 1.8,       // ...if it isn't too high or too low
   killChance: 0.4,      // a hit kills (or puts him out of the fight)
+  past: 4,              // units beyond the man aimed at a ball that misses him may still strike another
+  // A marksman holds his fire with one of his own side nearer his line than this (and as much again as his aim may be out by, at that distance)...
+  clear: 0.6,
+  look: 0.25,           // ...and looks again for a clear shot this many seconds later
 });
 
 export const RAM = {
