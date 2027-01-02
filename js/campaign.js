@@ -139,7 +139,7 @@ export const PLACES = {
   // A ship of the line with nearly all her people at a party, at the bottom of a harbour nobody can get into but a merchantman.
   malta: { name: 'Malta', at: [38, 20], spaces: 2, port: true, map: 'malta', hands: 9, asleep: 210, night: true, out: { side: 'west', at: 430 }, lies: 'The harbour, behind its narrow mouth',
     enemy: ships(['line', 'Carthage', { crew: 10 }, { moored: true, held: 0 }], ['frigate', 'Boudeuse', { crew: 60 }, { held: 0 }]), neutral: ships(['fluyt', 'Gouden Leeuw', { crew: 8 }, { moored: true, packed: 5 }], ['fluyt', 'Zwarte Ruiter', { crew: 8 }, { moored: true, packed: 5 }]),
-    berths: [[940, 712, -126], [800, 620, -216]], traders: [[700, 60, -60], [620, 110, -60]], guests: { of: 'Carthage', at: 'Boudeuse', hands: 34 },
+    berths: [[940, 712, -126], [800, 620, -216]], traders: [[785, 147, -60], [727, 169, -60]], guests: { of: 'Carthage', at: 'Boudeuse', hands: 34 },
     goal: { beat: 'Carthage' }, joins: { who: 'matteo' }, play: { cues: [{ key: 'revolt', after: 'Carthage', revolt: 'Fort St Angelo', people: 'malta' }] } },
   // A ship full of soldiers, to be kept from where she's bound.
   naples: { name: 'Bay of Naples', at: [36, 11], comes: 'south', out: { side: 'west' }, errand: { passage: 'Marie-Galante' }, spaces: 2, enemy: ships(['frigate', 'Fortune', { crew: 34 }], ['brig', 'Sardine'], ['fluyt', 'Marie-Galante', { crew: 34 }, { held: 8 }]), neutral: ships(['fluyt', 'Goudvink', { crew: 10 }]),
@@ -500,6 +500,7 @@ export class Campaign {
     // (One from when there were three ways to the Rock: they're all the one now.)
     const now = (list) => (Array.isArray(list) ? list.map((k) => (['barcelona', 'balearics', 'barbary'].includes(k) ? STRAIT : k)) : list);
     [log, won, told] = [log, won, told].map(now);
+    if (Array.isArray(log)) log = log.filter((k, i) => k !== STRAIT || log[i - 1] !== STRAIT);
     const count = (n) => Number.isInteger(n), counts = (list) => Array.isArray(list) && list.every(count);
     if (!count(seed) || !count(turn) || !count(met) || !Array.isArray(sunk) || !Array.isArray(log) || log[0] !== START) return null;
     if (!log.every((place, i) => PLACES[place] && (!i || WAYS.some((w) => beyond(w, place) === log[i - 1])))) return null;

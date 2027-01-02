@@ -287,3 +287,8 @@
   .deck-page[data-spaces] .crew-card { grid-area: crew; height: 74px; }
   .deck-page[data-spaces] .crew-step { grid-area: step; }
 }
+/* Four of them, or more, go four abreast where they'll fit. */
+@media (min-width: 1240px) {
+  .deck-page:is([data-spaces="4"], [data-spaces="many"]) .deck-spaces { width: 1216px; max-width: none; gap: 18px 12px; }
+  .deck-page:is([data-spaces="4"], [data-spaces="many"]) .deck-column { grid-template-columns: 152px 134px; }
+}

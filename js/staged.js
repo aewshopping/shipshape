@@ -137,6 +137,7 @@ export class Staged {
       nameCrew(her.board.crew, people ?? 'player');
       if (people) { her.livery = people; for (const c of her.board.crew) c.livery = people; }
     }
+    if (revolt) for (const s of this.ships) if (s.side === 'enemy' && !s.fort) s.chasing = true; // (it's whoever started all this they want, not a lot of fishermen with a few guns)
     if (revolt) Object.assign(her, { ally: true, robot: true, rebel: true, riding: false }); // (on his side, and nobody's to order about)
     const heading = from && Math.atan2(-from[1], -from[0]), across = from && (Math.abs(from[0]) > Math.abs(from[1]) ? Math.PI / 2 : 0); // (in toward the middle, side by side along the edge)
     ships.forEach((s, k) => {
