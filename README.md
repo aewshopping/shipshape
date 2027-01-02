@@ -760,8 +760,9 @@ zone of their own to one side of the battle and are always sailed by the compute
   rowers who stay in her to bring her back, so each takes 14 across, and a ship can send no more at once than her boats will hold. The rowers come out of her crew
   besides: the sheet says how many. The boats row there by themselves, round ships, land and each other, those sent off together keeping in a bunch so they all arrive at about the same time; their rowers then bring them home, climb back aboard, and the boats are hoisted in, ready to go again.
   Within 6 units of her no boats are needed: the hands leap or climb across by ropes.
-* **Changing your mind.** Tap a boat on her way out, then **New target** and any ship, to send her there instead (your own ship to
-  bring them back). If the ship she's bound for sinks, is taken by someone else, or is one of
+* **Changing your mind.** Tap a boat on her way out to give an order to all those sent off with her. **New target**, then any ship or battery, sends them there instead;
+  **Recall** brings everyone back to their own ship. Another ship of yours has room to keep a boat only in place of one she's lost: the sheet warns you if there
+  are too many, and the rest land their people there and row back to their own ship. If the ship she's bound for sinks, is taken by someone else, or is one of
   yours that strikes, she turns back.
 * **Landing for a battery.** Tap a battery to send hands to and the way the boats would take to it is shown: dashes
   for the boat, a ring where it lands them, and dots on from there on foot. Any other ways up to it are drawn too, fainter.

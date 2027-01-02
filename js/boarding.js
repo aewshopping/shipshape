@@ -356,12 +356,15 @@ export function maySendTo(from, to) {
   return to.fort ? !!walk(from, to) : to.alive && to.side === from.team;
 }
 
+/** Has `boat` a party in her still to be landed, whose captain may yet change his mind? Not one with only her rowers in her, one sent for a battery's people, nor one whose people are going up a ship's side already. */
+const laden = (boat) => !boat.op.fetch && (boat.state === 'load' || boat.state === 'row') && boat.party.length > (boat.op.stay ? 0 : BOATS.rowers);
+
 /**
- * May `boat` be sent on to `to`, with the party in her? To any ship that `canReceive` her people; but those off a ship that has struck (`op.parole`)
- * only to a friend still fighting: they may board nobody till they've signed on with another ship. One on her way home, or sent for a battery's people, goes nowhere else.
+ * May `boat` be sent on to `to`, with the party in her? To any ship that `canReceive` her people, her own included; but those off a ship that has struck (`op.parole`)
+ * only to a friend still fighting: they may board nobody till they've signed on with another ship. Only one still `laden`.
  */
 export function mayPullTo(boat, to) {
-  return !boat.returning && !boat.op.fetch && canReceive(to, boat.team) && (!boat.op.parole || (to.alive && to.side === boat.team));
+  return laden(boat) && !(boat.returning && to === boat.mother) && canReceive(to, boat.team) && (!boat.op.parole || (to.alive && to.side === boat.team));
 }
 
 /** Is she held by the enemy of `team` (fighting, or a prize of theirs), so that hands sent to her must board her? */
@@ -1713,6 +1716,62 @@ export class Boarding {
     return Math.max(0, (ship.stats.berths ?? Infinity) - n);
   }
 
+  /** All the boats going along with `boat`, she among them: sent off together (`op.company`), for the same ship, with their people still in them. They're sent on, or called back, as one. */
+  companyOf(boat) {
+    const { company, to } = boat.op;
+    const near = (b) => b === boat || (!b.sunk && company && b.op.company === company && b.op.to === to && b.returning === boat.returning && laden(b));
+    return this.boats.filter(near);
+  }
+
+  /** How many boats friend `ship` has room to hoist in and keep, besides her own (those aboard, and those away that will be back): as many as she has lost, less any coming to her already but `those`. */
+  roomForBoats(ship, those = []) {
+    const coming = this.boats.filter((b) => !b.sunk && !those.includes(b) && (b.stowing === ship || (b.op.stow && b.op.to === ship && !b.returning && b.state !== 'up') || (b.orders.to === ship && b.mother !== ship)));
+    return Math.max(0, ship.boatsLost - coming.length);
+  }
+
+  /**
+   * What comes of sending `boats` on to `to`: how many `hands` go aboard her, or up to it; how many come `back` for want of a berth; how many boats she has room for, `kept` by her with their rowers;
+   * and whether the rest have a ship to row home to (`rows`).
+   */
+  redirectTerms(boats, to) {
+    const friend = to.alive && !heldAgainst(to, boats[0].team), keeps = friend && !to.fort;
+    let berths = friend ? this.berthsFree(to) : Infinity, room = keeps ? this.roomForBoats(to, boats) : 0, rows = true;
+    const sum = { hands: 0, back: 0, kept: 0 };
+    if (to === boats[0].mother) return { ...sum, hands: boats.reduce((n, b) => n + b.party.length, 0), kept: boats.length, rows };
+    for (const b of boats) {
+      const all = b.party.length, stay = b.op.stay || this.#haven(b.op) !== b.mother;
+      if (stay) rows = false;
+      const keep = room > 0 && all <= berths, going = keep || stay ? all : Math.max(0, all - BOATS.rowers), up = Math.min(going, berths);
+      if (keep) { room--; sum.kept++; }
+      berths -= up;
+      sum.hands += up;
+      sum.back += going - up;
+    }
+    return { ...sum, rows };
+  }
+
+  /**
+   * Her captain's word to her to go somewhere else (`retarget`), if he's sent any and she still may: to another ship or battery, along with those of her company sent there too, or home.
+   * A party of theirs with no boat in the water yet goes with them.
+   */
+  #turnTo(op, events) {
+    const { boat } = op, sent = boat.retarget;
+    boat.retarget = null;
+    if (!sent || sent.sinking || !mayPullTo(boat, sent)) return;
+    const { company: old, to: was } = op, home = sent === boat.mother;
+    let company = null;
+    if (old) {
+      old.sent ??= new Map();
+      if (!old.sent.has(sent)) old.sent.set(sent, {});
+      company = old.sent.get(sent);
+    }
+    const turn = (o) => Object.assign(o, { company, to: sent, held: sent.side, stow: !home && !sent.fort, recalled: home });
+    for (const o of this.ops) if (old && o !== op && o.company === old && o.to === was && o.mode === 'boat' && !o.boat) home ? this.#callOff(o) : turn(o);
+    turn(op);
+    if (boat.state !== 'load') Object.assign(boat, { place: null, landing: null, iron: null, returning: home });
+    events.push({ type: home ? 'boatBack' : 'boatTurned', boat, ship: sent, x: boat.x, y: boat.y });
+  }
+
   /** Her hands who might be told off for anything now, less `planned` already. */
   #toSpare(ship, planned = 0) {
     const standingBy = ship.board.crew.filter((c) => standing(c) && !c.transfer).length + this.friendsAboard(ship) - planned;
@@ -2066,6 +2125,7 @@ export class Boarding {
     boat.clock -= dt;
     op.t += dt;
     Object.assign(boat, placeBy(ship, boat.place.k), { speed: 0, turnRate: 0 });
+    this.#turnTo(op, events);
     const ours = ship.alive && ship.side === op.team, struck = ship.surrendered && ship.team === op.team;
     const men = this.#party(op);
     let waiting = men.filter((c) => c.raft !== boat);
@@ -2081,7 +2141,7 @@ export class Boarding {
       }
       return;
     }
-    const off = op.fetch ? !this.#bound(op) : !maySendTo(ship, op.to) || !this.#bound(op);
+    const off = op.recalled || (op.fetch ? !this.#bound(op) : !maySendTo(ship, op.to) || !this.#bound(op));
     const late = op.t > BOATS.load && inHer.length > (op.fetch || op.stay ? 0 : BOATS.rowers);
     if (off || late) {
       for (const c of waiting) if (!c.crossing) this.#standDown(c);
@@ -2171,15 +2231,7 @@ export class Boarding {
       if (boat.clock <= 0) this.#leftAt(op, op.to, events); // (off a battery in the sea, or an enemy who ran into her)
       return;
     }
-    const sent = boat.retarget;
-    boat.retarget = null;
-    if (sent && !sent.sinking && mayPullTo(boat, sent)) {
-      Object.assign(boat, { place: null, landing: null, iron: null });
-      op.company = null;
-      op.to = sent;
-      op.held = sent.side;
-      events.push({ type: 'boatTurned', boat, ship: sent, x: boat.x, y: boat.y });
-    }
+    this.#turnTo(op, events);
     if (boat.state === 'take') {
       this.#takeIn(op);
       if (!boat.returning) return;
@@ -2523,7 +2575,11 @@ export class Boarding {
       return;
     }
     // With no ship of theirs to go back to, or one they're leaving for good, the rowers go too.
-    const all = op.stay || this.#haven(op) !== boat.mother;
+    // Sent on to a friend who has room for the boat herself, and berths for everyone in her, they all stay with her.
+    const keeps = op.stow && dest.alive && !dest.fort && dest.side === op.team && this.roomForBoats(dest, [boat]) > 0
+      && boat.hands.filter((c) => c.home !== dest).length <= this.berthsFree(dest);
+    if (keeps) boat.stowing = dest;
+    const all = keeps || op.stay || this.#haven(op) !== boat.mother;
     let going = all ? boat.hands : boat.hands.filter((c) => !rowers.includes(c));
     // A consort with too few berths free takes those she has room for (her own people have theirs); the rest go back.
     if (dest.alive && !heldAgainst(dest, op.team)) {

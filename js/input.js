@@ -101,7 +101,7 @@ export class PlanInput {
       this.taps = !!g.taps;
       this.el.classList.add('grabbing');
       this.h.onStart(this.kind);
-      this.h.onDrag(this.kind, { x: world.x + this.offset.x, y: world.y + this.offset.y });
+      if (!this.taps) this.h.onDrag(this.kind, { x: world.x + this.offset.x, y: world.y + this.offset.y }); // (nothing's plotted by what may yet be a tap)
     } else {
       this.mode = 'tap';
       this.start = { ...p, button: e.pointerType === 'mouse' ? e.button : 0 };
@@ -124,7 +124,7 @@ export class PlanInput {
       case 'plot': {
         if (Math.hypot(p.x - this.start.x, p.y - this.start.y) > STILL) this.taps = false;
         const world = this.h.pick(p.x, p.y);
-        if (world) this.h.onDrag(this.kind, { x: world.x + this.offset.x, y: world.y + this.offset.y });
+        if (world && !this.taps) this.h.onDrag(this.kind, { x: world.x + this.offset.x, y: world.y + this.offset.y });
         break;
       }
       case 'tap':

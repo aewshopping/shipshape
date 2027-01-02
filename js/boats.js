@@ -46,6 +46,7 @@ export class Boat {
     this.clock = 0;      // seconds till the next man may leap, or till the last has
     this.fending = 0;    // seconds more of shoving off from a ship's side, along `shove`
     this.returning = false; // pulling back to the ship she came from (or the nearest of her side)
+    this.stowing = null;    // the friend hoisting her in to keep, in place of a boat of her own that's lost
     this.retarget = null;   // the ship her captain has sent her to instead, to be taken up at her next stroke
     this.orders = { to: null }; // ...or will, as the ships sail (given while he plans)
     this.landing = null; // the way in to the battery she's making for, as first found
@@ -66,6 +67,11 @@ export class Boat {
   /** All in her, the fallen too. */
   get men() {
     return this.board.crew;
+  }
+
+  /** Her living, with those still on their way down into her. */
+  get party() {
+    return this.state === 'load' ? this.op.men.filter((c) => c.alive && c.transfer === this.op) : this.hands;
   }
 
   /** Her living. */
