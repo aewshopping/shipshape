@@ -763,8 +763,8 @@ zone of their own to one side of the battle and are always sailed by the compute
 * **Changing your mind.** Tap a boat on her way out, then **New target** and any ship, to send her there instead (your own ship to
   bring them back). If the ship she's bound for sinks, is taken by someone else, or is one of
   yours that strikes, she turns back.
-* **Landing for a battery.** While you choose where to send hands, each battery shows the way the boats would take to it: dashes
-  for the boat, a ring where it lands them, and dots on from there on foot. Tap one and any other ways up to it are drawn too, fainter.
+* **Landing for a battery.** Tap a battery to send hands to and the way the boats would take to it is shown: dashes
+  for the boat, a ring where it lands them, and dots on from there on foot. Any other ways up to it are drawn too, fainter.
   Mind whose guns the boats must pass.
 * **From a battery.** Its button is **Launch boats** too. To another battery there's a way to by land its people walk: the sheet says about how many turns it takes, and a dashed line shows the path.
   To any ship of yours that has a boat aboard, and two hands to row it, they're fetched: her boats row in, meet them at the water's edge and take them off, going back and forth till all of them are aboard.

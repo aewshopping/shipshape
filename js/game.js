@@ -4418,15 +4418,11 @@ export class Game {
     };
     const byBoat = (from, to) => to.fort && (from.isBoat || (!from.fort && boarding.transferTerms(from, to).mode === 'boat'));
     if (this.phase === 'planning') {
-      // Choosing whom to send hands to: the way a boat would take to each battery he may choose (a battery's a frame, as working it out the first time takes a
-      // moment); and, with one chosen, to that, and, faint, by wherever else there's a way up to it.
-      const { send, boat: pulled, from: sender, targets: mayGo = [] } = this.picking ?? {};
-      const giver = pulled ?? (send ? sender : null), [one, other] = this.sheetOf && !this.sheetOf.tow ? this.sheetOf.ships : [];
-      if (giver) {
-        let fresh = 0;
-        for (const s of mayGo) if (byBoat(giver, s) && (boarding.knowsWay(s) || !fresh++)) landing(giver, s, null);
-      } else if (other && byBoat(one, other)) landing(one, other, 'Landing', true);
-      const shown = (from, to) => (giver === from && mayGo.includes(to)) || (one === from && other === to);
+      // A battery chosen to send hands to: the way the boats would take to it, and, faint, by wherever else there's a way up to it. (Till he's chosen one, no way is
+      // shown to any.)
+      const [one, other] = this.sheetOf && !this.sheetOf.tow ? this.sheetOf.ships : [];
+      if (other && byBoat(one, other)) landing(one, other, 'Landing', true);
+      const shown = (from, to) => one === from && other === to;
       for (const ship of this.fleetOf(this.planTeam ?? 'player')) {
         for (const t of ship.orders.transfers ?? []) {
           const ashore = byBoat(ship, t.to);

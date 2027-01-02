@@ -2357,11 +2357,6 @@ export class Boarding {
     return { ...way, others: way.path ? fort.approach.to.landings.filter((w) => Math.hypot(w.x - way.x, w.y - way.y) > 1) : [] };
   }
 
-  /** Whether the way in to a battery has been worked out already: the first time it takes a moment, and after that nothing. */
-  knowsWay(fort) {
-    return !fort.fort || fort.approach?.land === this.land || !(this.land?.height(fort.x, fort.y) > 0);
-  }
-
   /** At the shore (or the open back of a battery in the sea), for its people: as many as she'll hold get in, one after another, and she's away back with them. */
   #takeIn(op) {
     const { boat, fetch } = op;
