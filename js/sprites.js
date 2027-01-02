@@ -108,8 +108,8 @@ export const PUFF_SIZES = Object.freeze([3, 5, 7, 9, 11, 13, 15, 19, 23, 27, 31]
 export const PUFF_STAGES = 4;
 export const PUFF_CELL = 32;
 
-/** Each side's colours: her ensign and pennant, and the canvas of her sails: red for the English and blue for the French, as their flags were. (The `sultan` is no side, but the flag over his own batteries, which are the player's allies: green, as red would be taken for the player's own.) */
-export const TEAM_RAMP = Object.freeze({ player: 'red', enemy: 'blue', neutral: 'white', sultan: 'fern' });
+/** Each side's colours: her ensign and pennant, and the canvas of her sails: red for the English and blue for the French, as their flags were. (The `sultan` is no side, but the flag over his own batteries, which are the player's allies: green, as red would be taken for the player's own; nor is `malta`, over a battery its own people have taken back: white and red.) */
+export const TEAM_RAMP = Object.freeze({ player: 'red', enemy: 'blue', neutral: 'white', sultan: 'fern', malta: 'saffron' });
 export const SAIL_RAMP = Object.freeze({ player: 'canvas', enemy: 'dusk' });
 const TEAMS = Object.keys(TEAM_RAMP);
 /** The sides with canvas of their own: a neutral's sails are cut from the English side's. */
@@ -824,6 +824,7 @@ function bakeColours() {
         const [k, r] = q;
         if (team === 'neutral') return [['fire', 1], ['white', 5], ['blue', 0]][Math.floor(r / 3)]; // a Dutchman's three stripes
         if (team === 'sultan') return ['.www..', 'ww....', 'ww..w.', 'ww....', '.www..'][r - 2]?.[k - 5] === 'w' ? ['white', 5] : [T, (k + r + f) % 5 ? 2 : 1]; // a crescent and star
+        if (team === 'malta') return k < 8 ? ['white', 5] : ['fire', 1];
         if (k < 7 && r < 5) return canton(team, k, r, 7, 5);
         return [T, (k + r + f) % 5 ? 1 : 0];
       });

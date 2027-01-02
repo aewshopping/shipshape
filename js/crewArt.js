@@ -130,8 +130,10 @@ export function backdrop({ key }) {
 }
 const CARDED = Object.keys(COATS);
 const WOUNDS = 3;      // none, a wooden leg, two
-const TEAMS = ['player', 'enemy', 'neutral'];
-const TEAM_RAMP = { player: 'red', enemy: 'blue', neutral: 'white' };
+/** Whose shirts they wear: a side's, or those of a people with a quarrel of their own (`c.livery`). */
+const TEAM_RAMP = { player: 'red', enemy: 'blue', neutral: 'white', sultan: 'fern', malta: 'saffron' };
+const TEAMS = Object.keys(TEAM_RAMP);
+const shirtOf = (c) => (TEAM_RAMP[c.livery] ? c.livery : c.team);
 
 /** Pad a 5-wide row to the 8-wide cell, the man in its columns 1 to 5. */
 function pad(r) {
@@ -361,7 +363,7 @@ export function viewFor(angle, last) {
  */
 export function drawMan(ctx, c, x, y, d, view, frame) {
   const cv = bakeCrew().cv;
-  const row = rowOf(c.team, lookOf(c), c.wounds ?? 0) * CELL;
+  const row = rowOf(shirtOf(c), lookOf(c), c.wounds ?? 0) * CELL;
   const col = (VIEW[view] * FRAMES.length + FRAME[frame]) * CELL;
   const ax = view === 'left' ? 4.5 : 3.5;
   ctx.drawImage(cv, col, row, CELL, CELL, Math.round(x - ax * d), Math.round(y - CELL * d), CELL * d, CELL * d);
@@ -379,7 +381,7 @@ export function drawHanging(ctx, c, x, y, d, view, frame) {
 /** Stamp a man lying along the deck, his middle at (x, y), head to the right or (`flip`) the left. */
 export function drawFallen(ctx, c, x, y, d, flip) {
   const cv = bakeCrew().cv;
-  const row = rowOf(c.team, lookOf(c), c.wounds ?? 0) * CELL;
+  const row = rowOf(shirtOf(c), lookOf(c), c.wounds ?? 0) * CELL;
   const col = (VIEWS.length * FRAMES.length + (flip ? 1 : 0)) * CELL;
   ctx.drawImage(cv, col, row + 5, CELL, 3, Math.round(x - 4 * d), Math.round(y - 2 * d), CELL * d, 3 * d);
 }
@@ -388,7 +390,7 @@ export function drawFallen(ctx, c, x, y, d, flip) {
 export function dotColour(c) {
   if (!c.alive) return RAMPS.blood[1];
   if (c.captain) return RAMPS.gold[2];
-  return RAMPS[TEAM_RAMP[c.team] ?? 'red'][2];
+  return RAMPS[TEAM_RAMP[shirtOf(c)] ?? 'red'][2];
 }
 
 /** Portraits already made, by side, look and wounds. */
@@ -407,10 +409,10 @@ let portraitPaper = null;
 export function portrait(c) {
   const look = lookOf(c);
   const wounds = c.wounds ?? 0;
-  const key = `${c.team}|${look}|${wounds}`;
+  const key = `${shirtOf(c)}|${look}|${wounds}`;
   const url = PORTRAITS.get(key);
   if (url) return url;
-  if (lightNow() === 'day') sitFor(bakeCrew().cv, [[c.team, look, wounds]]);
+  if (lightNow() === 'day') sitFor(bakeCrew().cv, [[shirtOf(c), look, wounds]]);
   else {
     const cv = paintCrew(DAY);
     const all = [];

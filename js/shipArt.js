@@ -254,7 +254,7 @@ function ringPixels(r) {
 
 /** Her side's colours on her flags (`flag`: her captor's, for a prize; a neutral's still, on one passing for it; an ally's own), and her own canvas. */
 function colours(ship) {
-  return { flag: ship.guise ? 'neutral' : ship.ally && ship.team === ship.origin ? (ship.fort ? 'sultan' : 'neutral') : TEAM_RAMP[ship.team] ? ship.team : 'player', sail: SAIL_RAMP[ship.origin ?? ship.team] ? ship.origin ?? ship.team : 'player' };
+  return { flag: ship.guise ? 'neutral' : ship.ally && ship.fort ? ship.livery ?? 'sultan' : ship.ally && ship.team === ship.origin ? 'neutral' : TEAM_RAMP[ship.team] ? ship.team : 'player', sail: SAIL_RAMP[ship.origin ?? ship.team] ? ship.origin ?? ship.team : 'player' };
 }
 
 /** Whether she flies an admiral's colours: his own ship, still his side's (hauled down when she's struck or taken). */
@@ -682,7 +682,7 @@ export class ShipArt {
     const S = K.cell;
     for (const mast of b.masts) {
       if (mast.up) continue;
-      if (!mast.cut) {
+      if (!mast.cut && !mast.bare) {
         const side = mast.fallSide || 1;
         const [fx, fy] = K.fallen(mast.charred ? 'charred' : sail, mast.id, side);
         if (mast.jury) {
@@ -1309,11 +1309,13 @@ export class ShipArt {
     const beat = (k) => ((ph * k) % 1 < 0.5 ? 0 : 1);
     if (c.fight) return beat(1.6) ? 'fight2' : 'fight1';
     const moving = (c.goal || c.task) && !c.atPost;
+    if (ship.cheering && c.captain) return Math.floor(this.time * 1.6) % 2 ? 'reach' : 'stand';
     if (c.captain && c === c.home.board.captain && c.job !== 'rower') { // (at an oar, or with another in command, a captain works like any hand)
       if (moving) return step ? 'walk2' : 'walk1';
       return ship.board.guns.some((g) => g.firedAge < SWORD_TIME) ? 'fight1' : 'stand';
     }
     if (moving) return step ? 'walk2' : 'walk1';
+    if (ship.cheering && !c.prisoner && c.job !== 'helm') return ['jig', 'reach', 'stand'][Math.floor(this.time * 2.2 + hash(c.id, 5, 73) * 3) % 3]; // three cheers
     const t = c.task;
     const g = t?.target;
     const slot = +(t?.key?.split('.')[1] ?? 0); // which man of a gun's crew he is
@@ -1464,7 +1466,7 @@ export class ShipArt {
       }
     }
     for (const m of b.masts) {
-      if (m.up) continue;
+      if (m.up || (m.bare && b.laidUp)) continue;
       const [x, y] = at(m.x, 0);
       put(M.cross, x, y);
     }

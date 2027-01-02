@@ -159,11 +159,17 @@ const TURKISH = ['Hasan the Cannon', 'Black Mehmed', 'Osman One-Ear', 'Ali of Tr
 const TURKISH_FIRST = ['Ahmed', 'Mehmed', 'Mustafa', 'Hasan', 'Hüseyin', 'Ali', 'Osman', 'Ömer', 'Yusuf', 'Ibrahim', 'Ismail', 'Bekir', 'Halil', 'Murad', 'Salih'];
 const TURKISH_LAST = ['of Bursa', 'of Izmir', 'of Edirne', 'of Trebizond', 'of Sinop', 'of Konya', 'of Üsküdar', 'of Galata', 'of Varna', 'of Candia'];
 
+/** And the Maltese, who've had enough of the French, and take a battery back from them. */
+const MALTESE = ['Ġanni the Baker', 'Karmnu Who Owns the Boat', 'Żeppi Three-Keys', 'Big Wistin', 'Little Wistin', 'Pawlu the Bell-Ringer', 'Salvu Half-a-Goat', 'Toni the Ladder', 'Nenu of the Ovens', 'Ġużè Loud-Voice', 'Mikiel the Priest’s Cousin', 'Censu Lampuki'];
+const MALTESE_FIRST = ['Ġanni', 'Pawlu', 'Ġużè', 'Karmnu', 'Salvu', 'Mikiel', 'Toni', 'Wistin', 'Żeppi', 'Nenu'];
+const MALTESE_LAST = ['Borg', 'Vella', 'Camilleri', 'Zammit', 'Farrugia', 'Galea', 'Micallef', 'Grech', 'Attard', 'Cassar'];
+
 const SIDES = {
   player: { names: BRITISH, first: BRITISH_FIRST, last: BRITISH_LAST, captains: BRITISH_CAPTAINS, rank: 'Capt.' },
   enemy: { names: FRENCH, first: FRENCH_FIRST, last: FRENCH_LAST, captains: FRENCH_CAPTAINS, rank: 'Capitaine' },
   neutral: { names: NEUTRAL, first: NEUTRAL_FIRST, last: NEUTRAL_LAST, captains: NEUTRAL_CAPTAINS, rank: 'Schipper' },
   sultan: { names: TURKISH, first: TURKISH_FIRST, last: TURKISH_LAST, captains: ['Hasan'], rank: 'Kapudan' },
+  malta: { names: MALTESE, first: MALTESE_FIRST, last: MALTESE_LAST, captains: ['Borg'], rank: 'Kaptan' },
 };
 
 /** Each side's names still to give out this run (refilled, freshly shuffled, when they're all used). */

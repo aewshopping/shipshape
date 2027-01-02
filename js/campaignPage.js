@@ -10,6 +10,7 @@ import { PlanInput } from './input.js';
 import { FACE, faceOf } from './portraits.js';
 import { goalWords } from './staged.js';
 import { hintOf } from './story.js';
+import { WayOut } from './wayout.js';
 import { ART_MAX, ART_UNIT, freshContext, isBlank, retire, settleScale } from './pixels.js';
 
 /** Pictures a second: the water and flags, and while his fleet's under way. */
@@ -58,7 +59,7 @@ export function voyageWords(campaign) {
 }
 
 /** What a battle's about, in a line, and what wins it, if it isn't beating them all (but where that would give away what's to come). */
-export const pageWords = ({ word, goal }) => [word, goal && !goal.away ? `To win: ${goalWords(goal).replace(/^./, (c) => c.toLowerCase())}.` : ''].filter(Boolean).join(' ');
+export const pageWords = ({ word, goal, out }) => [word, goal && !goal.away ? `To win: ${goalWords(goal, WayOut.words(out)).replace(/^./, (c) => c.toLowerCase())}.` : ''].filter(Boolean).join(' ');
 
 /** What's to be replaced in the fleet, in words: "3 guns, 1 mast", or nothing. */
 const hurtWords = ({ guns, masts, boats }) => [guns ? plural(guns, 'gun') : '', masts ? plural(masts, 'mast') : '', boats ? plural(boats, 'boat') : ''].filter(Boolean).join(', ');
@@ -67,9 +68,9 @@ const hurtWords = ({ guns, masts, boats }) => [guns ? plural(guns, 'gun') : '', 
 const ON = 'Now for Toulon, and Nelson.';
 
 /** What came of the last turn, in a line or two; before the first, how the story stands. */
-function newsOf({ news, beaten, left, log }) {
+function newsOf({ news, beaten, left, log, bound }) {
   if (!news) return 'A French sloop has followed the Nimble to Cyprus.';
-  const { outcome, met, lost, taken = [], freed, joined = [], joins, down = [] } = news, nameOf = (key) => CAPTAINS[key].name;
+  const { outcome, met, lost, taken = [], freed, joined = [], joins, down = [], relief = [], behind = 0 } = news, nameOf = (key) => CAPTAINS[key].name;
   if (outcome === 'again') return 'Beaten off. Your ship is as she was: try again.';
   if (outcome === 'off' && met) return 'You got clear of the Armament, with all your ships.';
   if (outcome === 'off') return 'You broke off the battle. The turn is lost.';
@@ -77,11 +78,13 @@ function newsOf({ news, beaten, left, log }) {
   if (outcome === 'come') return beaten ? ON : left ? 'Wait for the Armament here, beside the batteries. Your fleet will be repaired.' : '';
   if (outcome === 'waited') return '';
   const mourned = down.length ? ` ${down.map(nameOf).join(' and ')} ${down.length > 1 ? 'are' : 'is'} lost.` : '';
-  if (outcome === 'lost') return `Beaten: every ship that sailed is lost.${mourned}${met ? ' The Armament sails on.' : ''}`;
+  const lagging = behind ? ` ${plural(behind, 'ship')} left behind, now the French’s.` : '';
+  if (outcome === 'lost') return `Beaten: every ship that sailed is lost.${lagging}${mourned}${met ? ' The Armament sails on.' : ''}`;
   // (Which ships they are, if there aren't too many to say.)
   const named = taken.every((s) => s.name) && taken.length < 4 ? taken.map((s) => `the ${s.name}`).join(', ').replace(/, ([^,]*)$/, ' and $1') : plural(taken.length, 'ship');
   const said = [taken.length ? `Taken: ${named}` : '', lost ? `${taken.length ? '' : 'Ships '}lost: ${lost}` : ''].filter(Boolean).join('; ') || 'No ships taken or lost';
-  return `${met && beaten ? 'The Armament is beaten! ' : outcome === 'away' ? 'Got clear. ' : ''}${said}.${freed ? ` ${freed} of Nelson’s men freed.` : ''}${joined.map((name) => ` The ${name} joins you.`).join('')}${joins ? ` ${nameOf(joins)} joins you.` : ''}${mourned}${log.length < 2 ? ` The Armament sails from the Nile in ${PAUSE} turns, for Gibraltar. Be there first.` : ''}${beaten && met ? ` ${ON}` : ''}`;
+  const sent = relief.length ? ` The ${relief.join(' and the ')} join you from England, and every ship has a full crew.` : '';
+  return `${met && beaten ? 'The Armament is beaten! ' : outcome === 'away' ? 'Got clear. ' : ''}${said}.${lagging}${sent}${freed ? ` ${freed} of Nelson’s men freed.` : ''}${joined.map((name) => ` The ${name} joins you.`).join('')}${joins ? ` ${nameOf(joins)} joins you.` : ''}${mourned}${log.length < 2 ? ` The Armament sails from the Nile in ${PAUSE} turns, for Gibraltar. Be there first.` : ''}${beaten && met ? ` ${ON}` : ''}${bound ? ` The only way on is to ${called(bound)}.` : ''}`;
 }
 
 /**

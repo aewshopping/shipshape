@@ -761,7 +761,7 @@ export class DeckView {
     for (const f of b.furnaces) if (!f.working) work.push({ key: `furnace${f.id}`, kind: 'furnace', what: 'Shot furnace', done: 'rebuilt', frac: f.repair, ...handsOn(f) });
     if (b.plan.wheel && !b.helm.working) work.push({ key: 'helm', kind: 'helm', what: 'Helm', done: 'mended', frac: b.helm.repair, ...handsOn(b.helm) });
     for (const m of b.masts) {
-      if (!m.up && !m.jury) work.push({ key: `j${m.id}`, kind: 'jury', what: `Jury ${(m.name ?? 'mast').toLowerCase()}`, done: 'stepped', frac: m.raising, ...handsOn(m) });
+      if (!m.up && !m.jury && !b.laidUp) work.push({ key: `j${m.id}`, kind: 'jury', what: `Jury ${(m.name ?? 'mast').toLowerCase()}`, done: 'stepped', frac: m.raising, ...handsOn(m) });
       else if (!m.up && !m.cut) work.push({ key: `w${m.id}`, kind: 'wreck', what: `${m.name ?? 'Mast'} over the side`, done: 'cut away', frac: m.cutting, ...handsOn(m) });
       if (m.up && m.cloth < 0.995) work.push({ key: `s${m.id}`, kind: 'sail', what: sailName(m), done: 'mended', frac: m.cloth, ...handsOn(m) });
     }

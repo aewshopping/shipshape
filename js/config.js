@@ -179,6 +179,7 @@ export const SHY = Object.freeze({
   idle: 0.15,
   passage: 0.8,
   home: 0.1,
+  bound: 0.3,           // ...and what one bound for a place on the edge gives up for each unit she's further from it
 });
 
 /** The wind, when the battle settings turn it on. */
@@ -1348,6 +1349,7 @@ export const ERRAND = Object.freeze({
   alongside: 22,        // ...and one hove to beside a neutral, from her side
   pace: 0.6,            // share of her best speed any of them makes till then
   beat: 260,            // units about where she began that one cruises up and down...
+  over: 120,            // units from where she's to leave the map that one sails straight on over it
   near: 70,             // ...going on to the next place within this of the last...
   turns: 10,            // ...or after so many turns
   room: 14,             // units of water deeper than she draws that each is found with ahead of her...
@@ -1364,6 +1366,20 @@ export const ERRAND = Object.freeze({
 export const MAP = Object.freeze({
   half: 800,            // units from the middle of the field to each edge: the square is twice this a side
   fade: 80,             // ...and how far past an edge the picture of it has faded wholly away: nothing's drawn beyond
+});
+
+/**
+ * The way out of a battle of the campaign that has one (`WayOut`, wayout.js): his ships may leave the map by one side of it only, and once what he came for is done they're clear
+ * as soon as they're past a line this side of it, as far in as he'd have shaken anybody off.
+ */
+/** What Nelson has to teach a captain, once he's fetched (`Ship.inspire`): every ship of theirs sails so many times as fast, her boarders fight so many times as well on an enemy's deck, and only yield there with fewer than this share of the enemy's hands against them, captain or no captain. */
+export const TOUCH = Object.freeze({ pace: 1.2, attack: 2, yields: 0.25 });
+
+/** A party ashore on the beach (`Boarding.putAshore`): seconds after the alarm before the first of them starts for their boat, units each strays from her bow till then, and how far off her they are at least; the chart's height where it's dry underfoot, and where the beach ends; and how far from the spot given a beach is looked for, units. */
+export const ASHORE = Object.freeze({ wakes: 1.5, strays: 9, off: 7, dry: 0.02, beach: 0.3, seek: 120 });
+
+export const WAY_OUT = Object.freeze({
+  in: 330,              // units: how far inside the edge of the map the line lies, in open water
 });
 
 /** How far a world point lies inside the map's edge: negative once it's off the map. */

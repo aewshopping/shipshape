@@ -191,6 +191,34 @@ export class Audio {
     src.stop(now + 0.15);
   }
 
+  /** A whole crew cheering, `times` over: a dozen voices, none of them in tune, from a shout up to a roar. */
+  huzza(times = 1) {
+    if (!this.ctx || !this.enabled) return;
+    for (let n = 0; n < times; n++) {
+      const at = this.ctx.currentTime + 0.3 + n * 1.5;
+      for (let k = 0; k < 12; k++) {
+        const osc = this.ctx.createOscillator(), g = this.ctx.createGain(), pitch = 105 + Math.random() * 120, late = Math.random() * 0.1;
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(pitch, at + late);
+        osc.frequency.linearRampToValueAtTime(pitch * 1.35, at + late + 0.25);
+        osc.frequency.linearRampToValueAtTime(pitch * 1.1, at + late + 1);
+        g.gain.setValueAtTime(0.0001, at + late);
+        g.gain.exponentialRampToValueAtTime(0.05, at + late + 0.12);
+        g.gain.exponentialRampToValueAtTime(0.0001, at + late + 1.1);
+        for (const [f, q] of [[640, 4], [1150, 5]]) { // (the throat's two notes, as near "ah" as makes no matter)
+          const bp = this.ctx.createBiquadFilter();
+          bp.type = 'bandpass';
+          bp.frequency.value = f * (0.9 + Math.random() * 0.2);
+          bp.Q.value = q;
+          osc.connect(bp).connect(g);
+        }
+        g.connect(this.master);
+        osc.start(at);
+        osc.stop(at + 1.4);
+      }
+    }
+  }
+
   splash(volume = 0.5) {
     if (!this.ctx || !this.enabled) return;
     const now = this.ctx.currentTime;

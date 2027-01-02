@@ -30,14 +30,14 @@
 // wins her over (`#winOver`): her crew stay on it as his side's, and she goes on
 // passing for a neutral until she does something hostile (`unmask`).
 
-import { BOATS, NAV, DUTIES, RAISED, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, TERRAIN, MAP, BLAST, FORT, MUSKET, edgeGap } from './config.js';
+import { ASHORE, BOATS, CREW, NAV, DUTIES, RAISED, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, TERRAIN, MAP, BLAST, FORT, MUSKET, TOUCH, edgeGap } from './config.js';
 import { Approach, besides, breach, footing, walk, walkTo } from './afoot.js';
 import { BOAT_PLAN, BOWS_ON, Boat, giveWay, inCompany, keepApart, numbersBy, placeBy, placeFree } from './boats.js';
 import { boatPilotOf } from './navigate.js';
 import { hullGap, nearestOnHull, toLocal } from './hitbox.js';
 import { fitness, TOW_HAND } from './shipboard.js';
 import { lies } from './tow.js';
-import { rand, lerp, clamp01 } from './util.js';
+import { rand, lerp, clamp01, wrapAngle } from './util.js';
 
 /** World position of a point in a ship's frame. */
 function toWorld(ship, lx, ly) {
@@ -205,7 +205,8 @@ export function muster(s) {
   }
   const mates = matesOf(s);
   const least = Math.max(0, mates.reduce((n, o) => n + needOf(o), 0) - 1);
-  return { mates, hands, foes, least, share: captained(s) ? MELEE.surrenderCaptain : MELEE.surrender };
+  const share = captained(s) ? MELEE.surrenderCaptain : MELEE.surrender;
+  return { mates, hands, foes, least, share: s.inspired ? Math.min(share, TOUCH.yields) : share };
 }
 
 /** Whether her side is so outnumbered in the group that she'll yield, if it goes on (`MELEE.waver`). */
@@ -222,6 +223,7 @@ export function fightStrength(c, deck, busy = true) {
   if (c.captain) s *= MELEE.captain;
   else if (busy && c.job !== 'board' && c.job !== 'repel') s *= MELEE.busy; // taken at his gun, his pump, his grapple...
   if (deck?.alive && deck.side === c.team && captained(deck)) s *= MELEE.home;
+  if (c.home?.inspired && deck && deck.side !== c.team) s *= TOUCH.attack;
   s *= c.home?.board.boon('melee') ?? 1; // (his own captain's, wherever he is)
   return s;
 }
@@ -1408,7 +1410,7 @@ export class Boarding {
       for (const [home, men] of away) {
         // (All her side's boarders together, and those waiting in their boats to follow them.)
         const all = [...away.values()].reduce((n, m) => n + (m[0].team === men[0].team ? m.length : 0), o.boarders?.get(men[0].team) ?? 0);
-        if (all >= MELEE.isolated * facing) continue;
+        if (all >= (home.inspired ? TOUCH.yields : MELEE.isolated) * facing) continue;
         beaten.push([home, men]);
       }
       for (const [home, men] of beaten) {
@@ -1961,7 +1963,7 @@ export class Boarding {
     const to = op.to;
     if (op.fetch) return this.#party(op.fetch).length > 0;
     if (to.sinking || !canReceive(to, op.team)) return false;
-    return to.side === null || to.side === op.team || to.side === op.held;
+    return to.side === null || to.side === op.team || to.side === op.held || !!op.own; // (their own ship they'll have back, whoever's got her)
   }
 
   /** A party's men still with it (alive, and not taken or adrift meanwhile). */
@@ -1972,6 +1974,7 @@ export class Boarding {
   /** Parties gathering at the rail, crossing, and boats at their work. */
   #transfers(dt, ships, events) {
     for (const boat of this.boats) {
+      if (boat.state === 'ashore') continue;
       boat.work(dt);
       this.#boatNews(boat, events);
     }
@@ -1982,6 +1985,7 @@ export class Boarding {
         // Full to the thwarts, or with nobody living in her, there's an end of her.
         if (op.boat.floodFrac >= 1 || (!men.length && !op.boat.alive && op.boat.state !== 'up' && !op.boat.fast)) this.#lose(op.boat, events);
         else if (op.boat.state === 'load') this.#load(dt, op, ships, events);
+        else if (op.boat.state === 'ashore') this.#callIn(dt, op);
         else this.#ply(dt, op, ships, events);
         continue;
       }
@@ -2098,6 +2102,73 @@ export class Boarding {
       const [k, l] = [boat.place.k, o.place.k];
       if (far(boat, l) + far(o, k) < far(boat, k) + far(o, l) - 0.5) Object.assign(boat.place, { k: l }), Object.assign(o.place, { k });
     }
+  }
+
+  /**
+   * `n` of `ship`'s people are ashore as the battle begins, with one of her boats drawn up on the beach nearest (x, y): filling her casks, and playing about. They know nothing of what's afoot till the alarm's given (`watch`);
+   * then they run for the boat and pull back to their ship, or, if somebody else has her by then, to take her back (`op.own`). Her captain never goes.
+   */
+  putAshore(ship, n, [x, y]) {
+    const men = ship.board.crew.filter((c) => standing(c) && !c.captain).slice(0, Math.min(n, BOATS.crew));
+    if (!men.length || ship.boats < 1 || !this.land) return null;
+    const beach = this.#beachBy(x, y, ship);
+    if (!beach) return null;
+    const op = this.#tellOff({ team: ship.team, from: ship, to: ship, mode: 'boat', held: ship.side, parole: false, shore: false, stay: true, own: true, rowers: new Set(men.slice(0, BOATS.rowers)), berthed: true }, men);
+    const boat = op.boat = new Boat(op, ship, 0);
+    Object.assign(boat, { state: 'ashore', fast: false, place: null, told: true, ...beach });
+    men.forEach((m, i) => {
+      const a = (i / men.length - 0.5) * 2.2, r = ASHORE.off + rand(0, ASHORE.strays);
+      boat.take(m, r * Math.cos(a) + 2, r * Math.sin(a));
+      m.playing = { x: m.x, y: m.y, t: rand(0, 3), wakes: ASHORE.wakes * rand(0.3, 1.6) };
+    });
+    ship.boats--;
+    this.boats.push(boat);
+    return boat;
+  }
+
+  /**
+   * Where a boat of `ship`'s would be drawn up on the beach nearest (x, y): her middle and heading, her bows on the sand with dry ground all about them for her people, and water under her stern to get her off by; or null if
+   * there's no such beach within `ASHORE.seek`. Of those as near, the one that faces the ship.
+   */
+  #beachBy(x, y, ship) {
+    const wide = ASHORE.off + ASHORE.strays, dry = (px, py) => { const h = this.land.height(px, py); return h > ASHORE.dry && h < ASHORE.beach; };
+    for (let out = 0; out <= ASHORE.seek; out += 4) {
+      let best = null;
+      for (let k = 0, n = Math.max(1, Math.round(out * 1.5)); k < n; k++) {
+        const a = (k / n) * 2 * Math.PI, bx = x + out * Math.cos(a), by = y + out * Math.sin(a);
+        for (let j = 0; j < 16; j++) {
+          const heading = (j / 16) * 2 * Math.PI, at = (r, off) => [bx + r * Math.cos(heading + off), by + r * Math.sin(heading + off)];
+          if (!(this.land.height(...at(-6, 0)) < 0 && this.land.height(...at(-16, 0)) < -ASHORE.dry)) continue;
+          if (![-1.1, -0.55, 0, 0.55, 1.1].every((off) => [ASHORE.off, (ASHORE.off + wide) / 2, wide].every((r) => dry(...at(r, off))))) continue;
+          const turned = Math.abs(wrapAngle(heading + Math.PI - Math.atan2(ship.y - by, ship.x - bx)));
+          if (!best || turned < best.turned) best = { turned, x: bx, y: by, heading };
+        }
+      }
+      if (best) return { x: best.x, y: best.y, heading: best.heading };
+    }
+    return null;
+  }
+
+  /** A party ashore: at play about their boat, here and there, till the alarm's given; then down to her and in, and off. */
+  #callIn(dt, op) {
+    const { boat } = op, men = this.#party(op).filter((c) => c.raft === boat), awake = !this.watch || this.watch.warned || !op.from.unaware;
+    for (const c of men) {
+      const p = c.playing;
+      if (!p) continue;
+      let to = p;
+      if (awake && (p.wakes -= dt) <= 0) to = p.seat ??= BOAT_PLAN.spot(rand(-4.5, 4), rand(-0.8, 0.8), 0.4);
+      else if ((p.t -= dt) <= 0) {
+        const a = rand(-1.1, 1.1), r = ASHORE.off + rand(0, ASHORE.strays);
+        Object.assign(p, { t: rand(1.5, 5), x: r * Math.cos(a) + 2, y: r * Math.sin(a) });
+      }
+      const dx = to.x - c.x, dy = to.y - c.y, d = Math.hypot(dx, dy), step = CREW.runSpeed * dt;
+      c.task = { key: 'ashore', job: 'idle', x: to.x, y: to.y, target: null, duty: 'idlers' };
+      if (d > step) { c.x += (dx / d) * step; c.y += (dy / d) * step; }
+      else if (to === p.seat) { Object.assign(c, { playing: null, task: null }); }
+    }
+    if (!awake || men.some((c) => c.playing)) return;
+    Object.assign(boat, { state: 'row', backing: BOATS.backs * 2, speed: 0 });
+    boat.board.assignTimer = 0;
   }
 
   /** A boat for party `op` is hoisted out on the side toward where she's bound, and by where they are, as soon as there's a place clear for her alongside. */

@@ -24,10 +24,11 @@
 .meter-verdict[data-kind="loss"] { color: #ff6b5e; }
 .meter-verdict[data-kind="draw"] { color: var(--ink); }
 /* What he's here for, as he gives his orders: no louder than it need be. */
-.meter-verdict[data-kind="goal"] { font-size: 17px; font-weight: 800; animation: none; }
+.meter-verdict[data-kind="goal"] { font-size: 17px; font-weight: 800; animation: none; white-space: normal; width: min(92vw, 560px); text-align: center; line-height: 1.15; }
 @keyframes verdict { from { opacity: 0; transform: translateX(-50%) scale(0.6); } }
 @media (prefers-reduced-motion: reduce) { .meter-verdict { animation: none; } }
 
 @media (max-width: 560px) {
   .meter-verdict { font-size: 22px; }
+  .meter-verdict[data-kind="goal"] { font-size: 16px; }
 }

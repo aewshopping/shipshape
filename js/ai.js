@@ -56,7 +56,7 @@ import { rangeMult, ammoRange, ramDamage } from './combat.js';
 import { debrisReach } from './fire.js';
 import { rand, wrapAngle } from './util.js';
 import { inZone, clearOf, afloat, layAstern, layDefault } from './fleet.js';
-import { boundFor } from './errand.js';
+import { boundFor, overEdge } from './errand.js';
 
 const SAMPLES = 12;
 /** Ships closer than this (centre to centre) are in danger of running aboard each other. */
@@ -136,21 +136,23 @@ const up = (c) => c.alive && !c.prisoner && !c.raft;
  * pulling between ships, which she fires on if the enemy's come near.
  * She runs for the edge of the map (`MAP`) if she can neither fight nor board. `island` is the
  * land lying off the battle (`Island` or `Archipelago`, chart.js), if any: she keeps off it, knows it stops shot,
- * and reckons how far a ship lies beyond it as she'd have to sail round it (`navigate.js`).
+ * and reckons how far a ship lies beyond it as she'd have to sail round it (`navigate.js`). `leave`, a point on the edge of the map, is where she's
+ * to get out of the battle by, seeking no more fighting: she makes for it, firing on whoever comes near.
  */
-export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2, fireThreshold = 0.75, threat = 5, ships = null, planned = new Set(), boats = [], course = null, island = null } = {}) {
+export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2, fireThreshold = 0.75, threat = 5, ships = null, planned = new Set(), boats = [], course = null, island = null, leave = null } = {}) {
   const fleet = ships ?? [me, foe];
   me.orders.anchor = false; // (let go again below by a ship with reason to lie there)
   // Neutrals, and any ship that passes for one, are no enemies of hers; a neutral shuns a side that has harmed her.
   const enemies = fleet.filter((s) => s.alive && (me.neutral ? me.wary.has(s.side) : me.knowsFoe(s)));
   // The nearest first, a bomb ship reckoned nearer than she is: she's best dealt with soon, and close aboard.
-  const reckon = (s) => Math.hypot(s.x - me.x, s.y - me.y) * (mortarOf(s) ? BOMB_FIRST : s.fort && !me.fort ? FORT_LAST * (s.spiked ? 3 : 1) : 1);
+  const reckon = (s) => Math.hypot(s.x - me.x, s.y - me.y) * (mortarOf(s) ? BOMB_FIRST : s.fort && !me.fort ? FORT_LAST * (s.spiked ? 3 : 1) * (me.chasing ? 20 : 1) : 1); // (out after a ship that's getting away, she only fires on a battery as she goes by)
   enemies.sort((p, q) => reckon(p) - reckon(q));
   const main = foe && enemies.includes(foe) ? foe : enemies[0] ?? (foe && !me.neutral && !foe.seemsNeutral ? foe : null);
   if (me.fort) return manBattery(me, enemies, boats, fleet, fireThreshold, island);
   // At anchor in a port she lies there, under its batteries, till an enemy comes in or she's hurt.
   if (me.riding) {
-    if (me.crewFrac === 1 && !me.floodFrac && !boatInReach(me, boats) && !enemies.some((s) => Math.hypot(s.x - me.x, s.y - me.y) < DEPLOY.slip)) return lieTo(me);
+    // (One with another's people to send home, or nobody left there to lie by, doesn't wait to be come at.)
+    if (!(me.hostess && !me.unaware && !me.owes && me.hostess.side !== me.side) && me.crewFrac === 1 && !me.floodFrac && !boatInReach(me, boats) && !enemies.some((s) => Math.hypot(s.x - me.x, s.y - me.y) < DEPLOY.slip)) return lieTo(me);
     me.riding = false;
   }
   // Moored under repair, or with half her people ashore, she lies there whatever comes, and only fights her guns.
@@ -183,7 +185,7 @@ export function planEnemyMove(me, foe, { aggression = 1, caution = 1, noise = 2,
   planDuties(me);
   // With no enemy that she knows of left in sight, a man-of-war stands on as a merchantman on passage does.
   // (Nor does one who doesn't know there's an enemy near leave off what she's about.)
-  if ((role || !target) && !course) return goAbout(me, role ?? 'merchant', { enemies, main, boats, consorts, inWay, planned, noise, fireThreshold, island });
+  if ((role || !target || leave) && !course) return goAbout(me, role ?? 'merchant', { enemies, main, boats, consorts, inWay, planned, noise, fireThreshold, island, leave });
   // With no gun left to fight, she's better without their weight: running or closing to board, she heaves them over.
   me.orders.heave = (haven || boardIt) && !me.lash ? me.board.guns.filter((g) => !g.working && !g.over && !g.heave).map((g) => g.id) : [];
   if (!target) return course;
@@ -363,9 +365,10 @@ function heat(me, cmd, ships) {
  * A ship that is no man-of-war goes about her business (`role`): a boat lies quiet, a trawler works her ground at a
  * crawl, a merchantman holds her course on passage; any of them, with an enemy ship or boat near, runs, out
  * of his arcs and toward the nearest edge of the map. She fires as she bears if she has guns, stands to repel,
- * and strikes like any other. A neutral does the same, but has no enemies until a side harms her, and only ever runs.
+ * and strikes like any other. A neutral does the same, but has no enemies until a side harms her, and only ever runs. One bound off the map at
+ * some place on it (`leave`, or on passage) makes for that whoever's near, and for no other edge.
  */
-function goAbout(me, role, { enemies, main, boats, consorts, inWay, planned, noise, fireThreshold, island }) {
+function goAbout(me, role, { enemies, main, boats, consorts, inWay, planned, noise, fireThreshold, island, leave = null }) {
   const near = role === 'fishing' ? FISH.near : role === 'merchant' ? GUNS.range : SHY.near;
   const within = (o) => Math.hypot(o.x - me.x, o.y - me.y) < near;
   const ships = enemies.filter((e) => !e.struck && within(e));
@@ -376,7 +379,8 @@ function goAbout(me, role, { enemies, main, boats, consorts, inWay, planned, noi
   const top = me.topSpeedAt(me.heading);
   const spot = role === 'fishing' && !running ? fishingSpot(me, enemies) : null;
   // On an errand of her own (a man-of-war, only till she knows there's an enemy about), she's bound for somewhere, or lies where she is.
-  const errand = !running && me.errand && me.side === me.origin && (roleOf(me) || me.unaware) ? me.errand : null, bound = errand && boundFor(me, planned);
+  const errand = !running && !leave && me.errand && me.side === me.origin && (roleOf(me) || me.unaware) ? me.errand : null, bound = leave ? { ...overEdge(me, leave), v: null, out: true } : errand && boundFor(me, planned);
+  const mark = leave ?? (me.side === me.origin ? me.errand?.mark : null), out = mark ? overEdge(me, mark) : null; // where she's bound off the map, whatever comes
   if (errand && !bound) return errand.kind === 'anchor' ? lieTo(me) : commandFromUV(0, 0, me);
   let best = null;
   let bestScore = -Infinity;
@@ -393,7 +397,7 @@ function goAbout(me, role, { enemies, main, boats, consorts, inWay, planned, noi
           score -= exposure(me, cmd, e, ec, memo);
         }
         for (const b of foeBoats) score += 0.2 * Math.min(Math.hypot(b.x - end.x, b.y - end.y), near * 1.5);
-        score -= SHY.home * Math.max(0, sailToEdge(memo.pilot, end.x, end.y, edgeGap(end.x, end.y)));
+        score -= out ? SHY.bound * sailingDistance(memo.pilot, end, out) : SHY.home * Math.max(0, sailToEdge(memo.pilot, end.x, end.y, edgeGap(end.x, end.y)));
       } else {
         if (bound) {
           // About her errand: toward where she's bound, round any land in the way, at her pace.
@@ -1084,6 +1088,18 @@ export function planTransfers(me, ships, boarding) {
   if (!me.alive) return;
   const role = roleOf(me);
   if (me.neutral) return;
+  // With another ship's people aboard as her guests, she sends them back to her at the alarm, whoever's in her by then, all at once if she's the boats for it.
+  if (me.owes) {
+    const { to, n } = me.owes;
+    if (me.unaware) return;
+    const terms = to.sinking || to.exploded || to.escaped ? null : boarding.transferTerms(me, to);
+    if (!terms) me.owes = null;
+    else if (!terms.why) {
+      me.orders.transfers = [{ to, n: Math.min(n, terms.max) }];
+      me.owes = n > terms.max ? { to, n: n - terms.max } : null;
+    }
+    if (me.orders.transfers.length || me.owes) return;
+  }
   const enemies = ships.filter((s) => s.alive && me.knowsFoe(s));
   const spare = me.board.crewAlive - Math.max(minCrewOf(me), Math.round(me.complement * KEEP_HANDS));
   let best = null;

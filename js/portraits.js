@@ -188,6 +188,35 @@ const SITTERS = {
     s.rows(20, 32, talk ? ['.111111', 'kBBBBBk', '.kwwwk.', '..222..'] : ['........', 'kkkkkkk1', '.22222..', '........'], KEY);
   },
 
+  /** All hands, by the one of them nearest: brown, unshaven, short of a tooth, in a straw hat, with two more behind him. */
+  hands(s, { talk, blink }) {
+    for (const [cx, cy, hat] of [[6, 24, 'blue'], [43, 22, 'green']]) { // (those behind, out of the light)
+      s.ball(cx, cy + 18, 12, 11, hat === 'blue' ? 'tan' : 'blue', 0, 1);
+      s.ball(cx, cy, 6.4, 8, 'skin', 0, 2);
+      s.ball(cx, cy - 5, 7, 6, hat, 0, 1, (x, y) => y > cy - 3);
+      s.rows(cx - 4, cy - 1, talk ? ['.d...d.', '.......', '..1....', '.ddddd.', '.dBBBd.', '..ddd..'] : ['.d...d.', '.......', '..1....', '.d...d.', '..ddd..'], KEY);
+    }
+    s.ball(24, 53, 22, 15, 'white', 2, 5); // his shirt, striped
+    for (const y of [41, 44, 47]) for (let x = 3; x < 45; x++) if (((x - 24) / 21) ** 2 + ((y - 53) / 14) ** 2 < 1) for (const j of [0, 1]) if (y + j < FACE) s.dot(x, y + j, 'blue', x < 28 ? 2 : 1);
+    head(s, { y: 25, wide: 10.4, long: 12, jaw: 9, lo: 0, hi: 3 });
+    s.ball(24, 40, 8, 2.8, 'red', 1, 3); // a red kerchief, knotted at the side
+    s.patch([[29, 40], [33, 41], [35, 47], [31, 46]], 'red', 1);
+    s.rows(13, 22, ['rr', 'rr', 'rr', '.rr', '.rr', '..r'], KEY);
+    s.rows(33, 22, ['rn', 'nn', 'rn', 'nn.', 'rn.', 'n..'], KEY);
+    // A straw hat, pushed well back.
+    s.ball(24, 15, 10.6, 11, 'tan', 1, 4, (x, y) => y > 14);
+    for (let y = 5; y < 14; y += 2) for (let x = 14; x < 35; x += 3) s.dot(x + (y % 4 ? 1 : 0), y, 'tan', 2);
+    s.patch([[14, 12], [34, 12], [34, 15], [14, 15]], 'red', (x) => (x > 28 ? 1 : 2));
+    s.patch([[7, 15], [41, 15], [44, 18.4], [4, 18.4]], 'tan', (x, y) => (y === 15 ? 4 : (x + y) % 3 ? 3 : 2));
+    // Creased eyes, a broken nose, stubble, and a grin with a gap in it.
+    s.rows(15, 20, ['..rrrr......rrrr..', '.rr..........rrr..', ...(blink || talk
+      ? ['..................', '..dddd......dddd..', '.d....d....d....d.']
+      : ['..dddd......dddd..', '..wkkw......wkkw..', '.d.22........22.d.'])], KEY);
+    s.rows(21, 23, ['..32', '..321', '..331', '...321', '..3321', '.33221', '.33221', '..1d1'], KEY);
+    for (let y = 30; y < 38; y++) for (let x = 16; x < 33; x++) if ((x * 3 + y * 5) % 4 === 0 && ((x - 24) / 9) ** 2 + ((y - 30) / 7.6) ** 2 < 1) s.dot(x, y, 'skin', 0);
+    s.rows(18, 31, talk ? ['k..........k', '.kwwwkwwwwk.', '.kBBBBBBBBk.', '.kBBBBBBBBk.', '..kBRRRRBk..', '...kkkkkk...'] : ['k..........k', '.kwwwkwwwwk.', '..kwwkwwwk..', '...kkkkkk...'], KEY);
+  },
+
   /** The Governor of Gibraltar: a soldier, some time ago. */
   governor(s, { talk, blink }) {
     s.ball(24, 53, 26, 17, 'red', 0, 2);

@@ -1,14 +1,15 @@
 // The challenge battles' page: a plain list of them, each with what wins it and how many ships he may take. It only shows them: which there are is challenge.js's business, and what comes of
 // choosing one game.js's.
 
-import { battleAt, mostAt } from './campaign.js';
+import { allSail, battleAt, mostAt } from './campaign.js';
 import { CHALLENGES, challengeName, trialOf } from './challenge.js';
 import { goalWords } from './staged.js';
+import { WayOut } from './wayout.js';
 
 /** What wins one, and how many ships he has room for. */
 function wordsOf(challenge) {
-  const c = trialOf(challenge, {}, 1), most = mostAt(challenge.place, c);
-  return `${goalWords(battleAt(challenge.place, c).goal) || 'Take or sink them all'}. ${most === 1 ? 'Room for one ship' : `Room for ${['two', 'three'][most - 2]} ships`}.`;
+  const c = trialOf(challenge, {}, 1), most = mostAt(challenge.place, c), { goal, out } = battleAt(challenge.place, c);
+  return `${goalWords(goal, WayOut.words(out)) || 'Take or sink them all'}. ${allSail(challenge.place, c) ? 'Room for every ship' : most === 1 ? 'Room for one ship' : `Room for ${['two', 'three', 'four'][most - 2]} ships`}.`;
 }
 
 /** Show the page in `root` (the overlay), scrolled to the one he was last at (`last`, its key). `onChoose(challenge)` when one is chosen, `onBack()` for the choice of game. */

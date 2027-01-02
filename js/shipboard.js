@@ -138,6 +138,26 @@ class Hand {
   }
 }
 
+/** A man as he is when the battle begins, by his number. */
+function sailor(id) {
+  // musket: seconds until his musket is loaded again.
+  // deadFor/fallAng: how long he's lain dead and which way he fell; firedAge: since his musket went off.
+  // Where he is: `aboard` is the enemy's deck plan if he has boarded her (his x, y are then in her
+  // frame), `prisoner` if he has yielded (in the hold of the ship he's on), `raft` if he's on one.
+  // `fight` is the hand-to-hand fight he's in; `goal`, where a boarder is making for.
+  // wounds: how often he has been brought round (0 whole, 1 a wooden leg, 2 two of them);
+  // falls: how often he has fallen; care: a surgeon's work on him while he lies dead
+  // ({ t: seconds of it, drag: on his way over the side }); gone: over the side.
+  // name: given by his ship (names.js), once she knows her side.
+  return new Hand({
+    id, x: 0, y: 0, alive: true, task: null, job: 'idle', atPost: true, musket: 0, firedAge: Infinity, deadFor: 0, fallAng: 0,
+    aboard: null, prisoner: false, raft: null, fight: null, goal: null, wounds: 0, falls: 0, care: null, gone: false,
+    kills: 0, // enemies he has brought down: shared by every man of a gun's crew, and counted even if they're brought round
+    revived: 0, // men he has brought round as a surgeon
+    battles: 1, // battles he has been in, this one counted (always one, until ships sail from battle to battle)
+  });
+}
+
 export class Shipboard {
   /**
    * `ammo` is the ship's {port, starboard} shot choice (shared, not copied);
@@ -235,22 +255,7 @@ export class Shipboard {
     this.sailHands = Math.round(CREW.sailHandsFrac * complement);
     this.crew = [];
     for (let i = 0; i < complement; i++) {
-      // musket: seconds until his musket is loaded again.
-      // deadFor/fallAng: how long he's lain dead and which way he fell; firedAge: since his musket went off.
-      // Where he is: `aboard` is the enemy's deck plan if he has boarded her (his x, y are then in her
-      // frame), `prisoner` if he has yielded (in the hold of the ship he's on), `raft` if he's on one.
-      // `fight` is the hand-to-hand fight he's in; `goal`, where a boarder is making for.
-      // wounds: how often he has been brought round (0 whole, 1 a wooden leg, 2 two of them);
-      // falls: how often he has fallen; care: a surgeon's work on him while he lies dead
-      // ({ t: seconds of it, drag: on his way over the side }); gone: over the side.
-      // name: given by his ship (names.js), once she knows her side.
-      this.crew.push(new Hand({
-        id: idBase + i, x: 0, y: 0, alive: true, task: null, job: 'idle', atPost: true, musket: 0, firedAge: Infinity, deadFor: 0, fallAng: 0,
-        aboard: null, prisoner: false, raft: null, fight: null, goal: null, wounds: 0, falls: 0, care: null, gone: false,
-        kills: 0, // enemies he has brought down: shared by every man of a gun's crew, and counted even if they're brought round
-        revived: 0, // men he has brought round as a surgeon
-        battles: 1, // battles he has been in, this one counted (always one, until ships sail from battle to battle)
-      }));
+      this.crew.push(sailor(idBase + i));
     }
     // The wheel; `hand` is whoever is steering her by it this moment (null: nobody, and she can't steer). Smashed
     // (`working` false), nobody can, until it's mended (`repair`, 0-1).
@@ -272,6 +277,16 @@ export class Shipboard {
     }
     if (plan.wheel) this.helm.hand = this.captain; // he's at the wheel from the start
     this.helmWas = true;           // was she steering at the last look (for the alarm when she isn't)
+  }
+
+  /** `n` more people throw in with those who hold a battery: in by its open back, and told off to its guns with the rest. */
+  reinforce(n) {
+    const first = Math.max(...this.crew.map((c) => c.id)) + 1;
+    for (let k = 0; k < n; k++) {
+      const c = sailor(first + k), by = this.crew[k % this.crew.length];
+      this.crew.push(Object.assign(c, { x: by.x, y: by.y, team: by.team, home: by.home }));
+    }
+    this.assignTimer = 0;
   }
 
   /**
@@ -1594,7 +1609,7 @@ export class Shipboard {
     // time, up to six about it (fewer take longer); then repair the canvas on
     // masts that are still standing.
     for (const m of this.masts) {
-      if (m.up || m.jury) continue;
+      if (m.up || m.jury || this.laidUp) continue;
       addSome(carpentry('sails') + m.id * 1e-3, ...Array.from({ length: JURY.crew }, (_, k) => {
         const at = this.#juryRiggerSpot(m, k);
         return slot(`j${m.id}.${k}`, 'rigger', at.x, at.y, m, 'carpenters');
@@ -2359,14 +2374,18 @@ export class Shipboard {
     return { guns: this.guns.filter((g) => !g.working).map((g) => g.id), masts: this.masts.filter((m) => !m.up || m.jury).map((m) => m.id) };
   }
 
-  /** Begin a battle with what the last one did (`hurts`) not made good: those guns gone from her deck, and jury rigs for those masts. */
-  comeHurt({ guns, masts }) {
+  /** Begin a battle with what the last one did (`hurts`) not made good: those guns gone from her deck, and jury rigs for those masts. Or `bare`: every mast out of her, and nobody in any haste to step others while she's `laidUp` at her moorings in her own side's hands; whoever takes her must rig what they can. */
+  comeHurt({ guns, masts }, bare = false) {
     for (const g of this.guns) {
       if (!guns.includes(g.id)) continue;
       Object.assign(g, { working: false, over: true });
       this.overboard++;
     }
     for (const m of this.masts) if (masts.includes(m.id)) Object.assign(m, { jury: true, raising: 1 });
+    if (bare) {
+      for (const m of this.masts) Object.assign(m, { up: false, bare: true, hp: 0, cloth: 0 });
+      this.laidUp = true;
+    }
   }
 
   /**
@@ -2400,7 +2419,7 @@ export class Shipboard {
     if (m.up || m.jury) return;
     m.raising = Math.min(1, m.raising + work / m.raiseWork);
     if (m.raising < 1) return;
-    Object.assign(m, { up: true, jury: true, hp: 1, cloth: 1, charred: false });
+    Object.assign(m, { up: true, jury: true, hp: 1, cloth: 1, charred: false, bare: false });
     this.notices.push({ type: 'jury', mast: m, x: m.x, y: 0 });
   }
 
