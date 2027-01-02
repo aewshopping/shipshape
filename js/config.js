@@ -1182,6 +1182,18 @@ export const BOATS = Object.freeze({
   flooded: 0.6,         // share of her pace lost with her full of water
   bailAt: 0.3,          // so full, all hands leave their oars to bail her...
   bailTo: 0.12,         // ...until she's down to this
+  // Boats sent off together row in company, in two ranks, and go in together, bows on, side by side:
+  abreast: 10.5,        // units from one to the next in a rank, room for both their oars...
+  astern: 13.5,         // ...and from the first rank back to the second
+  closing: 0.05,        // share of her pace a boat puts on, or takes off, for each unit she's behind her place in the company or before it...
+  idling: 0.3,          // ...down to this, for the others to come up
+  straggler: 0.45,      // one that can't make this share of a boat's pace (holed, or her rowers hit) is left to come on by herself
+  breakOff: 34,         // units off the ship they're for that each makes for a place of her own at her side
+  settled: 16,          // units off that place she no longer thinks of another
+  bows: 4.4,            // units of a ship's side a boat bows on to it takes up
+  sterns: 11,           // units further out she keeps at most, to pass astern of others bows on there
+  backs: 1.1,           // seconds she backs water for, to get clear again...
+  backing: 9,           // ...at so many units a second
   recall: 27,           // seconds a battery with its guns gone holds out for boats on their way to take its people off
 });
 

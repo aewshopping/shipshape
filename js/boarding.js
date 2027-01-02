@@ -32,7 +32,7 @@
 
 import { BOATS, NAV, DUTIES, RAISED, GRAPPLE, MELEE, RAFT, RAM, TRANSFER, TURN_TIME, TERRAIN, MAP, BLAST, FORT, MUSKET, edgeGap } from './config.js';
 import { Approach, besides, breach, footing, walk, walkTo } from './afoot.js';
-import { BOAT_PLAN, Boat, giveWay, keepApart, placeBy, placeFree, placesBy } from './boats.js';
+import { BOAT_PLAN, BOWS_ON, Boat, giveWay, inCompany, keepApart, numbersBy, placeBy, placeFree } from './boats.js';
 import { boatPilotOf } from './navigate.js';
 import { hullGap, nearestOnHull, toLocal } from './hitbox.js';
 import { fitness, TOW_HAND } from './shipboard.js';
@@ -185,7 +185,7 @@ export const captained = (s) => matesOf(s).some((o) => led(o));
 
 /**
  * How her side stands against the enemy, she and all those grappled with her taken together: the `hands` of her side on
- * all their decks, whichever ship each man is from, the enemy's on them (`foes`), the fewest hands her side can have and
+ * all their decks, whichever ship each man is from, the enemy's on them (`foes`), those in boats come to board one of them too (`boarders`), the fewest hands her side can have and
  * not strike (`least`: one more would do for every ship to part from the rest and fight on, `#share`), and how many of the enemy to a hand of hers she'd yield to (`share`, less with a captain living).
  */
 export function muster(s) {
@@ -197,6 +197,10 @@ export function muster(s) {
       if (c.team === s.side) hands++;
       // (The people of a ship that has struck are out of it, and neutrals are in nobody's way.)
       else if (!(o.surrendered && c.team === o.team) && c.team !== 'neutral' && !s.neutral) foes++;
+    }
+    for (const [team, n] of o.boarders ?? []) {
+      if (team === s.side) hands += n;
+      else if (!s.neutral) foes += n;
     }
   }
   const mates = matesOf(s);
@@ -515,6 +519,7 @@ export class Boarding {
       }
     }
     this.#gather(ships, events);
+    this.#countBoats(ships);
     this.#standTo();
     this.#boarders(ships);
     this.#fight(dt, events);
@@ -1396,8 +1401,14 @@ export class Boarding {
         if (!away.has(c.home)) away.set(c.home, []);
         away.get(c.home).push(c);
       }
+      const beaten = [];
       for (const [home, men] of away) {
-        if (men.length >= MELEE.isolated * facing) continue;
+        // (All her side's boarders together, and those waiting in their boats to follow them.)
+        const all = [...away.values()].reduce((n, m) => n + (m[0].team === men[0].team ? m.length : 0), o.boarders?.get(men[0].team) ?? 0);
+        if (all >= MELEE.isolated * facing) continue;
+        beaten.push([home, men]);
+      }
+      for (const [home, men] of beaten) {
         for (const c of men) this.#takePrisoner(c);
         const w = centroid(men);
         const p = toWorld(o, w.x, w.y);
@@ -1803,11 +1814,12 @@ export class Boarding {
     let op;
     if (mode === 'boat') {
       // Shared out evenly among the boats, the last told off to row them back.
+      const company = {}; // (they wait for each other, and go in together)
       const k = terms.need(n), rowers = men.splice(n).sort((a, b) => a.x - b.x);
       men.sort((a, b) => a.x - b.x); // (each boat's from the same part of her, so they've no further to go than they need)
       for (let b = 0; b < k; b++) {
         const pair = rowers.splice(0, BOATS.rowers), share = men.splice(0, Math.ceil(men.length / (k - b)));
-        const one = this.#tellOff(Object.assign(party(), { rowers: new Set(pair), berthed: true }), [...share, ...pair]);
+        const one = this.#tellOff(Object.assign(party(), { rowers: new Set(pair), berthed: true, company }), [...share, ...pair]);
         from.boats--; // hoisted out, as soon as there's a place for her alongside
         op ??= one;
       }
@@ -1826,9 +1838,10 @@ export class Boarding {
   #sendFor(party, k) {
     const ship = party.to;
     const men = ship.board.crew.filter((c) => this.#spared(c)).sort((a, b) => dutyWorth(a, ship.board.duties) - dutyWorth(b, ship.board.duties));
+    const company = {};
     for (let b = 0; b < k && ship.boats > 0 && men.length >= BOATS.rowers; b++) {
       const pair = men.splice(0, BOATS.rowers);
-      this.#tellOff({ team: party.team, from: ship, to: party.from, mode: 'boat', held: party.from.side, parole: false, shore: false, stay: false, rowers: new Set(pair), fetch: party }, pair);
+      this.#tellOff({ team: party.team, from: ship, to: party.from, mode: 'boat', held: party.from.side, parole: false, shore: false, stay: false, rowers: new Set(pair), fetch: party, company }, pair);
       ship.boats--;
     }
   }
@@ -2005,16 +2018,27 @@ export class Boarding {
 
   // --------------------------------------------------------------- boats
 
-  /** The nearest free place alongside `ship` for a boat coming from `at`, or -1 with every one taken: on her side toward it, before the other. */
-  #placeFor(ship, at, by, ships) {
+  /** The nearest free place alongside `ship` for a boat coming from `at`, or -1 with every one taken: on her side toward it, before the other. `bows` on to her, or lying along her side. */
+  #placeFor(ship, at, by, ships, bows = false) {
     let best = -1, least = Infinity;
-    for (let k = 0; k < placesBy(ship); k++) {
+    for (const k of numbersBy(ship, bows)) {
       if (!placeFree(ship, k, { boats: this.boats, ships, land: this.land, by })) continue;
       const p = placeBy(ship, k);
       const d = Math.hypot(p.x - at.x, p.y - at.y) + (lies(ship, at, p) ? ship.plan.length : 0) + (by?.place?.ship === ship && by.place.k === k ? -4 : 0);
       if (d < least) { least = d; best = k; }
     }
     return best;
+  }
+
+  /** Two boats of one company whose ways in to their places by `ship` would cross change places with each other, if it's less far to row for the pair of them. */
+  #uncross(boat, ship) {
+    if (!boat.place || !boat.op.company) return;
+    const far = (b, k) => { const p = placeBy(ship, k); return Math.hypot(p.x - b.x, p.y - b.y) + (lies(ship, b, p) ? ship.plan.length : 0); };
+    for (const o of this.boats) {
+      if (o === boat || o.sunk || o.fast || o.returning !== boat.returning || !o.place || o.op.company !== boat.op.company || o.place.ship !== ship) continue;
+      const [k, l] = [boat.place.k, o.place.k];
+      if (far(boat, l) + far(o, k) < far(boat, k) + far(o, l) - 0.5) Object.assign(boat.place, { k: l }), Object.assign(o.place, { k });
+    }
   }
 
   /** A boat for party `op` is hoisted out on the side toward where she's bound, and by where they are, as soon as there's a place clear for her alongside. */
@@ -2101,7 +2125,11 @@ export class Boarding {
   #shoveOff(op, events) {
     const { boat } = op, { ship, k } = boat.place;
     const { out } = placeBy(ship, k);
-    Object.assign(boat, { state: 'row', fast: false, place: null, shove: out, fending: 0.5, speed: Math.max(0, ship.speed * 0.8) });
+    Object.assign(boat, { state: 'row', fast: false, place: null, iron: null, shove: out, fending: 0.5, speed: Math.max(0, ship.speed * 0.8) });
+    if (k >= BOWS_ON) {
+      Object.assign(boat, { fending: 0, backing: BOATS.backs, speed: 0 }); // she backs straight off
+      return;
+    }
     const goal = boat.returning ? null : op.to;
     // Her stem is at whichever end lies toward where she's bound.
     if (goal && Math.cos(Math.atan2(goal.y - boat.y, goal.x - boat.x) - boat.heading) < 0) Object.assign(boat, { heading: boat.heading + Math.PI, speed: 0 });
@@ -2132,7 +2160,7 @@ export class Boarding {
     if (boat.fast) {
       // Made fast alongside, she goes as the ship goes, until the last of those going up has gone.
       const { ship, k } = boat.place;
-      if (ship.sinking || ship.escaped) Object.assign(boat, { fast: false, place: null, state: 'row' });
+      if (ship.sinking || ship.escaped) Object.assign(boat, { fast: false, place: null, iron: null, state: 'row' });
       else {
         Object.assign(boat, placeBy(ship, k), boat.about ? { heading: ship.heading + Math.PI } : {}, { speed: 0 });
         if (boat.clock <= 0) this.#leftAt(op, ship, events);
@@ -2146,7 +2174,8 @@ export class Boarding {
     const sent = boat.retarget;
     boat.retarget = null;
     if (sent && !sent.sinking && mayPullTo(boat, sent)) {
-      Object.assign(boat, { place: null, landing: null });
+      Object.assign(boat, { place: null, landing: null, iron: null });
+      op.company = null;
       op.to = sent;
       op.held = sent.side;
       events.push({ type: 'boatTurned', boat, ship: sent, x: boat.x, y: boat.y });
@@ -2157,7 +2186,7 @@ export class Boarding {
     }
     if (!boat.returning && !this.#bound(op)) {
       boat.returning = true;
-      boat.landing = null;
+      boat.landing = boat.iron = null;
       events.push({ type: 'boatBack', boat, x: boat.x, y: boat.y });
     }
     const dest = boat.returning ? this.#haven(op) : op.to;
@@ -2167,6 +2196,7 @@ export class Boarding {
       return;
     }
     const near = this.#pull(dt, boat, dest, ships);
+    if (!near || boat.fast) this.#hook(dt, op, dest, ships, events);
     // An enemy that has run into her: they board her instead.
     const party = boat.hands.length > BOATS.rowers && !boat.returning && !op.fetch;
     const foul = party && !op.parole && !boat.guise
@@ -2182,10 +2212,18 @@ export class Boarding {
 
   /** `dt` seconds under oars, for `dest`: whether she's there, made fast alongside, or off the place where a battery's to be got at. */
   #pull(dt, boat, dest, ships) {
+    if (boat.backing > 0) {
+      boat.backing -= dt;
+      boat.x -= Math.cos(boat.heading) * BOATS.backing * dt;
+      boat.y -= Math.sin(boat.heading) * BOATS.backing * dt;
+      this.#shoulder(boat, null, ships);
+      return false;
+    }
     boat.stroke = ((boat.stroke ?? 0) + dt * TRANSFER.strokes) % 1;
     const v = dest.velocity;
     const beach = this.#wayIn(dest, boat); // (a battery she can't simply lie alongside: she lands her people where there's a way in)
     let goal = beach, hold = false;
+    const open = !boat.returning && nearestOnHull(dest, boat.x, boat.y).d > BOATS.breakOff; // still in open water, in company with the rest of them
     if (beach) {
       const { course } = beach, past = (p, q) => Math.hypot(p.x - boat.x, p.y - boat.y) < TRANSFER.turnAt || Math.hypot(q.x - boat.x, q.y - boat.y) < Math.hypot(q.x - p.x, q.y - p.y);
       while (course.length > 1 && past(course[0], course[1])) course.shift();
@@ -2193,17 +2231,26 @@ export class Boarding {
       // One boat at a time at the landing: the next waits a little way off.
       const off = Math.hypot(beach.x - boat.x, beach.y - boat.y);
       hold = off < BOATS.ground + 4 && this.boats.some((b) => b !== boat && !b.sunk && b.landing && Math.hypot(b.landing.x - beach.x, b.landing.y - beach.y) < 6 && Math.hypot(b.x - beach.x, b.y - beach.y) < Math.min(off, BOATS.ground));
+    } else if (open && boat.op.company) {
+      goal = dest;
+      boat.place = null;
     } else {
-      // For a place alongside, the nearest that's free: looked for again now and then, as ships and boats shift.
+      // For a place by her, the nearest that's free: looked for again now and then, as ships and boats shift.
       if (!boat.place || boat.place.ship !== dest || (boat.looked = (boat.looked ?? 0) + dt) > 1) {
         boat.looked = 0;
-        const k = this.#placeFor(dest, boat, boat, ships);
+        const held = boat.place?.ship === dest ? boat.place.k : -1, by = held >= 0 && placeBy(dest, held);
+        // (Close in she keeps to the one she's making for, while it's clear.)
+        const keep = by && Math.hypot(by.x - boat.x, by.y - boat.y) < BOATS.settled && placeFree(dest, held, { boats: this.boats, ships, land: this.land, by: boat });
+        const k = keep ? held : this.#placeFor(dest, boat, boat, ships, !boat.returning);
         boat.place = k < 0 ? null : { ship: dest, k };
+        this.#uncross(boat, dest);
       }
       if (boat.place) {
         const at = placeBy(dest, boat.place.k), d = Math.hypot(at.x - boat.x, at.y - boat.y);
         if (d < BOATS.near) return this.#haulIn(dt, boat, dest, at, d);
-        goal = placeBy(dest, boat.place.k, 4);
+        // (Bows on, she keeps out past the sterns of those already there till she's abreast of it.)
+        const wide = boat.place.k >= BOWS_ON ? Math.abs((boat.x - at.x) * at.out.y - (boat.y - at.y) * at.out.x) : 0;
+        goal = placeBy(dest, boat.place.k, 4 + Math.min(BOATS.sterns, wide));
       } else {
         goal = dest;
         hold = nearestOnHull(dest, boat.x, boat.y).d < BOATS.ground;
@@ -2214,15 +2261,19 @@ export class Boarding {
     const to = { x: goal.x + v.x * lead, y: goal.y + v.y * lead };
     const round = !beach && boat.place && lies(dest, boat, placeBy(dest, boat.place.k, 4)); // her own goal's hull is in the way, with the place on the far side of it
     const hulls = ships.filter((s) => (s !== dest || s.fort || round) && !s.escaped && !s.under && !s.rafted);
-    const shy = giveWay(boat, this.boats);
-    let want = this.#skirt(boat, this.#bearing(boat, to, dt), beach ? d : Infinity, hulls, d);
+    const way = this.#bearing(boat, to, dt), mates = open ? inCompany(boat, this.boats, way) : null;
+    const shy = giveWay(boat, this.boats, !!mates);
+    const keeping = mates ? Math.max(-0.7, Math.min(0.7, Math.atan(mates.aside / 12))) : 0; // (edging over into her place among them)
+    let want = this.#skirt(boat, way + keeping, beach ? d : Infinity, hulls, d);
     if (shy.turn) want = this.#skirt(boat, want + shy.turn, beach ? d : Infinity, hulls, d);
     const off = Math.atan2(Math.sin(want - boat.heading), Math.cos(want - boat.heading));
     const most = TRANSFER.boatTurn * dt;
     const turn = Math.max(-most, Math.min(most, off));
     boat.heading += turn;
     boat.turnRate = turn / dt;
-    const pace = hold ? 0 : boat.pace * shy.slow * Math.max(0.3, Math.cos(off));
+    // In company she goes easy if she's before her place, and lies on her oars, once clear of the ship, while any are still taking their people in.
+    const easy = !mates ? 1 : mates.waited && nearestOnHull(boat.mother, boat.x, boat.y).d > BOATS.ground ? 0 : Math.max(BOATS.idling, Math.min(1, 0.85 + mates.ahead * BOATS.closing));
+    const pace = hold ? 0 : boat.pace * shy.slow * easy * Math.max(0.3, Math.cos(off));
     boat.speed += Math.max(-TRANSFER.boatAccel * dt, Math.min(TRANSFER.boatAccel * dt, pace - boat.speed));
     boat.x += Math.cos(boat.heading) * boat.speed * dt;
     boat.y += Math.sin(boat.heading) * boat.speed * dt;
@@ -2249,17 +2300,70 @@ export class Boarding {
     return boat.round ?? Math.atan2(to.y - boat.y, to.x - boat.x);
   }
 
-  /** Close by her place alongside `ship` (`at`, `d` off), she's hauled in to it, and round to lie along the ship's side: whether she's made fast. */
+  /**
+   * Her irons, as any ship's (`GRAPPLE`): with hands in her to board `dest`, a hand throws as soon as she's in reach and not being passed too fast, and the line's hauled in, bringing her up to the ship's side however
+   * the ship sails on. She's so light beside a ship that it's always she who comes. The line holds till her party's gone up and she backs off.
+   */
+  #hook(dt, op, dest, ships, events) {
+    const { boat } = op;
+    if (boat.returning || op.fetch || op.parole || dest.fort || (!heldAgainst(dest, op.team) && dest.team === op.team) || dest.side === op.team) return;
+    const bow = { x: BOAT_PLAN.lines.stem, y: 0 }, at = toWorld(boat, bow.x, bow.y);
+    if (!boat.iron) {
+      const near = nearestOnHull(dest, at.x, at.y), v = dest.velocity, w = boat.velocity;
+      const ux = (near.x - at.x) / (near.d || 1), uy = (near.y - at.y) / (near.d || 1), rx = v.x - w.x, ry = v.y - w.y;
+      const passing = Math.hypot(rx * uy - ry * ux, Math.max(0, rx * ux + ry * uy)); // across her bows, or away from her: that she's closing is no matter
+      boat.throwing = near.d <= GRAPPLE.reach && passing <= GRAPPLE.maxRelSpeed ? (boat.throwing ?? 0) + dt : 0;
+      if (boat.throwing < GRAPPLE.throwTime) return;
+      boat.iron = { a: boat, b: dest, la: bow, lb: toLocal(dest, near.x, near.y), k: null, rope: near.d };
+      events.push({ type: 'grapple', ship: boat, foe: dest, x: at.x, y: at.y });
+      dest.alarm(boat.mother);
+      if (!dest.seemsNeutral) this.unmask(boat.mother, events);
+      return;
+    }
+    // It's shifted along her rail to where the boat's going to lie, and she's hauled toward that place; but with the ship's own hull in the way of it, the line's only paid out, and they row round.
+    const { iron } = boat, by = boat.place && placeBy(dest, boat.place.k), round = by && lies(dest, boat, by);
+    const bit = by && !round ? nearestOnHull(dest, by.x, by.y) : nearestOnHull(dest, at.x, at.y);
+    iron.lb = toLocal(dest, bit.x, bit.y);
+    if (boat.fast) return;
+    const to = by ?? bit, [p, q] = by ? [boat.x, boat.y] : [at.x, at.y], span = Math.hypot(to.x - p, to.y - q), k = by ? boat.place.k : -1;
+    if (round || iron.k !== k) Object.assign(iron, { k, rope: span });
+    const v = dest.velocity, most = (Math.hypot(v.x, v.y) + GRAPPLE.haul) * dt;
+    iron.rope = Math.max(by ? 0 : BOATS.ground, Math.min(iron.rope, span) - (round ? 0 : GRAPPLE.haul * dt)); // (with no place free by her yet, she hangs on the end of it)
+    const pull = Math.min(most, span - iron.rope);
+    if (round || pull <= 0) return;
+    boat.x += ((to.x - p) / span) * pull;
+    boat.y += ((to.y - q) / span) * pull;
+    this.#shoulder(boat, dest, ships);
+  }
+
+  /**
+   * All a side's boats sent to board a ship count as one vessel grappled with her, from the first iron that holds: there may be no room at her side for them all at once, so those still in them, waiting to go up,
+   * are reckoned in with the boarders already on her deck (`ship.boarders`, hands by side; not those who'll only row the boats back), when it's asked who outnumbers whom (`muster`, and the boarders cut off in `#surrender`).
+   */
+  #countBoats(ships) {
+    for (const s of ships) s.boarders = null;
+    const bound = this.ops.filter((op) => op.boat && !op.fetch && !op.parole && !op.boat.returning && !op.boat.sunk && op.boat.state !== 'load' && heldAgainst(op.to, op.team));
+    for (const op of bound) {
+      if (!op.boat.iron && !op.company?.fast) continue;
+      if (op.company) op.company.fast = true;
+      const { to, team, boat } = op, n = boat.hands.length - (op.stay ? 0 : this.#rowersOf(boat).length);
+      to.boarders ??= new Map();
+      to.boarders.set(team, (to.boarders.get(team) ?? 0) + Math.max(0, n));
+    }
+  }
+
+  /** Close by her place at `ship`'s side (`at`, `d` off), she's hauled in to it, and round to lie as she should there, along the side or bows on: whether she's made fast. */
   #haulIn(dt, boat, ship, at, d) {
     const v = ship.velocity, step = Math.min(d, BOATS.hauled * dt);
     boat.x += v.x * dt + ((at.x - boat.x) / (d || 1)) * step;
     boat.y += v.y * dt + ((at.y - boat.y) / (d || 1)) * step;
     // Her head the way the ship's lies, or right about, whichever is nearer.
-    const off = Math.atan(Math.tan(ship.heading - boat.heading)), most = TRANSFER.boatTurn * dt;
+    const bows = boat.place.k >= BOWS_ON, lie = at.heading - boat.heading;
+    const off = bows ? Math.atan2(Math.sin(lie), Math.cos(lie)) : Math.atan(Math.tan(lie)), most = TRANSFER.boatTurn * dt;
     boat.heading += Math.max(-most, Math.min(most, off));
     boat.speed = Math.max(0, boat.speed - TRANSFER.boatAccel * dt);
     if (d - step > BOATS.handy || Math.abs(off) > most + 0.05) return false;
-    boat.about = Math.cos(ship.heading - boat.heading) < 0;
+    boat.about = !bows && Math.cos(lie) < 0;
     boat.fast = true;
     return true;
   }
@@ -2637,6 +2741,11 @@ export class Boarding {
       if (Math.hypot(op.march.x - s.x, op.march.y - s.y) > MUSKET.range) continue;
       s.melee.repel = s.plan.spot(s.plan.lines.stern, 0, 0.6);
     }
+    // ...and a ship's, to boats with their irons in her, as to a ship grappled with her.
+    for (const { iron } of this.boats) {
+      const s = iron?.b;
+      if (s?.alive && !s.neutral && !s.activeOrders.board) s.melee.repel ??= s.plan.spot(iron.lb.x, iron.lb.y, 0.6);
+    }
   }
 
   /** A musket ball fired from a point of the map along (`dx`, `dy`) by `m`, at a man on foot `dist` off: whom it strikes, the first of them it comes near, and what comes of it. */
@@ -2719,6 +2828,7 @@ export class Boarding {
         c.aboard = c.home === to ? null : to.board;
         c.job = 'board';
         c.task = { key: 'aboard', job: 'board', x: c.x, y: c.y, target: null, duty: 'marines' };
+        c.pressOn = !!op.boat; // (sent to board her: that's their order, whatever those of his ship are)
       }
     } else {
       // Struck to nobody (or a prize of their own side): theirs.

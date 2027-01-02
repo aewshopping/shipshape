@@ -144,8 +144,16 @@ export class Boat {
 /** How many places there are for boats alongside `ship`: as many a side as she's long enough for, those to port first. */
 export const placesBy = (ship) => 2 * Math.max(1, Math.floor(ship.plan.length / BOATS.berth));
 
-/** Place `k` alongside her: where a boat lies there, in the world, her head the way the ship's is, and `out`, straight away from her side. `off` units further out. */
+/** From this number up, places by a ship are those a boat takes bows on. */
+export const BOWS_ON = 100;
+/** How many a side of her there are, and one more across her stern (the last). */
+const bowsBy = (ship) => Math.max(1, Math.floor((ship.plan.length * 0.95) / BOATS.bows));
+/** The numbers of all the places by her: alongside, or, for a party going aboard her, `bows` on, where many boats can lie at once. */
+export const numbersBy = (ship, bows) => Array.from({ length: bows ? 2 * bowsBy(ship) + 1 : placesBy(ship) }, (_, k) => k + (bows ? BOWS_ON : 0));
+
+/** Place `k` by her: where a boat lies there, in the world, her head the way the ship's is, or, bows on, toward her side; and `out`, straight away from it. `off` units further out. */
 export function placeBy(ship, k, off = 0) {
+  if (k >= BOWS_ON) return bowsOn(ship, k - BOWS_ON, off);
   const n = placesBy(ship) / 2, { stern, stem } = ship.plan.lines, side = k < n ? -1 : 1;
   const x = (stern + stem) / 2 + ((k % n) - (n - 1) / 2) * BOATS.berth;
   // Clear of her widest along the boat's own length.
@@ -156,19 +164,30 @@ export function placeBy(ship, k, off = 0) {
   return { ...toWorld(ship, x, y), heading: ship.heading, out: { x: -s * side, y: c * side } };
 }
 
+/** The `k`th of the places bows on to her. */
+function bowsOn(ship, k, off) {
+  const n = bowsBy(ship), { stern, stem } = ship.plan.lines, reach = BOAT_PLAN.lines.stem + TRANSFER.besideGap + off;
+  const c = Math.cos(ship.heading), s = Math.sin(ship.heading);
+  if (k >= 2 * n) return { ...toWorld(ship, stern - reach, 0), heading: ship.heading, out: { x: -c, y: -s } };
+  const side = k < n ? -1 : 1, x = (stern + stem) / 2 + ((k % n) - (n - 1) / 2) * BOATS.bows;
+  const wide = Math.max(...[-1.3, 0, 1.3].map((u) => ship.plan.halfWidth(Math.max(stern, Math.min(stem, x + u)))));
+  return { ...toWorld(ship, x, side * (wide + reach)), heading: ship.heading - (side * Math.PI) / 2, out: { x: -s * side, y: c * side } };
+}
+
 /** Whether place `k` alongside `ship` is free for a boat: no other boat's, with no hull of `ships` lying there, nor the `land`. */
 export function placeFree(ship, k, { boats, ships, land, by = null }) {
-  if (boats.some((b) => b !== by && !b.sunk && b.place?.ship === ship && b.place.k === k)) return false;
   const at = { ...placeBy(ship, k), plan: BOAT_PLAN };
+  const taken = (o) => o === k || ((o < BOWS_ON) !== (k < BOWS_ON) && hullOverlap(at, { ...placeBy(ship, o), plan: BOAT_PLAN }));
+  if (boats.some((b) => b !== by && !b.sunk && b.place?.ship === ship && taken(b.place.k))) return false;
   if (land && !land.far(at.x, at.y) && land.clearance(at.x, at.y) < BOAT_PLAN.beam / 2) return false;
   return !ships.some((s) => s !== ship && !s.under && !s.escaped && hullOverlap(at, s));
 }
 
 /** How a cox bears away from the other `boats` on his way: `turn` radians off the course he'd steer, to his right unless the other's well over on that side, and the share of her pace (`slow`) he lets her make, astern of one going his way. */
-export function giveWay(boat, boats) {
+export function giveWay(boat, boats, mates = false) {
   let turn = 0, slow = 1;
   for (const o of boats) {
-    if (o === boat || o.sunk || (o.fast && boat.place && o.place?.ship === boat.place.ship)) continue;
+    if (o === boat || o.sunk || (mates && o.op.company === boat.op.company && !o.returning) || (o.fast && boat.place && o.place?.ship === boat.place.ship)) continue;
     const l = toLocal(boat, o.x, o.y), d = Math.hypot(l.x, l.y);
     if (l.x < 0 || d > BOATS.shy || Math.abs(l.y) > 5.5) continue;
     if (!o.fast && o.speed > 1 && Math.cos(o.heading - boat.heading) > 0.5) {
@@ -176,6 +195,40 @@ export function giveWay(boat, boats) {
     } else turn += (l.y > 1.5 ? -1 : 1) * 0.9 * (1 - d / BOATS.shy);
   }
   return { turn: Math.max(-1.2, Math.min(1.2, turn)), slow };
+}
+
+/**
+ * How a boat lies in the company she was sent off with (`op.company`), all making for the same place along `way` (radians): how far her place in it is
+ * `ahead` of her and `aside`, to her right, and whether any are `waited` for, still taking their people in. They keep two ranks about the middle of them all, each boat of the second
+ * covering a gap in the first. Null for one on her own, or who can't keep up.
+ */
+export function inCompany(boat, boats, way) {
+  const { company } = boat.op;
+  if (!company || boat.returning) return null;
+  const able = (b) => b.state === 'load' || (b.state === 'row' && b.pace >= BOATS.straggler * TRANSFER.boatSpeed);
+  const all = boats.filter((b) => b.op.company === company && b.op.to === boat.op.to && !b.sunk && !b.returning && able(b));
+  if (all.length < 2 || !all.includes(boat)) return null;
+  const c = Math.cos(way), s = Math.sin(way);
+  const on = (b) => b.x * c + b.y * s, over = (b) => b.y * c - b.x * s;
+  const key = all.map((b) => b.id).join();
+  if (company.key !== key) {
+    // Who has which place: those furthest on lead, and in each rank they lie as they come, so none need cross another's bows.
+    const front = [...all].sort((a, b) => on(b) - on(a)), back = front.splice(Math.ceil(all.length / 2));
+    const spots = new Map();
+    [front, back].forEach((rank, r) => rank.sort((a, b) => over(a) - over(b)).forEach((b, i) => spots.set(b, { on: -r * BOATS.astern, over: (i - (rank.length - 1) / 2) * BOATS.abreast })));
+    const mean = all.reduce((n, b) => n + spots.get(b).on, 0) / all.length;
+    for (const at of spots.values()) at.on -= mean;
+    Object.assign(company, { key, spots });
+  }
+  const mid = (f) => all.reduce((n, b) => n + f(b), 0) / all.length, [x, y] = [mid(on), mid(over)];
+  // Two who'd have to cross to reach their places change places instead.
+  const far = (b, at) => Math.hypot(x + at.on - on(b), y + at.over - over(b));
+  for (const o of all) {
+    const [p, q] = [company.spots.get(boat), company.spots.get(o)];
+    if (o !== boat && far(boat, q) + far(o, p) < far(boat, p) + far(o, q) - 1) company.spots.set(boat, q).set(o, p);
+  }
+  const at = company.spots.get(boat);
+  return { ahead: x + at.on - on(boat), aside: y + at.over - over(boat), waited: all.some((b) => b.state === 'load') };
 }
 
 /** Boats too near each other shove apart, each half the way, but one made fast to a ship stays where she is. */

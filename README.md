@@ -758,7 +758,7 @@ zone of their own to one side of the battle and are always sailed by the compute
   count. The order is carried out when you set sail; tap the same ship again to change or remove it.
 * **Her boats.** As many as are wanted are put in the water alongside, and the hands go to the rail and jump down into them. A boat holds 16, and two of those are
   rowers who stay in her to bring her back, so each takes 14 across, and a ship can send no more at once than her boats will hold. The rowers come out of her crew
-  besides: the sheet says how many. The boats row there by themselves, round ships, land and each other; their rowers then bring them home, climb back aboard, and the boats are hoisted in, ready to go again.
+  besides: the sheet says how many. The boats row there by themselves, round ships, land and each other, those sent off together keeping in a bunch so they all arrive at about the same time; their rowers then bring them home, climb back aboard, and the boats are hoisted in, ready to go again.
   Within 6 units of her no boats are needed: the hands leap or climb across by ropes.
 * **Changing your mind.** Tap a boat on her way out, then **New target** and any ship, to send her there instead (your own ship to
   bring them back). If the ship she's bound for sinks, is taken by someone else, or is one of
@@ -772,9 +772,9 @@ zone of their own to one side of the battle and are always sailed by the compute
 * **Room aboard.** One of your ships still fighting takes only as many hands as she has berths free.
 * **Arriving.** Hands sent to one of your ships join her crew. On an enemy that struck, they take possession of her, and her people go
   below as prisoners however many they are. On an enemy still fighting, or a ship of yours the enemy holds, they
-  board her and fight for her. That's a gamble, so Send asks twice: her guns and muskets play on them all the way,
-  and with no line back to their own ship they yield if they're fewer than half the hands on her deck. Against a
-  ship with few hands left, coming up where her guns don't bear (under her stern, say), it can carry her.
+  board her and fight for her, with no further order: each boat throws a grappling iron as she comes in reach, is hauled in bows on to her side, and her men go straight up.
+  There may not be room for every boat at once, so all of them count as one ship grappled to her: men still waiting in the boats count with those already on her deck when it's decided which side is outnumbered and gives in.
+  It's still a gamble, so Send asks twice: her guns may play on the boats all the way, and with everyone up, your men yield if they're fewer than half the hands on her deck.
 * **Boats under fire.** Enemy guns fire at a boat (a gun or two at a time). Chain shot seldom does much; grape kills men in her as on a deck; round shot holes her. Her people plug the hole and bail, and row the slower
   for it, and may save her. If not, those left alive go onto a raft, and **her ship has lost that boat** for the rest of the battle; in the campaign, until you
   **Repair**. An enemy ship that runs into a boat gets her men aboard: they board her and fight. A boat whose own ship is lost makes for the nearest of your others.

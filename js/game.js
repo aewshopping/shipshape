@@ -4260,6 +4260,8 @@ export class Game {
         if (!r.foul) rope(r.ship, r.x, r.y, r.other, r.ox, r.oy);
       }
     }
+    // (A boat's one line, from her bow.)
+    for (const { iron } of this.combat.boarding.boats) if (iron) rope(iron.a, iron.la.x, iron.la.y, iron.b, iron.lb.x, iron.lb.y);
     for (const t of this.combat.tows) drawTow(ctx, cam, t, this.ships, this.time);
     for (const q of this.parted) q.draw(ctx, cam);
     // A line thrown over for hands sent across, or one the grapplers have let go, while there's a man on it.
